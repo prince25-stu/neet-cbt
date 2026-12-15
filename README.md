@@ -1,4 +1,4 @@
-# Adaptive NEET CBT
+# NEET Practice
 
 PDF se questions apne aap crop karke NEET-style adaptive mock test.
 Black box = Medium, green = Easy, red = Hard. Medium sahi → Hard, galat → Easy.
