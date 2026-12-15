@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d4d84">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Adaptive NEET CBT</title>
+<meta name="claude:search" content="A computer-based mock test in the NEET exam style that reads a question PDF, crops every boxed question automatically and runs it one question at a time. Black boxes are medium, green easy and red hard: a correct medium unlocks its hard version, a wrong one its easy version. It has a question palette, countdown timer, mistake tagging and a result analysis. Also called a CBT simulator, mock test or online exam practice.">
+<style>
+:root{color-scheme:light;--bg:#eef1f5;--ink:#1d2433;--mut:#5b6575;--line:#cfd6e0;--card:#fff;--blue:#1d4d84;--blue2:#2b6cb0;--green:#2e9e48;--orange:#ef8a25;--red:#d9362b;--purple:#6b3fa0;--easy:#0d9933;--hard:#d91a1a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:6px;padding:10px 16px;min-height:44px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,label:focus-within{outline:3px solid #f5b400;outline-offset:2px}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.g{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+button.o{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:600}
+button.b{background:var(--blue2);border-color:var(--blue2);color:#fff;font-weight:600}
+button.r{background:var(--red);border-color:var(--red);color:#fff;font-weight:600}
+button:disabled{opacity:.5;cursor:not-allowed}
+input[type=text],input[type=number],textarea{border:1px solid var(--line);border-radius:6px;padding:10px;background:#fff;font-size:16px;width:100%}
+h1,h2,h3{line-height:1.15;margin:0}
+.top{background:var(--blue);color:#fff;display:flex;align-items:center;gap:16px;padding:12px max(16px,3vw);flex-wrap:wrap}
+.top b{font-size:20px}.top button{color:var(--ink)}.top .sp{flex:1}
+.wrap{max-width:1240px;margin:0 auto;padding:24px max(16px,3vw) 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.muted{color:var(--mut);font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.drop{border:2px dashed #9fb0c7;border-radius:10px;padding:28px 16px;text-align:center;background:#f7f9fc;display:block;cursor:pointer}
+.drop.on{background:#e6f0fb;border-color:var(--blue2)}
+.drop strong{display:block;font-size:20px;margin-bottom:4px}
+.bar{height:10px;background:#e3e8ef;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue2);width:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:20px;padding:6px 12px;min-height:36px;background:#fff;font-size:14px}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.chip.sug{border-color:var(--orange);border-style:dashed}
+label.opt{display:flex;gap:8px;align-items:center;padding:6px 0;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.kpi{background:#f6f8fb;border-radius:8px;padding:12px}.kpi b{display:block;font-size:26px}
+.lv-M{border:3px solid #222}.lv-E{border:3px solid var(--easy)}.lv-H{border:3px solid var(--hard)}.lv-D{border:3px dashed #999}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-top:12px}
+.th{background:#fff;border-radius:8px;padding:6px;font-size:13px}
+.th img{width:100%;display:block;max-height:340px;object-fit:contain;object-position:top}
+.th .row{justify-content:space-between;margin-top:6px}
+.setbox{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;background:#fafbfd}
+.setbox h4{margin:0 0 4px;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left}
+.scroll{overflow-x:auto}
+/* exam */
+#exam{height:100%;display:flex;flex-direction:column;background:#fff}
+#exam .top{padding:8px 16px}
+.timer{background:#fff;color:var(--blue);border-radius:6px;padding:4px 12px;font-weight:700;font-variant-numeric:tabular-nums;font-size:18px}
+.timer.low{background:var(--red);color:#fff}
+.qbar{display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line);background:#f4f6f9;flex-wrap:wrap}
+.qbar h2{font-size:18px}
+.ebody{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:0}
+.qarea{overflow:auto;padding:18px 20px}
+.qimg{max-width:min(100%,600px);width:100%;display:block;border:1px solid #e4e7ec;border-radius:4px}
+.opts{display:grid;gap:10px;margin-top:18px;max-width:600px}
+.opts label{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-height:48px;cursor:pointer;font-weight:600}
+.opts input{width:20px;height:20px;accent-color:var(--blue)}
+.opts label.sel{background:#e8f1fb;border-color:var(--blue2)}
+.pal{border-left:1px solid var(--line);overflow:auto;padding:12px;background:#fbfcfd}
+.who{display:flex;gap:10px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.ava{width:54px;height:62px;background:#dfe5ee;border-radius:4px;display:grid;place-items:center;color:#7a879a;font-size:12px}
+.leg{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;font-size:13px;padding:10px 0;border-bottom:1px solid var(--line)}
+.leg div{display:flex;align-items:center;gap:6px}
+.pb{width:40px;height:36px;display:inline-grid;place-items:center;font-size:14px;font-weight:600;border:1px solid #b9c0ca;background:#eef0f3;color:#333;border-radius:4px;padding:0;min-height:0;position:relative}
+.leg .pb{width:30px;height:28px;font-size:12px;flex:none}
+.s-na{background:var(--red);border-color:var(--red);color:#fff;border-radius:4px 4px 50% 50%/4px 4px 35% 35%}
+.s-a{background:var(--green);border-color:var(--green);color:#fff;border-radius:50% 50% 4px 4px/35% 35% 4px 4px}
+.s-m{background:var(--purple);border-color:var(--purple);color:#fff;border-radius:50%}
+.s-am{background:var(--purple);border-color:var(--purple);color:#fff;border-radius:50%}
+.s-am::after{content:"";position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border-radius:50%;background:var(--green);border:2px solid #fff}
+.pb.cur{outline:3px solid #f5b400;outline-offset:1px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,40px);gap:10px;padding-top:12px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px;border-top:1px solid var(--line);background:#f4f6f9}
+.btns .sp{flex:1}
+.paltog{display:none}
+@media(max-width:820px){.ebody{grid-template-columns:minmax(0,1fr)}.pal{position:fixed;right:0;top:0;bottom:0;width:min(320px,88vw);z-index:20;box-shadow:-8px 0 24px #0003;transform:translateX(105%);transition:transform .2s}.pal.open{transform:none}.paltog{display:inline-block}.btns button{padding:8px 10px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.pal{transition:none}}
+/* modal */
+#modal{position:fixed;inset:0;background:#0007;display:grid;place-items:center;z-index:50;padding:16px}
+#modal .card{max-width:640px;width:100%;max-height:92vh;overflow:auto}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;z-index:60;font-size:15px;max-width:90vw}
+.ok{color:var(--green);font-weight:700}.bad{color:var(--red);font-weight:700}
+.hbar{display:grid;grid-template-columns:minmax(90px,200px) minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:15px;padding:4px 0}
+.hbar span:nth-child(2){height:16px;background:#e6eaf0;border-radius:4px;overflow:hidden}.hbar i{display:block;height:100%;background:var(--blue2)}
+.rev{display:grid;gap:14px;margin-top:12px}
+.rq{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:14px}
+@media(max-width:760px){.rq{grid-template-columns:minmax(0,1fr)}}
+.rq img{width:100%;max-width:560px;display:block;border-radius:4px}
+.tag{display:inline-block;font-size:12px;border-radius:12px;padding:2px 8px;background:#eef1f5;margin:2px 4px 2px 0}
+h2.sec{font-size:22px;margin:28px 0 12px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px;align-items:center}
+@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:56px;font-weight:800;line-height:1}
+</style>
+</head>
+<body>
+
+<section id="home">
+  <div class="top"><b>Adaptive CBT</b><span class="muted" style="color:#d6e2f2">NEET pattern · Medium → Easy / Hard</span><span class="sp"></span></div>
+  <div class="wrap">
+    <div id="resume" class="card" hidden style="margin-bottom:20px;border-color:var(--orange)"></div>
+    <div class="grid2">
+      <div class="card">
+        <h1 style="font-size:28px">1. Question PDF do</h1>
+        <p class="muted">Har question ek box mein hona chahiye. Black box = Medium, green = Easy, red = Hard, grey = duplicate (skip ho jayega). "Set 1: [1](2){3}" jaise headers hon to sets unhi se banenge, warna box ke colour aur order se.</p>
+        <label class="drop" id="drop" for="file"><strong>PDF yahan chhodo ya click karo</strong><span class="muted">Sab kuch aapke browser mein hi hota hai</span></label>
+        <input type="file" id="file" accept="application/pdf" hidden>
+        <div id="prog" hidden style="margin-top:14px"><div class="bar"><i id="progbar"></i></div><p class="muted" id="progtxt"></p></div>
+        <div id="papers" style="margin-top:16px"></div>
+      </div>
+      <div class="card" id="setup">
+        <h2 style="font-size:24px">2. Test settings</h2>
+        <p class="muted" id="paperinfo">Pehle PDF chuno.</p>
+        <div style="display:grid;gap:14px">
+          <div><label for="cname"><b>Candidate name</b></label><input type="text" id="cname" placeholder="Aapka naam"></div>
+          <div><b>Mode</b>
+            <label class="opt"><input type="radio" name="mode" id="modeN" value="nta" checked> NTA exam: test ke beech sahi/galat nahi dikhega</label>
+            <label class="opt"><input type="radio" name="mode" id="modeI" value="instant"> Instant: har answer turant check hoga</label></div>
+          <div class="row"><label for="mpq"><b>Minutes per question</b></label><input type="number" id="mpq" min="0.5" step="0.5" value="1" style="width:100px"></div>
+          <label class="opt"><input type="checkbox" id="shuf"> Sets ka order shuffle karo</label>
+          <div><b>Topics</b><div id="topics" class="chips" style="margin-top:6px"></div></div>
+          <div><label for="key"><b>Answer key</b> <span class="muted">(jaise 1-b, 2-c, 3-a … ya har line mein "1 b")</span></label>
+            <textarea id="key" rows="4" placeholder="1-b, 2-c, 3-a"></textarea><p class="muted" id="keyinfo">Key nahi di to app aapse poochega ki answer sahi tha ya nahi.</p></div>
+          <button class="g" id="start" disabled>Test shuru karo</button>
+        </div>
+      </div>
+    </div>
+    <div id="review" class="card" hidden style="margin-top:20px">
+      <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">Crop kiye gaye questions</h2><button id="revtog">Sab dikhao</button></div>
+      <p class="muted">Level galat lage to us question ke chip par click karke badlo (Medium → Easy → Hard → Duplicate).</p>
+      <div id="revbody"></div>
+    </div>
+    <div id="hist" class="card" hidden style="margin-top:20px"></div>
+  </div>
+</section>
+
+<section id="instr" hidden>
+  <div class="top"><b>Instructions</b></div>
+  <div class="wrap">
+    <div class="card" style="max-width:860px">
+      <h1 style="font-size:28px;margin-bottom:12px">Please read carefully</h1>
+      <ol style="padding-left:20px">
+        <li>Timer upar right mein hai. Time khatam hone par test apne aap submit ho jayega.</li>
+        <li>Har set ka pehla question Medium hai. Medium sahi hua to us set ka Hard question khulega, galat ya skip hua to Easy question.</li>
+        <li>Medium question se aage badhte hi faisla ho jata hai. Baad mein answer badalne se branch nahi badlegi.</li>
+        <li>Marking: sahi +4, galat −1, unattempted 0.</li>
+        <li>Shortcuts: 1–4 ya a–d se option, Enter = Save &amp; Next, M = Mark for Review &amp; Next.</li>
+      </ol>
+      <h3 style="margin:16px 0 8px">Question palette</h3>
+      <div class="leg" style="max-width:520px;border:0">
+        <div><span class="pb">1</span> Not visited</div><div><span class="pb s-na">2</span> Not answered</div>
+        <div><span class="pb s-a">3</span> Answered</div><div><span class="pb s-m">4</span> Marked for review</div>
+        <div><span class="pb s-am">5</span> Answered &amp; marked (evaluate hoga)</div>
+      </div>
+      <label class="opt" style="margin-top:12px"><input type="checkbox" id="agree"> Maine instructions padh liye hain</label>
+      <div class="row" style="margin-top:12px"><button id="ibk">Back</button><button class="pri" id="igo" disabled>Proceed</button></div>
+    </div>
+  </div>
+</section>
+
+<section id="exam" hidden>
+  <div class="top"><b id="xtitle">Mock Test</b><span class="sp"></span><span id="xname"></span><span>Time left <span class="timer" id="timer">00:00:00</span></span></div>
+  <div class="qbar"><h2 id="qno">Question No. 1</h2><span class="muted" id="qmeta"></span><span class="sp" style="flex:1"></span><span class="muted">+4 / −1</span><button class="paltog" id="paltog">Palette</button></div>
+  <div class="ebody">
+    <div class="qarea" id="qarea">
+      <img class="qimg" id="qimg" alt="Question">
+      <div class="opts" id="opts"></div>
+    </div>
+    <aside class="pal" id="pal">
+      <div class="who"><div class="ava">Photo</div><div><b id="pname"></b><div class="muted">Roll no. 0000001</div></div></div>
+      <div class="leg" id="leg"></div>
+      <div class="pgrid" id="pgrid"></div>
+      <p class="muted" style="margin-top:14px">Naye questions aapke answer ke hisaab se khulte jayenge.</p>
+    </aside>
+  </div>
+  <div class="btns">
+    <button class="g" id="bsn">SAVE &amp; NEXT</button>
+    <button id="bclr">CLEAR</button>
+    <button class="o" id="bsm">SAVE &amp; MARK FOR REVIEW</button>
+    <button class="b" id="bmn">MARK FOR REVIEW &amp; NEXT</button>
+    <span class="sp"></span>
+    <button id="bbk">&lt;&lt; BACK</button><button id="bnx">NEXT &gt;&gt;</button>
+    <button class="r" id="bsub">SUBMIT</button>
+  </div>
+</section>
+
+<section id="result" hidden>
+  <div class="top"><b>Result &amp; analysis</b><span class="sp"></span><button id="rhome">Home</button></div>
+  <div class="wrap" id="rbody"></div>
+</section>
+
+<div id="modal" hidden><div class="card" id="mbox"></div></div>
+<div id="toast" hidden></div>
+
+<script src="pdf.min.js"></script>
+<script src="pdf.worker.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LV={M:'Medium',E:'Easy',H:'Hard',D:'Duplicate'};
+const MIST=['Conceptual mistake','Language error','Formula recall problem','Formula fixing problem','Calculation error','More time consumed'];
+const OPT=['a','b','c','d'];
+const show=id=>{for(const s of ['home','instr','exam','result'])$('#'+s).hidden=s!==id;scrollTo(0,0)};
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const fmt=s=>{s=Math.max(0,Math.round(s));return [s/3600|0,(s%3600)/60|0,s%60].map(n=>String(n).padStart(2,'0')).join(':')};
+const mins=s=>s<60?Math.round(s)+'s':Math.floor(s/60)+'m '+Math.round(s%60)+'s';
+let toastT;function toast(m,ms=2200){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,ms)}
+
+/* ---------- modal ---------- */
+function dialog(html,buttons,onOpen){return new Promise(res=>{const m=$('#modal'),b=$('#mbox');
+  b.innerHTML=html+'<div class="row" style="margin-top:16px;justify-content:flex-end">'+buttons.map((x,i)=>`<button class="${x.c||''}" data-i="${i}">${esc(x.t)}</button>`).join('')+'</div>';
+  m.hidden=false;onOpen&&onOpen(b);
+  b.querySelectorAll('button[data-i]').forEach(el=>el.onclick=()=>{const x=buttons[+el.dataset.i];const v=x.v!==undefined?x.v:(x.f?x.f(b):null);m.hidden=true;res(v)});
+  const f=b.querySelector('button[data-i]');f&&f.focus()})}
+
+/* ---------- storage ---------- */
+let db=null;
+function openDb(){return new Promise(res=>{try{const r=indexedDB.open('adaptive-cbt',1);r.onupgradeneeded=()=>r.result.createObjectStore('papers',{keyPath:'id'});r.onsuccess=()=>res(db=r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
+function dbReq(mode,fn){return new Promise(res=>{if(!db)return res(null);try{const t=db.transaction('papers',mode);const r=fn(t.objectStore('papers'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>res(null)}catch(e){res(null)}})}
+const savePaper=p=>{const {url,...rest}=p;return dbReq('readwrite',s=>s.put(rest))};
+const allPapers=()=>dbReq('readonly',s=>s.getAll());
+const delPaper=id=>dbReq('readwrite',s=>s.delete(id));
+
+/* ---------- PDF parsing ---------- */
+const S=3; // render scale (px per pt)
+function px(img,x,y){x=x|0;y=y|0;if(x<0||y<0||x>=img.width||y>=img.height)return [255,255,255];const i=(y*img.width+x)*4,d=img.data;return [d[i],d[i+1],d[i+2]]}
+function ink(p){const [r,g,b]=p;return (r+g+b)/3<195||Math.max(r,g,b)-Math.min(r,g,b)>60}
+function classify([r,g,b]){if(g-r>50&&g-b>30)return 'E';if(r-g>60&&r-b>60)return 'H';return (r+g+b)/3<125?'M':'D'}
+function findBox(img,x,y){
+  const pt=S;let xh=-1;
+  for(let xx=Math.floor(x)-2;xx>x-45*pt;xx--){if(ink(px(img,xx,y))){xh=xx;break}}
+  if(xh<0)return null;
+  let xl=xh;while(xl>xh-8*pt&&ink(px(img,xl-1,y)))xl--;
+  const w=xh-xl+1;if(w>4*pt)return null;
+  const col=yy=>{for(let k=xl-1;k<=xh+1;k++)if(ink(px(img,k,yy)))return true;return false};
+  let yt=y;while(yt>0&&col(yt-1))yt--;
+  let yb=y;while(yb<img.height-1&&col(yb+1))yb++;
+  if(yb-yt<8*pt)return null;
+  const cx0=xh+12*pt,cx1=xh+80*pt;
+  const rowCov=yy=>{let n=0,t=0;for(let k=cx0;k<=cx1;k+=2){t++;if(ink(px(img,k,yy)))n++}return n/t};
+  let yTe=-1;for(let yy=yt+1;yy>=yt-12*pt;yy--)if(rowCov(yy)>.85){yTe=yy;break}
+  let yBe=-1;for(let yy=yb-1;yy<=yb+12*pt;yy++)if(rowCov(yy)>.85){yBe=yy;break}
+  if(yTe<0||yBe<0)return null;
+  let yTop=yTe;while(rowCov(yTop-1)>.85)yTop--;
+  let yBot=yBe;while(rowCov(yBot+1)>.85)yBot++;
+  const ym=(yTop+yTe)>>1;let xrs=cx0,gap=0;
+  for(let k=cx0;k<img.width;k++){if(ink(px(img,k,ym))){xrs=k;gap=0}else if(++gap>4)break}
+  const mg=Math.min(14*pt,(yBot-yTop)/3);
+  const colCov=xx=>{let n=0,t=0;for(let k=yTop+mg;k<=yBot-mg;k+=2){t++;if(ink(px(img,xx,k)))n++}return n/t};
+  let xr=-1;for(let xx=Math.round(xrs-3);xx<=xrs+14*pt;xx++)if(colCov(xx)>.85){xr=xx;break}
+  if(xr>=0)while(colCov(xr+1)>.85)xr++;
+  if(xr<0||xr-xl<100*pt)return null;
+  let dark=[255,255,255],dl=999;
+  for(let yy=y-3*pt;yy<=y+3*pt;yy++)for(let k=xl;k<=xh;k++){const p=px(img,k,yy);const l=(p[0]+p[1]+p[2])/3;if(l<dl){dl=l;dark=p}}
+  return {x0:xl,y0:yTop,x1:xr,y1:yBot,w,rT:Math.max(0,Math.min(15*pt,yt-yTop)),rB:Math.max(0,Math.min(15*pt,yBot-yb)),level:classify(dark)};
+}
+function cropBox(cv,b){
+  const ins=b.w+4,X=b.x0+ins,Y=b.y0+ins,W=b.x1-b.x0-2*ins+1,H=b.y1-b.y0-2*ins+1;
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  x.drawImage(cv,X,Y,W,H,0,0,W,H);
+  const id=x.getImageData(0,0,W,H),d=id.data;
+  const corners=[[b.x0+b.rT,b.y0+b.rT,b.rT,-1,-1],[b.x1-b.rT,b.y0+b.rT,b.rT,1,-1],[b.x0+b.rB,b.y1-b.rB,b.rB,-1,1],[b.x1-b.rB,b.y1-b.rB,b.rB,1,1]];
+  for(const [cx,cy,r,sx,sy] of corners){if(r<=ins)continue;const lim=r-b.w-2;
+    for(let yy=0;yy<H;yy++){const py=yy+Y;if((py-cy)*sy<0)continue;
+      for(let xx=0;xx<W;xx++){const pxx=xx+X;if((pxx-cx)*sx<0)continue;
+        if(Math.hypot(pxx-cx,py-cy)>lim){const i=(yy*W+xx)*4;d[i]=d[i+1]=d[i+2]=255}}}}
+  x.putImageData(id,0,0);
+  return new Promise(res=>c.toBlob(bl=>res({blob:bl,w:W,h:H}),'image/png'));
+}
+async function parsePdf(file,prog){
+  if(!window.pdfjsLib)throw new Error('PDF reader load nahi hua. Internet check karke page reload karo.');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  const found=[],flat=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    prog(p,pdf.numPages,found.length);
+    const page=await pdf.getPage(p),vp=page.getViewport({scale:S});
+    const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
+    const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);
+    await page.render({canvasContext:ctx,viewport:vp}).promise;
+    const img=ctx.getImageData(0,0,cv.width,cv.height);
+    const tc=await page.getTextContent();
+    const boxes=[];
+    tc.items.forEach((it,idx)=>{
+      flat.push(it.str);
+      const m=/^\s*(\d{1,3})\.\s*$/.exec(it.str);if(!m)return;
+      const t=pdfjsLib.Util.transform(vp.transform,it.transform),h=Math.hypot(t[2],t[3]);
+      let b=null;for(const dy of [-.35*h,.6*h,2*h]){b=findBox(img,t[4],t[5]+dy);if(b)break}
+      if(!b||t[5]-b.y0>24*S||t[5]-b.y0<6*S||t[4]-b.x0>32*S)return;
+      // fit: how well the drawn ink matches this text item (hidden/clipped text fits badly)
+      let inkX=-1;for(let xx=Math.round(b.x0+b.w+2);xx<t[4]+20*S&&inkX<0;xx++)for(let yy=t[5]-.6*h;yy<t[5];yy++)if(ink(px(img,xx,yy))){inkX=xx;break}
+      const wpx=Math.max(4,(it.width||0)*S*.6);let bot=-1;
+      for(let yy=Math.round(t[5]+.4*h);yy>t[5]-.8*h&&bot<0;yy--)for(let xx=t[4];xx<t[4]+wpx;xx++)if(ink(px(img,xx,yy))){bot=yy;break}
+      let fit=Math.abs(inkX-t[4])+Math.abs(bot-t[5]);if(inkX<0||bot<0)fit=999;else if(Math.abs(inkX-t[4])>2*S||Math.abs(bot-t[5])>1.5*S)fit+=100;
+      let box=boxes.find(o=>Math.abs(o.x0-b.x0)<6&&Math.abs(o.y0-b.y0)<6);
+      if(!box){box={...b,cands:[]};boxes.push(box)}
+      box.cands.push({no:+m[1],fit,idx});
+    });
+    for(const b of boxes){const c=await cropBox(cv,b);found.push({cands:b.cands,level:b.level,page:p,col:b.x0<cv.width/2?0:1,y:b.y0,...c})}
+    page.cleanup();
+  }
+  prog(pdf.numPages,pdf.numPages,found.length);
+  found.sort((a,b)=>a.page-b.page||a.col-b.col||a.y-b.y);
+  // numbers run serially: prefer the candidate that follows the previous box, else the best-fitting one
+  let prev=0;
+  for(const f of found){const best=[...f.cands].sort((a,b)=>a.fit-b.fit||b.idx-a.idx)[0];
+    const nx=f.cands.find(c=>c.no===prev+1&&c.fit<999);f.no=(nx&&(best.fit>=100||nx.fit<100)?nx:best).no;prev=f.no}
+  const qs={};for(const f of found)qs[f.no]={no:f.no,level:f.level,blob:f.blob,w:f.w,h:f.h};
+  // sets from headers
+  const sets=[];let topic='';const nums=s=>s?s.split(',').map(x=>parseInt(x)).filter(n=>!isNaN(n)):[];
+  for(let i=0;i<flat.length;i++){const s=flat[i].trim();if(!s)continue;
+    let m=/^(\d{1,2})\.\s+([A-Za-z].{2,70})$/.exec(s);
+    if(m){if(/^Set\s*\d+\s*:/.test(flat.slice(i+1,i+5).join(' ').trim()))topic=m[2].trim();continue}
+    if(/^Set\b/.test(s)){const j=flat.slice(i,i+10).join(' ').trim();
+      const mm=/^Set\s*(\d+)\s*:\s*(\[[\d,\s]*\](?:\s*\([\d,\s]*\))?(?:\s*\{[\d,\s]*\})?)/.exec(j);
+      if(mm){const c=mm[2];sets.push({topic:topic||'All questions',M:nums((/\[([^\]]*)\]/.exec(c)||[])[1]),E:nums((/\(([^)]*)\)/.exec(c)||[])[1]),H:nums((/\{([^}]*)\}/.exec(c)||[])[1])})}}}
+  const all=flat.join(' ');const dups={};for(const m of all.matchAll(/Q\s*(\d+)\s*=\s*duplicate\s+of\s+Q\s*(\d+)/g)){dups[+m[1]]=+m[2];if(qs[+m[1]])qs[+m[1]].level='D'}
+  const order=found.map(f=>f.no);
+  let src='headers';
+  if(!sets.length){src='colours';rebuildSets({qs,sets,order})}
+  else for(const s of sets)for(const r of ['M','E','H'])for(const n of s[r])if(qs[n]&&qs[n].level!=='D')qs[n].level=r;
+  return {id:'p'+Date.now(),name:file.name,created:Date.now(),qs,sets,order,dups,src,key:{},pages:pdf.numPages};
+}
+function rebuildSets(p){p.sets.length=0;let cur=null;
+  for(const n of p.order){const q=p.qs[n];if(!q||q.level==='D')continue;
+    if(q.level==='M'||!cur){cur={topic:'All questions',M:[],E:[],H:[]};p.sets.push(cur)}
+    cur[q.level].push(n)}}
+
+/* ---------- home ---------- */
+let paper=null,papers=[],revAll=false;
+function urls(p){if(p.url)return;p.url={};for(const n in p.qs)p.url[n]=URL.createObjectURL(p.qs[n].blob)}
+const fileIn=$('#file'),drop=$('#drop');
+fileIn.onchange=()=>fileIn.files[0]&&load(fileIn.files[0]);
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('on')};drop.ondragleave=()=>drop.classList.remove('on');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('on');const f=e.dataTransfer.files[0];f&&load(f)};
+async function load(f){
+  $('#prog').hidden=false;$('#progtxt').textContent='PDF khul rahi hai…';
+  try{const p=await parsePdf(f,(i,n,c)=>{$('#progbar').style.width=(i/n*100)+'%';$('#progtxt').textContent=`Page ${i}/${n} padh raha hoon · ${c} questions mile`});
+    const n=Object.keys(p.qs).length;
+    if(!n){$('#progtxt').innerHTML='<span class="bad">Is PDF mein koi question box nahi mila.</span> Har question ek rangeen ya kaale box mein hona chahiye, jiske upar-left mein "1." jaisa number ho. Scan ki hui (image) PDF kaam nahi karegi.';return}
+    await savePaper(p);papers=(await allPapers()||[]).filter(x=>x.id!==p.id);papers.push(p);
+    select(p);$('#progtxt').textContent=`Ho gaya: ${n} questions crop hue.`;renderPapers();
+  }catch(e){$('#progtxt').innerHTML='<span class="bad">'+esc(e.message||e)+'</span>'}
+}
+function counts(p){const c={M:0,E:0,H:0,D:0};for(const n in p.qs)c[p.qs[n].level]++;return c}
+function renderPapers(){const el=$('#papers');if(!papers.length){el.innerHTML='';return}
+  el.innerHTML='<h3 style="font-size:17px;margin-bottom:8px">Saved PDFs</h3>'+papers.map(p=>{const c=counts(p);return `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line);padding:8px 0"><div><b>${esc(p.name)}</b><div class="muted">${c.M} medium · ${c.E} easy · ${c.H} hard · ${p.sets.length} sets</div></div><div class="row"><button data-use="${esc(p.id)}" class="${paper&&paper.id===p.id?'pri':''}">${paper&&paper.id===p.id?'Selected':'Use'}</button><button data-del="${esc(p.id)}">Delete</button></div></div>`}).join('');
+  el.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>select(papers.find(p=>p.id===b.dataset.use)));
+  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const ok=await dialog('<h3>Ye PDF delete karein?</h3><p class="muted">Crop kiye questions aur answer key hat jayenge.</p>',[{t:'Cancel',v:false},{t:'Delete',c:'r',v:true}]);if(!ok)return;await delPaper(b.dataset.del);papers=papers.filter(p=>p.id!==b.dataset.del);if(paper&&paper.id===b.dataset.del){paper=null;$('#review').hidden=true;$('#start').disabled=true;$('#paperinfo').textContent='Pehle PDF chuno.'}renderPapers()});
+}
+let topicSel=new Set();
+function select(p){paper=p;urls(p);ls.set('cbt.lastPaper',p.id);
+  const c=counts(p),missing=[];for(const s of p.sets)for(const r of ['M','E','H'])for(const n of s[r])if(!p.qs[n])missing.push(n);
+  $('#paperinfo').innerHTML=`<b>${esc(p.name)}</b>: ${p.sets.length} sets, ${c.M} medium, ${c.E} easy, ${c.H} hard${c.D?`, ${c.D} duplicate skip`:''}. Sets ${p.src==='headers'?'"Set" headers se':'box ke colour aur order se'} bane.`+(missing.length?`<br><span class="bad">Ye questions crop nahi hue: ${missing.join(', ')}</span>`:'');
+  const tps=[...new Set(p.sets.map(s=>s.topic))];topicSel=new Set(tps);
+  $('#topics').innerHTML=tps.map((t,i)=>`<button class="chip on" data-t="${i}">${esc(t)}</button>`).join('');
+  $('#topics').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const t=tps[+b.dataset.t];topicSel.has(t)?topicSel.delete(t):topicSel.add(t);b.classList.toggle('on')});
+  $('#key').value=Object.entries(p.key||{}).map(([n,a])=>n+'-'+OPT[a]).join(', ');keyInfo();
+  $('#start').disabled=!p.sets.length;renderReview();renderPapers();
+}
+function parseKey(t){const k={};for(const m of t.matchAll(/(\d+)\s*[-:.)=\s]\s*\(?([a-dA-D1-4])\)?/g)){const v=m[2].toLowerCase();k[+m[1]]=/\d/.test(v)?+v-1:OPT.indexOf(v)}return k}
+function keyInfo(){if(!paper)return;const k=parseKey($('#key').value);paper.key=k;const n=Object.keys(k).length,tot=Object.values(paper.qs).filter(q=>q.level!=='D').length;
+  const extra=Object.keys(k).filter(x=>!paper.qs[x]);
+  $('#keyinfo').innerHTML=n?`${n}/${tot} answers mile.`+(extra.length?` <span class="bad">Ye numbers PDF mein nahi hain: ${extra.slice(0,10).join(', ')}</span>`:'')+(n<tot?' Baaki ke liye app poochega.':''):'Key nahi di to app aapse poochega ki answer sahi tha ya nahi.'}
+$('#key').oninput=()=>{keyInfo();clearTimeout(window.__k);window.__k=setTimeout(()=>paper&&savePaper(paper),500)};
+$('#revtog').onclick=()=>{revAll=!revAll;renderReview()};
+function renderReview(){const p=paper;$('#review').hidden=!p;if(!p)return;
+  const sets=revAll?p.sets:p.sets.slice(0,4);$('#revtog').textContent=revAll?'Kam dikhao':`Sab ${p.sets.length} sets dikhao`;
+  const card=n=>{const q=p.qs[n];if(!q)return `<div class="th"><span class="bad">Q${n} crop nahi hua</span></div>`;return `<div class="th lv-${q.level}"><img src="${p.url[n]}" alt="Question ${n}" loading="lazy"><div class="row"><b>Q${n}</b><button class="chip" data-lv="${n}">${LV[q.level]}</button></div></div>`};
+  const dupl=Object.keys(p.qs).filter(n=>p.qs[n].level==='D');
+  $('#revbody').innerHTML=sets.map((s,i)=>`<div class="setbox"><h4>Set ${i+1} · ${esc(s.topic)} <span class="muted">[${s.M}](${s.E}){${s.H}}</span></h4><div class="thumbs">${[...s.M,...s.E,...s.H].map(card).join('')}</div></div>`).join('')+(revAll&&dupl.length?`<div class="setbox"><h4>Duplicates (test mein nahi aayenge)</h4><div class="thumbs">${dupl.map(card).join('')}</div></div>`:'');
+  $('#revbody').querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{const n=+b.dataset.lv,q=p.qs[n],nx={M:'E',E:'H',H:'D',D:'M'}[q.level];q.level=nx;
+    if(p.src==='colours')rebuildSets(p);else{let home=p.sets.find(s=>[...s.M,...s.E,...s.H].includes(n));for(const s of p.sets)for(const r of ['M','E','H'])s[r]=s[r].filter(x=>x!==n);
+      if(nx!=='D'){if(!home){home={topic:'All questions',M:[],E:[],H:[]};p.sets.push(home)}home[nx].push(n)}p.sets=p.sets.filter(s=>s.M.length+s.E.length+s.H.length)}
+    savePaper(p);select(p)});
+}
+
+/* ---------- run ---------- */
+let run=null,tick=null,sel=null;
+const saveRun=()=>run&&!run.done&&ls.set('cbt.run',run);
+$('#start').onclick=()=>{if(!paper)return;const sets=paper.sets.filter(s=>topicSel.has(s.topic)&&s.M.some(n=>paper.qs[n]));
+  if(!sets.length){toast('Kam se kam ek topic chuno');return}
+  const ord=sets.map(s=>({topic:s.topic,M:s.M.filter(n=>paper.qs[n]),E:s.E.filter(n=>paper.qs[n]),H:s.H.filter(n=>paper.qs[n])}));
+  if($('#shuf').checked)for(let i=ord.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[ord[i],ord[j]]=[ord[j],ord[i]]}
+  const exp=ord.reduce((a,s)=>a+s.M.length+Math.max(1,Math.min(s.E.length||s.H.length,s.H.length||s.E.length)),0);
+  const name=$('#cname').value.trim()||'Candidate';ls.set('cbt.name',name);
+  run=newRun(paper.id,ord,{mode:$('#modeI').checked?'instant':'nta',name,total:Math.round(exp*Math.max(.5,+$('#mpq').value||1)*60),adaptive:true});
+  $('#agree').checked=false;$('#igo').disabled=true;show('instr')};
+function newRun(pid,sets,o){const r={pid,sets,mode:o.mode,name:o.name,adaptive:o.adaptive,path:[],next:0,cur:0,ans:{},st:{},t:{},self:{},mres:{},left:{},branch:{},tags:{},remain:o.total,total:o.total,started:Date.now(),qset:{},role:{}};
+  sets.forEach((s,i)=>{for(const k of ['M','E','H'])for(const n of s[k]){r.qset[n]=i;r.role[n]=k}});revealNext(r);return r}
+function revealNext(r){if(r.next>=r.sets.length)return false;for(const n of r.sets[r.next].M)r.path.push(n);r.next++;return true}
+$('#agree').onchange=e=>$('#igo').disabled=!e.target.checked;
+$('#ibk').onclick=()=>{run=null;show('home')};
+$('#igo').onclick=()=>startExam();
+function startExam(){if(!paper||paper.id!==run.pid)paper=papers.find(p=>p.id===run.pid)||paper;urls(paper);show('exam');$('#xname').textContent=run.name;$('#pname').textContent=run.name;$('#xtitle').textContent=run.adaptive?'Adaptive Mock Test':'Re-attempt: galat questions';
+  enter(run.cur);clearInterval(tick);let k=0;
+  tick=setInterval(()=>{if($('#exam').hidden)return;run.remain--;const q=run.path[run.cur];run.t[q]=(run.t[q]||0)+1;paintTimer();if(++k%5===0)saveRun();if(run.remain<=0){clearInterval(tick);toast('Time khatam! Test submit ho gaya.');finish()}},1000);
+  paintTimer();saveRun()}
+function paintTimer(){const t=$('#timer');t.textContent=fmt(run.remain);t.classList.toggle('low',run.remain<300)}
+function enter(i){run.cur=i;const q=run.path[i];if(!run.st[q]||run.st[q]==='nv')run.st[q]='na';sel=run.ans[q]??null;
+  $('#qno').textContent='Question No. '+(i+1);$('#qmeta').textContent='PDF Q.'+q;
+  const im=$('#qimg');im.src=paper.url[q];im.style.maxWidth=Math.min(paper.qs[q].w/S*2.1,900)+'px';
+  $('#opts').innerHTML=OPT.map((o,j)=>`<label class="${sel===j?'sel':''}"><input type="radio" name="op" value="${j}" ${sel===j?'checked':''}> (${j+1}) &nbsp;option ${o}</label>`).join('');
+  $('#opts').querySelectorAll('input').forEach(el=>el.onchange=()=>pick(+el.value));
+  $('#qarea').scrollTop=0;$('#bbk').disabled=i===0;palette();saveRun()}
+function pick(j){sel=j;$('#opts').querySelectorAll('label').forEach((l,k)=>{l.classList.toggle('sel',k===j);l.querySelector('input').checked=k===j})}
+function palette(){const c={nv:0,na:0,a:0,m:0,am:0};run.path.forEach(q=>c[run.st[q]||'nv']++);
+  $('#leg').innerHTML=[['nv','','Not visited'],['na','s-na','Not answered'],['a','s-a','Answered'],['m','s-m','Marked for review'],['am','s-am','Answered & marked']].map(([k,cl,l])=>`<div><span class="pb ${cl}">${c[k]}</span>${l}</div>`).join('');
+  $('#pgrid').innerHTML=run.path.map((q,i)=>`<button class="pb s-${run.st[q]||'nv'} ${i===run.cur?'cur':''}" data-i="${i}" aria-label="Question ${i+1}">${i+1}</button>`).join('');
+  $('#pgrid').querySelectorAll('button').forEach(b=>b.onclick=()=>go(+b.dataset.i))}
+async function correct(q,ask){if(run.ans[q]==null)return false;const k=paper.key&&paper.key[q];if(k!=null)return run.ans[q]===k;if(run.self[q]!=null)return run.self[q];if(!ask)return null;
+  const v=await dialog(`<h3>Kya aapka answer sahi tha?</h3><p class="muted">Is question ki answer key nahi hai. Aapne <b>(${run.ans[q]+1}) option ${OPT[run.ans[q]]}</b> chuna. Solution dekh kar batao, taaki agla question sahi level ka aaye.</p><img src="${paper.url[q]}" style="width:100%;margin-top:10px" alt="">`,[{t:'Galat tha',c:'r',v:false},{t:'Sahi tha',c:'g',v:true}]);
+  run.self[q]=v;return v}
+async function leave(){const q=run.path[run.cur];if(!run.adaptive||run.role[q]!=='M'||run.left[q])return;
+  run.left[q]=1;run.mres[q]=!!(await correct(q,true));const si=run.qset[q],s=run.sets[si];
+  if(run.branch[si]||!s.M.every(m=>run.left[m]))return;
+  const ok=s.M.every(m=>run.mres[m]);run.branch[si]=ok?'H':'E';const add=(ok?s.H:s.E).filter(n=>!run.path.includes(n));
+  const last=Math.max(...s.M.map(m=>run.path.indexOf(m)));run.path.splice(last+1,0,...add);add.forEach(n=>run.st[n]='nv')}
+async function go(i){if(busy)return;busy=true;try{await leave();if(i>=run.path.length)i=run.path.length-1;enter(Math.max(0,i))}finally{busy=false}}
+let busy=false;
+async function nextQ(){if(busy)return;busy=true;try{await leave();if(run.cur>=run.path.length-1&&!revealNext(run)){palette();toast('Ye aakhri question hai. Ab SUBMIT karo.');return}enter(run.cur+1)}finally{busy=false}}
+async function instantCheck(q){if(run.mode!=='instant'||run.ans[q]==null||!run.adaptive&&false)return;const ok=await correct(q,true);
+  const k=paper.key&&paper.key[q];if(ok){toast('Sahi jawab! +4');return}
+  await tagDialog(q,k!=null?`Sahi answer: (${k+1}) option ${OPT[k]}`:'')}
+function tagDialog(q,extra){const cur=run.tags[q]||{t:suggest(q),n:''};
+  return dialog(`<h3 class="bad">Galat hua: mistake type chuno</h3><p class="muted">Aapka answer: ${run.ans[q]!=null?`(${run.ans[q]+1}) option ${OPT[run.ans[q]]}`:'nahi diya'}. ${esc(extra||'')}</p><div class="chips" id="tchips" style="margin:12px 0">${MIST.map((m,i)=>`<button class="chip ${cur.t.includes(m)?'on':''}" data-m="${i}">${i+1}) ${m}</button>`).join('')}</div><input type="text" id="tnote" placeholder="Note (optional)" value="${esc(cur.n)}">`,
+    [{t:'Skip',v:null},{t:'Save',c:'pri',f:b=>({t:[...b.querySelectorAll('#tchips .on')].map(x=>MIST[+x.dataset.m]),n:b.querySelector('#tnote').value})}],
+    b=>b.querySelectorAll('#tchips .chip').forEach(c=>c.onclick=()=>c.classList.toggle('on'))).then(v=>{if(v){run.tags[q]=v;saveRun()}})}
+function avgTime(){const v=run.path.map(q=>run.t[q]||0).filter(x=>x>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0}
+function suggest(q){const a=avgTime();return a&&(run.t[q]||0)>1.5*a?['More time consumed']:[]}
+$('#bsn').onclick=async()=>{const q=run.path[run.cur];if(sel!=null){run.ans[q]=sel;run.st[q]='a'}else run.st[q]=run.ans[q]!=null?'a':'na';if(sel!=null&&!busy){busy=true;try{await instantCheck(q)}finally{busy=false}}nextQ()};
+$('#bclr').onclick=()=>{const q=run.path[run.cur];delete run.ans[q];delete run.self[q];sel=null;run.st[q]='na';enter(run.cur)};
+$('#bsm').onclick=async()=>{const q=run.path[run.cur];if(sel!=null){run.ans[q]=sel;run.st[q]='am'}else run.st[q]='m';if(sel!=null&&!busy){busy=true;try{await instantCheck(q)}finally{busy=false}}nextQ()};
+$('#bmn').onclick=()=>{const q=run.path[run.cur];run.st[q]=run.ans[q]!=null?'am':'m';nextQ()};
+$('#bbk').onclick=()=>run.cur>0&&go(run.cur-1);
+$('#bnx').onclick=()=>nextQ();
+$('#paltog').onclick=()=>$('#pal').classList.toggle('open');
+$('#pgrid').addEventListener('click',()=>$('#pal').classList.remove('open'));
+$('#bsub').onclick=async()=>{const c={nv:0,na:0,a:0,m:0,am:0};run.path.forEach(q=>c[run.st[q]||'nv']++);const left=run.sets.length-run.next;
+  const ok=await dialog(`<h3>Exam summary</h3><div class="scroll"><table style="margin-top:10px"><tr><th>Questions khule</th><th>Answered</th><th>Not answered</th><th>Marked</th><th>Answered &amp; marked</th><th>Not visited</th></tr><tr><td>${run.path.length}</td><td>${c.a}</td><td>${c.na}</td><td>${c.m}</td><td>${c.am}</td><td>${c.nv}</td></tr></table></div>${left?`<p class="bad">Abhi ${left} sets baaki hain jo khule hi nahi.</p>`:''}<p>Kya aap test submit karna chahte hain?</p>`,[{t:'No',v:false},{t:'Yes, submit',c:'r',v:true}]);
+  if(ok)finish()};
+document.addEventListener('keydown',e=>{if($('#exam').hidden||!$('#modal').hidden||/INPUT|TEXTAREA/.test(e.target.tagName)&&e.target.type!=='radio')return;
+  const k=e.key.toLowerCase();const i='1234'.indexOf(k)>=0?'1234'.indexOf(k):OPT.indexOf(k);
+  if(i>=0&&k.length===1){pick(i);e.preventDefault()}else if(k==='enter'){$('#bsn').click();e.preventDefault()}else if(k==='m'){$('#bmn').click();e.preventDefault()}});
+
+/* ---------- result ---------- */
+async function finish(){clearInterval(tick);await leave();run.done=true;run.ended=Date.now();ls.del('cbt.run');show('result');
+  if(!run.saved){run.saved=1;const a=ls.get('cbt.attempts',[]);run.aid='a'+Date.now();a.unshift({id:run.aid,date:Date.now(),paper:paper.name});ls.set('cbt.attempts',a.slice(0,50))}
+  renderResult()}
+function judge(q){if(run.ans[q]==null)return 'u';const k=paper.key&&paper.key[q];if(k!=null)return run.ans[q]===k?'c':'w';if(run.self[q]!=null)return run.self[q]?'c':'w';return 'p'}
+let rfilter='wrong';
+function renderResult(){const R=$('#rbody'),qs=run.path;
+  const pend=qs.filter(q=>judge(q)==='p');
+  if(pend.length){R.innerHTML=`<h2 class="sec" style="margin-top:0">Pehle ye ${pend.length} answers check karo</h2><p class="muted">Inki answer key nahi hai. Solution dekh kar batao ki aapka answer sahi tha ya galat.</p><div class="rev">${pend.map(q=>`<div class="rq"><img src="${paper.url[q]}" alt=""><div><p>Aapka answer: <b>(${run.ans[q]+1}) option ${OPT[run.ans[q]]}</b></p><div class="row"><button class="g" data-s="${q}" data-v="1">Sahi tha</button><button class="r" data-s="${q}" data-v="0">Galat tha</button></div></div></div>`).join('')}</div>`;
+    R.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{run.self[+b.dataset.s]=b.dataset.v==='1';renderResult()});return}
+  const J={};qs.forEach(q=>J[q]=judge(q));
+  const cor=qs.filter(q=>J[q]==='c'),wr=qs.filter(q=>J[q]==='w'),un=qs.filter(q=>J[q]==='u');
+  const score=cor.length*4-wr.length,max=qs.length*4;
+  wr.forEach(q=>{if(!run.tags[q])run.tags[q]={t:suggest(q),n:'',auto:1}});
+  const lv=q=>run.role[q]||'M';
+  const byL=['M','E','H'].map(L=>{const a=qs.filter(q=>lv(q)===L),at=a.filter(q=>J[q]!=='u'),c=a.filter(q=>J[q]==='c');return {L,n:a.length,at:at.length,c:c.length,acc:at.length?c.length/at.length:0,time:a.length?a.reduce((s,q)=>s+(run.t[q]||0),0)/a.length:0}});
+  let conv=[0,0],rec=[0,0];run.sets.forEach((s,i)=>{if(!run.branch[i])return;const mok=run.branch[i]==='H';const br=(mok?s.H:s.E).filter(n=>qs.includes(n));if(!br.length)return;const ok=br.every(n=>J[n]==='c');if(mok){conv[1]++;if(ok)conv[0]++}else{rec[1]++;if(ok)rec[0]++}});
+  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+  const mc=MIST.map(m=>({m,n:wr.filter(q=>(run.tags[q]?.t||[]).includes(m)).length}));const mmax=Math.max(1,...mc.map(x=>x.n));
+  const slow=[...qs].sort((a,b)=>(run.t[b]||0)-(run.t[a]||0)).slice(0,5);
+  const tps=[...new Set(run.sets.map(s=>s.topic))].map(t=>{const a=qs.filter(q=>run.sets[run.qset[q]].topic===t),at=a.filter(q=>J[q]!=='u'),c=a.filter(q=>J[q]==='c');const tc={};a.filter(q=>J[q]==='w').forEach(q=>(run.tags[q]?.t||[]).forEach(m=>tc[m]=(tc[m]||0)+1));const top=Object.entries(tc).sort((x,y)=>y[1]-x[1])[0];return {t,n:a.length,acc:pct(c.length,at.length),top:top?top[0]:'–'}});
+  const at=ls.get('cbt.attempts',[]);const me=at.find(a=>a.id===run.aid);if(me){Object.assign(me,{score,max,acc:pct(cor.length,cor.length+wr.length),n:qs.length});ls.set('cbt.attempts',at)}
+  R.innerHTML=`<div class="card hero"><div><div class="muted">Score</div><div class="big">${score}<span style="font-size:24px;color:var(--mut)"> / ${max}</span></div><p class="muted">${esc(run.name)} · ${new Date(run.ended).toLocaleString()} · ${mins((run.total-run.remain))} lage</p></div>
+    <div class="kpis"><div class="kpi"><span class="muted">Sahi</span><b class="ok">${cor.length}</b></div><div class="kpi"><span class="muted">Galat</span><b class="bad">${wr.length}</b></div><div class="kpi"><span class="muted">Chhode</span><b>${un.length}</b></div><div class="kpi"><span class="muted">Accuracy</span><b>${pct(cor.length,cor.length+wr.length)}</b></div>${run.adaptive?`<div class="kpi"><span class="muted">Medium → Hard conversion</span><b>${pct(...conv)}</b></div><div class="kpi"><span class="muted">Recovery (easy sahi)</span><b>${pct(...rec)}</b></div>`:''}</div></div>
+  <h2 class="sec">Level ke hisaab se</h2><div class="card">${byL.map(x=>`<div class="hbar"><span><b>${LV[x.L]}</b> <span class="muted">${x.c}/${x.at} sahi · ${x.n} khule</span></span><span><i style="width:${Math.round(x.acc*100)}%;background:${x.L==='E'?'var(--easy)':x.L==='H'?'var(--hard)':'#333'}"></i></span><b>${x.at?Math.round(x.acc*100)+'%':'–'}</b></div>`).join('')}
+    <p class="muted" style="margin-top:8px">Average time: ${byL.map(x=>LV[x.L]+' '+mins(x.time)).join(' · ')}</p></div>
+  <h2 class="sec">Mistakes kis type ki</h2><div class="card" id="mchart">${mc.map(x=>`<div class="hbar"><span>${x.m}</span><span><i style="width:${x.n/mmax*100}%;background:var(--red)"></i></span><b>${x.n}</b></div>`).join('')}<p class="muted">Neeche har galat question par mistake type chuno; ye chart update ho jayega. Dashed chip = app ka sujhav (time zyada laga).</p></div>
+  <h2 class="sec">Sabse zyada time wale questions</h2><div class="thumbs">${slow.map(q=>`<div class="th lv-${lv(q)}"><img src="${paper.url[q]}" alt=""><div class="row"><b>Q${run.path.indexOf(q)+1}</b><span>${mins(run.t[q]||0)}</span></div></div>`).join('')}</div>
+  <h2 class="sec">Topic wise</h2><div class="card scroll"><table><tr><th>Topic</th><th>Questions</th><th>Accuracy</th><th>Sabse common mistake</th></tr>${tps.filter(t=>t.n).map(t=>`<tr><td>${esc(t.t)}</td><td>${t.n}</td><td>${t.acc}</td><td>${esc(t.top)}</td></tr>`).join('')}</table></div>
+  <h2 class="sec">Question-wise review</h2><div class="chips" id="rf">${[['wrong','Galat'],['all','Sab'],['M','Medium'],['E','Easy'],['H','Hard'],['u','Chhode hue'],...MIST.map((m,i)=>['t'+i,m])].map(([k,l])=>`<button class="chip ${rfilter===k?'on':''}" data-f="${k}">${l}</button>`).join('')}</div>
+  <div class="rev" id="rlist"></div>
+  <div class="row" style="margin-top:24px"><button class="pri" id="retry" ${wr.length?'':'disabled'}>Galat questions dobara do</button><button id="copy">Report copy karo (JSON)</button><button id="home2">Naya test</button></div>`;
+  const list=()=>{const f=rfilter;const sh=qs.filter(q=>f==='all'||f==='wrong'&&J[q]==='w'||f===lv(q)||f==='u'&&J[q]==='u'||f[0]==='t'&&f.length<4&&(run.tags[q]?.t||[]).includes(MIST[+f.slice(1)]));
+    $('#rlist').innerHTML=sh.length?sh.map(q=>{const k=paper.key&&paper.key[q],tg=run.tags[q]||{t:[],n:''};return `<div class="rq"><img class="lv-${lv(q)}" src="${paper.url[q]}" alt=""><div><b>Q${qs.indexOf(q)+1}</b> <span class="tag">${LV[lv(q)]}</span> <span class="tag">PDF Q.${q}</span><p style="margin:8px 0">Aapka: <b>${run.ans[q]!=null?`(${run.ans[q]+1}) ${OPT[run.ans[q]]}`:'–'}</b> · Sahi: <b>${k!=null?`(${k+1}) ${OPT[k]}`:(J[q]==='c'?'aapka hi':'key nahi')}</b> · <span class="${J[q]==='c'?'ok':J[q]==='w'?'bad':''}">${J[q]==='c'?'Sahi':J[q]==='w'?'Galat':'Chhoda'}</span><br><span class="muted">Time: ${mins(run.t[q]||0)}</span></p>
+      ${J[q]==='w'||tg.t.length?`<div class="chips">${MIST.map((m,i)=>`<button class="chip ${tg.t.includes(m)?'on':''} ${tg.auto&&tg.t.includes(m)?'sug':''}" data-q="${q}" data-m="${i}">${i+1}) ${m}</button>`).join('')}</div><input type="text" data-n="${q}" placeholder="Note" value="${esc(tg.n||'')}" style="margin-top:8px">`:`<button class="chip" data-q="${q}" data-m="5">Sahi par slow? Tag karo</button>`}</div></div>`}).join(''):'<p class="muted">Is filter mein koi question nahi.</p>';
+    $('#rlist').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const q=+b.dataset.q,m=MIST[+b.dataset.m];const tg=run.tags[q]||(run.tags[q]={t:[],n:''});delete tg.auto;tg.t=tg.t.includes(m)?tg.t.filter(x=>x!==m):[...tg.t,m];persist();renderResult()});
+    $('#rlist').querySelectorAll('[data-n]').forEach(i=>i.onchange=()=>{const q=+i.dataset.n;(run.tags[q]||(run.tags[q]={t:[],n:''})).n=i.value;persist()})};
+  list();
+  R.querySelectorAll('#rf .chip').forEach(b=>b.onclick=()=>{rfilter=b.dataset.f;R.querySelectorAll('#rf .chip').forEach(x=>x.classList.toggle('on',x===b));list()});
+  $('#retry').onclick=()=>{const sets=wr.map(q=>({topic:run.sets[run.qset[q]].topic,M:[q],E:[],H:[]}));run=newRun(paper.id,sets,{mode:run.mode,name:run.name,total:Math.round(sets.length*90),adaptive:false});rfilter='wrong';$('#agree').checked=false;$('#igo').disabled=true;show('instr')};
+  $('#copy').onclick=async()=>{const rep={paper:paper.name,date:new Date(run.ended).toLocaleString(),score,max,correct:cor.length,wrong:wr.length,unattempted:un.length,levels:byL.map(x=>({level:LV[x.L],opened:x.n,attempted:x.at,correct:x.c})),mistakes:Object.fromEntries(mc.map(x=>[x.m,x.n])),questions:qs.map((q,i)=>({no:i+1,pdfQ:q,level:LV[lv(q)],answer:run.ans[q]!=null?OPT[run.ans[q]]:null,result:J[q],seconds:run.t[q]||0,mistakes:run.tags[q]?.t||[],note:run.tags[q]?.n||''}))};
+    try{await navigator.clipboard.writeText(JSON.stringify(rep,null,1));toast('Report copy ho gaya')}catch(e){toast('Copy nahi ho paya')}};
+  $('#home2').onclick=goHome;
+}
+function persist(){const at=ls.get('cbt.lastResults',{});at[run.aid]={tags:run.tags};ls.set('cbt.lastResults',at)}
+$('#rhome').onclick=()=>goHome();
+function goHome(){show('home');renderHist();checkResume()}
+function renderHist(){const a=ls.get('cbt.attempts',[]).filter(x=>x.max);const el=$('#hist');el.hidden=!a.length;if(!a.length)return;
+  el.innerHTML=`<h2 style="font-size:22px;margin-bottom:10px">Pichhle attempts</h2>${a.length>1?`<div style="display:flex;align-items:flex-end;gap:6px;height:90px;margin-bottom:12px">${[...a].reverse().slice(-20).map(x=>`<div title="${x.score}/${x.max}" style="flex:1;max-width:28px;background:var(--blue2);border-radius:3px 3px 0 0;height:${Math.max(4,Math.max(0,x.score)/x.max*100)}%"></div>`).join('')}</div>`:''}<div class="scroll"><table><tr><th>Date</th><th>PDF</th><th>Score</th><th>Accuracy</th></tr>${a.slice(0,10).map(x=>`<tr><td>${new Date(x.date).toLocaleString()}</td><td>${esc(x.paper)}</td><td>${x.score}/${x.max}</td><td>${x.acc}</td></tr>`).join('')}</table></div>`}
+function checkResume(){const r=ls.get('cbt.run',null),el=$('#resume');if(!r||r.done||!papers.find(p=>p.id===r.pid)){el.hidden=true;return}
+  el.hidden=false;el.innerHTML=`<div class="row" style="justify-content:space-between"><div><b>Adhoora test mila</b><div class="muted">${r.path.length} questions khule · ${fmt(r.remain)} time bacha</div></div><div class="row"><button data-x="1">Chhodo</button><button class="o" data-r="1">Resume</button></div></div>`;
+  el.querySelector('[data-r]').onclick=()=>{run=r;paper=papers.find(p=>p.id===r.pid);startExam()};
+  el.querySelector('[data-x]').onclick=()=>{ls.del('cbt.run');el.hidden=true}}
+
+/* ---------- boot ---------- */
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+(async()=>{$('#cname').value=ls.get('cbt.name','');await openDb();papers=(await allPapers())||[];renderPapers();
+  const last=papers.find(p=>p.id===ls.get('cbt.lastPaper',''))||papers[0];if(last)select(last);renderHist();checkResume()})();
+}
+</script>
+</body>
+</html>
