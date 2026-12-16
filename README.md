@@ -43,6 +43,10 @@ The **Scheduled** tab holds full NEET-pattern papers (180 questions, +4 / −1).
   - no remedial drills
   - it is submitted automatically when time is up
 - Results, review and retake work like the other tests.
+- **OMR option:** when you start, choose **OMR sheet** instead of **Start in app**.
+  - You get a full **180-question NEET OMR sheet** (6 columns × 30 rows) to print or save as a PDF, plus the question paper.
+  - Write the test on paper, then scan the sheet the same way as in Physics and Phys. Chem.
+  - The test stays locked until its scheduled time, so the paper can only be printed once it opens.
 
 ## OMR mode (pen and paper, then scan)
 

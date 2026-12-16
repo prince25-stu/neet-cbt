@@ -671,7 +671,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.7.0',APP_DATE='2026-12-16';
+const APP_VERSION='1.8.0',APP_DATE='2026-12-16';
 /* =====================================================================
    Daily Test — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1080,7 +1080,7 @@ function makeEngine(run){
   if(run.kind==='paper'){
     for(const it of run.items||[]){const r=resolveKey(it.k);if(!r)continue;const pos=it.row||mains.length+1;
       const m={...r.q,uid:it.k,ouid:r.q.uid,pos,label:String(pos),orig:r.q.olabel||labelOf(r.q),src:it.src,stage:it.st||0,paper:r.p};mains.push(m);
-      const ch=run.mode==='exam'?[]:r.p.questions.filter(c=>c.sub&&c.num===r.q.num).sort((a,b)=>a.sub-b.sub).map(c=>({...c,uid:r.p.id+':'+c.uid,ouid:c.uid,pos,label:pos+toRoman(c.sub),orig:labelOf(c),src:it.src,stage:it.st||0,paper:r.p}));
+      const ch=run.mode==='exam'||run.exam?[]:r.p.questions.filter(c=>c.sub&&c.num===r.q.num).sort((a,b)=>a.sub-b.sub).map(c=>({...c,uid:r.p.id+':'+c.uid,ouid:c.uid,pos,label:pos+toRoman(c.sub),orig:labelOf(c),src:it.src,stage:it.st||0,paper:r.p}));
       kidsOf.set(m.uid,ch);for(const c of ch)parentOf.set(c.uid,m)}
   }else run.items.map(id=>S.bookmarks.find(b=>b.id===id)).filter(Boolean).forEach((b,i)=>mains.push({uid:b.id,num:i+1,sub:0,pos:i+1,label:b.label,orig:b.label,level:b.level,color:b.color,ans:b.ans,blob:b.blob,w:b.w,h:b.h,subject:b.subject,src:'bm'}));
   const byId=new Map();for(const m of mains){byId.set(m.uid,m);for(const c of kidsOf.get(m.uid)||[])byId.set(c.uid,c)}
@@ -1127,9 +1127,12 @@ async function startSched(p){
   if(Date.now()<p.schedAt){toast(`🔒 Locked — opens ${fmtWhen(p.schedAt)}`,3000);return}
   const ms=mainsOf(p).sort((a,b)=>a.num-b.num);if(!ms.length){toast('This PDF has no questions');return}
   const done=S.runs.some(r=>r.paperId===p.id&&r.status==='done');
-  const ok=await modal({title:done?'Retake this test?':'Start the test?',body:`<b>${esc(p.name)}</b> · ${ms.length} questions · ${p.duration} minutes · +4 / −1.<br><br>The timer keeps running even if you close the app, and the test is submitted automatically when time is up. Answers are shown only after you submit.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start now',value:true,cls:'pri'}],dismiss:false});
+  const rows=dailyRows(p),canOmr=Math.max(...rows)<=180;
+  const ok=await modal({title:done?'Retake this test?':'Start the test?',body:`<b>${esc(p.name)}</b> · ${ms.length} questions · ${p.duration} minutes · +4 / −1.<br><br><b>In the app:</b> the timer keeps running even if you close the app, and the test is submitted automatically when time is up.${canOmr?`<br><b>OMR sheet:</b> print the paper and the 180-question OMR sheet, write the test on paper, then scan the sheet.`:''}<br>Answers are shown only after you submit.`,actions:[{label:'Cancel',value:false,cls:'ghost'},...(canOmr?[{label:'OMR sheet',value:'omr',cls:''}]:[]),{label:'Start in app',value:true,cls:'pri'}],dismiss:false});
   if(!ok)return;
-  const rows=dailyRows(p),now=Date.now(),items=ms.map((q,i)=>({k:p.id+':'+q.uid,src:'sched',row:rows[i]}));
+  const now=Date.now(),items=ms.map((q,i)=>({k:p.id+':'+q.uid,src:'sched',row:rows[i]}));
+  if(ok==='omr'){const run={id:newId('r'),kind:'paper',paperId:p.id,subject:'neet',title:p.name,started:now,status:'active',mode:'omr',exam:true,items,cur:items[0].k,ans:{},qt:{},seen:{},time:0};
+    S.runs.push(run);save('runs',run);openRun(run);return}
   const run={id:newId('r'),kind:'paper',paperId:p.id,subject:'neet',title:p.name,started:now,deadline:now+p.duration*60000,status:'active',mode:'exam',items,cur:items[0].k,ans:{},qt:{},seen:{},time:0};
   S.runs.push(run);save('runs',run);openRun(run);
 }
@@ -1143,13 +1146,15 @@ function schedView(){
   const fresh=p=>!S.runs.some(r=>r.paperId===p.id);
   const next=ps.find(p=>p.schedAt>now&&fresh(p)),openP=ps.find(p=>p.schedAt<=now&&fresh(p));
   let tag='SCHEDULED',title,desc,cta,box;
-  if(act){tag='IN PROGRESS';title=esc(actP.name);desc=`${quickProgress(act).done} of ${quickProgress(act).total} answered · submits automatically when time is up`;box=`<div class="cdbox"><b class="cd" data-at="${act.deadline}">${fmtLeft(act.deadline-now)}</b><span>left</span></div>`;cta=`<button class="btn" data-act="resume" data-id="${act.id}">${ic('play','f')}Resume test</button>`}
+  if(act&&act.mode==='omr'){tag='OMR TEST';title=esc(actP.name);desc='Write the test on paper, fill the 180-question OMR sheet, then scan it.';box=`<div class="cdbox"><b>OMR</b><span>waiting for scan</span></div>`;cta=`<button class="btn" data-act="resume" data-id="${act.id}">${ic('omr')}Open OMR</button>`}
+  else if(act){tag='IN PROGRESS';title=esc(actP.name);desc=`${quickProgress(act).done} of ${quickProgress(act).total} answered · submits automatically when time is up`;box=`<div class="cdbox"><b class="cd" data-at="${act.deadline}">${fmtLeft(act.deadline-now)}</b><span>left</span></div>`;cta=`<button class="btn" data-act="resume" data-id="${act.id}">${ic('play','f')}Resume test</button>`}
   else if(openP){tag='OPEN NOW';title=esc(openP.name);desc=`${mainsOf(openP).length} questions · ${openP.duration} min · +4 / −1`;box=`<div class="cdbox"><b>Ready</b><span>since ${new Date(openP.schedAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</span></div>`;cta=`<button class="btn" data-act="start" data-id="${openP.id}">${ic('play','f')}Start test</button>`}
   else if(next){tag='NEXT TEST';title=esc(next.name);desc=`🔒 Opens ${fmtWhen(next.schedAt)} · ${mainsOf(next).length} questions · ${next.duration} min`;box=`<div class="cdbox"><b class="cd" data-at="${next.schedAt}">${fmtLeft(next.schedAt-now)}</b><span>to start</span></div>`;cta=`<button class="btn" disabled>${ic('clock')}Locked until then</button>`}
   else{title='Schedule a NEET test';desc='Upload a full 180-question paper once, pick the date and time — it opens only then.';box=`<div class="cdbox"><b>180</b><span>questions</span></div>`;cta=`<button class="btn" data-act="upload" data-kind="sched">${ic('upload')}Upload PDF</button>`}
   const card=p=>{const a=S.runs.find(r=>r.paperId===p.id&&r.status==='active'),d=S.runs.filter(r=>r.paperId===p.id&&r.status==='done').sort((x,y)=>y.ended-x.ended)[0],open=now>=p.schedAt,dt=new Date(p.schedAt);
     let st,btn;
-    if(a){st=`<span class="chip warn">In progress · <span class="cd" data-at="${a.deadline}">${fmtLeft(a.deadline-now)}</span> left</span>`;btn=`<button class="ibtn" data-act="resume" data-id="${a.id}" title="Resume" aria-label="Resume" style="color:var(--brand)">${ic('play','f')}</button>`}
+    if(a&&a.mode==='omr'){st=`<span class="chip warn">OMR · waiting for scan</span>`;btn=`<button class="ibtn" data-act="resume" data-id="${a.id}" title="Open OMR" aria-label="Open OMR" style="color:var(--brand)">${ic('omr')}</button>`}
+    else if(a){st=`<span class="chip warn">In progress · <span class="cd" data-at="${a.deadline}">${fmtLeft(a.deadline-now)}</span> left</span>`;btn=`<button class="ibtn" data-act="resume" data-id="${a.id}" title="Resume" aria-label="Resume" style="color:var(--brand)">${ic('play','f')}</button>`}
     else if(d){const s=d.summary||{};st=`<span class="chip ok">Done · ${s.score??'–'} / ${s.max??'–'}</span><span class="chip">${s.acc??0}% acc</span>`;btn=`<button class="ibtn" data-act="result" data-id="${d.id}" title="Result" aria-label="Result">${ic('trophy')}</button>`}
     else if(open){st=`<span class="chip ok">Open now</span>`;btn=`<button class="ibtn" data-act="start" data-id="${p.id}" title="Start" aria-label="Start test" style="color:var(--brand)">${ic('play','f')}</button>`}
     else{st=`<span class="chip">🔒 Opens in <span class="cd" data-at="${p.schedAt}">${fmtLeft(p.schedAt-now)}</span></span>`;btn=''}
@@ -1216,7 +1221,7 @@ function bmKeys(sk,ok,last){ // bookmarked questions of a subject, least recentl
     if(seen.has(k)||!resolveKey(k)||!ok(k))continue;seen.add(k);out.push(k)}
   return out.sort((a,c)=>(last.get(a)||0)-(last.get(c)||0))}
 function srsOnAnswer(q,ok,run=Q&&Q.run){
-  if(!run||run.mode==='exam')return;if(run.kind!=='paper'||q.sub||ok==null)return;const td=dayStr();let r=S.srs.find(x=>x.id===q.uid);
+  if(!run||run.mode==='exam'||run.exam)return;if(run.kind!=='paper'||q.sub||ok==null)return;const td=dayStr();let r=S.srs.find(x=>x.id===q.uid);
   if(ok===false){r={id:q.uid,subject:run.subject,base:td,stage:0,due:addDays(td,SRS_DAYS[0])};upsert(S.srs,r);save('srs',r)}
   else if(r&&q.src==='review'){r.stage++;if(r.stage>=SRS_DAYS.length){S.srs=S.srs.filter(x=>x!==r);DB.del('srs',r.id)}else{r.due=addDays(r.base,SRS_DAYS[r.stage]);save('srs',r)}}
 }
@@ -1267,19 +1272,21 @@ function chooseExtra(p){
    ===================================================================== */
 const OMR_FID=[[15,15],[195,15],[195,282],[15,282]]; // TL TR BR BL centres of the 10 mm squares
 const OMR_BADGE={x:27,y:9,w:46,h:12};
-const omrSize=n=>n<=60?60:80;
+const omrSize=n=>n<=60?60:n<=80?80:180;
 const srcName=m=>m.src==='review'?'Revision':m.src==='bm'?'Bookmark':'Q. Bank';
 function dailyRows(p){const ms=mainsOf(p).sort((a,b)=>a.num-b.num),nums=ms.map(q=>q.num);
   return nums.length&&new Set(nums).size===nums.length&&nums[0]>=1&&nums[nums.length-1]-nums.length<=5?nums:ms.map((_,i)=>i+1)}
 function omrLayout(size){
-  const cols=size>60?4:3,per=20,colW=cols===4?45:58,left=(210-cols*colW)/2,top=104,py=8.2,gap=cols===4?7.6:9.6,b0=cols===4?15:19,R=2.5;
-  const rows=[];for(let q=1;q<=size;q++){const c=(q-1)/per|0,r=(q-1)%per,x0=left+c*colW,y=top+r*py+Math.floor(r/5)*1.8+py/2;
-    rows.push({q,x0,y,nx:x0+7.5,bx:[0,1,2,3].map(o=>x0+b0+o*gap)})}
-  return{size,cols,per,colW,left,top,py,gap,R,rows,bottom:top+per*py+3*1.8}
+  // 60: 3 cols x 20 · 80: 4 cols x 20 · 180 (full NEET): 6 cols x 30 with smaller bubbles
+  const big=size>80,cols=big?6:size>60?4:3,per=big?30:20,colW=big?30:cols===4?45:58,left=(210-cols*colW)/2,top=big?76:104,py=big?6.4:8.2,gg=big?1.2:1.8,
+    gap=big?5.2:cols===4?7.6:9.6,b0=big?10.5:cols===4?15:19,R=big?2.1:2.5,nxo=big?5:7.5,fs=big?{num:2.6,dig:2.1,hd:2.1}:{num:3.2,dig:2.6,hd:2.4};
+  const rows=[];for(let q=1;q<=size;q++){const c=(q-1)/per|0,r=(q-1)%per,x0=left+c*colW,y=top+r*py+Math.floor(r/5)*gg+py/2;
+    rows.push({q,x0,y,nx:x0+nxo,bx:[0,1,2,3].map(o=>x0+b0+o*gap)})}
+  return{size,big,cols,per,colW,left,top,py,gg,gap,b0,R,nxo,fs,rows,bottom:top+per*py+(per/5-1)*gg}
 }
 function omrInfo(run){
   const E=makeEngine(run),ms=E.mains,rows=ms.map(m=>m.pos),n=Math.max(0,...rows);
-  const daily=ms.filter(m=>m.src==='daily'),ext=ms.filter(m=>m.src!=='daily');
+  const isD=m=>m.src==='daily'||m.src==='sched',daily=ms.filter(isD),ext=ms.filter(m=>!isD(m));
   const rng=a=>a.length?(a[0].pos===a[a.length-1].pos?'Q'+a[0].pos:`Q${a[0].pos}–Q${a[a.length-1].pos}`):'';
   return{E,ms,rows,n,size:omrSize(n),daily,ext,dRange:rng(daily),xRange:rng(ext),bank:ext.filter(m=>m.src==='bank').length,bm:ext.filter(m=>m.src==='bm').length,rev:ext.filter(m=>m.src==='review').length}
 }
@@ -1290,29 +1297,38 @@ function omrSvg(size,info={}){
   for(const [x,y] of OMR_FID)s+=`<rect x="${x-5}" y="${y-5}" width="10" height="10" fill="#000"/>`;
   s+=`<rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" rx="1.2" fill="#000"/>`+t(B.x+B.w/2,B.y+B.h/2+1.6,'OMR SHEET','font-size="4.4" font-weight="700" fill="#fff" text-anchor="middle" letter-spacing=".5"');
   s+=t(80,15.5,'DAILY TEST','font-size="7.2" font-weight="800" fill="#111" letter-spacing=".3"')+t(80,21,`ANSWER SHEET · NEET PATTERN · ${size} QUESTIONS`,`font-size="3.1" font-weight="700" fill="${P}" letter-spacing=".25"`)+t(185,15.5,'— Prince Meher','font-size="3.2" font-style="italic" fill="#555" text-anchor="end"');
+  const ex=(x,cy,lab,kind)=>{let g=`<circle cx="${x}" cy="${cy}" r="2.2" fill="${kind==='ok'?'#111':'none'}" stroke="${P}" stroke-width=".3"/>`;
+    if(kind==='tick')g+=`<path d="M${x-1.3} ${cy}l1 1.2 1.8-2.4" fill="none" stroke="#111" stroke-width=".5"/>`;if(kind==='x')g+=`<path d="M${x-1.2} ${cy-1.2}l2.4 2.4M${x+1.2} ${cy-1.2}l-2.4 2.4" stroke="#111" stroke-width=".5"/>`;if(kind==='half')g+=`<path d="M${x} ${cy-2.2}a2.2 2.2 0 0 1 0 4.4z" fill="#111"/>`;
+    return g+t(x,cy+5.5,lab,`font-size="2.4" fill="${kind==='ok'?'#0a7a3d':'#b4233c'}" text-anchor="middle" font-weight="700"`)};
+  const exs=(cy)=>t(150,cy-7,'Correct',`font-size="2.6" font-weight="700" fill="#0a7a3d" text-anchor="middle"`)+t(176,cy-7,'Wrong',`font-size="2.6" font-weight="700" fill="#b4233c" text-anchor="middle"`)+ex(150,cy,'✔','ok')+ex(167,cy,'✘','tick')+ex(176,cy,'✘','x')+ex(185,cy,'✘','half');
+  const fld=(x,y,k,v,w)=>t(x,y,k,'font-size="3" font-weight="700" fill="#444"')+(v?t(x+21,y,v.length>46?v.slice(0,45)+'…':v,'font-size="3.4" fill="#111"'):'')+`<line x1="${x+20}" y1="${y+1.2}" x2="${x+w}" y2="${y+1.2}" stroke="#bbb" stroke-width=".25"/>`;
+  if(L.big){
+    s+=`<rect x="15" y="25" width="180" height="21" rx="2" fill="none" stroke="${P}" stroke-width=".4"/><rect x="15" y="25" width="180" height="5" rx="2" fill="${P3}"/>`+t(19,28.6,'CANDIDATE / TEST DETAILS',`font-size="2.6" font-weight="700" fill="${P}" letter-spacing=".3"`);
+    s+=fld(19,35.5,'Name',info.name||'',100)+fld(124,35.5,'Date',info.date||'',68)+fld(19,42.5,'Test',info.test||'',100)+fld(124,42.5,'Time taken','',68);
+    s+=`<rect x="15" y="48.5" width="180" height="17.5" rx="2" fill="none" stroke="${P}" stroke-width=".4"/>`+t(19,52.6,'INSTRUCTIONS',`font-size="2.6" font-weight="700" fill="${P}" letter-spacing=".3"`);
+    [`Blue / black ball-point pen. Darken the bubble completely; one answer per question.${n<size?` Use rows 1 – ${n} only.`:''}`,'Physics 1 – 45 · Chemistry 46 – 90 · Botany 91 – 135 · Zoology 136 – 180  ·  +4 correct, −1 wrong',
+     'Do not fold. Keep the four black corner squares clean and visible when you scan.'].forEach((l,i)=>s+=t(19,56.8+i*3.9,`${i+1}.  ${l}`,'font-size="2.55" fill="#222"'));
+    s+=exs(58.3).replace(/font-size="2.6" font-weight="700" fill="#0a7a3d" text-anchor="middle">Correct/,'font-size="2.3" font-weight="700" fill="#0a7a3d" text-anchor="middle">Correct');
+  }else{
   // details box
   s+=`<rect x="15" y="27" width="180" height="33" rx="2" fill="none" stroke="${P}" stroke-width=".4"/><rect x="15" y="27" width="180" height="6" rx="2" fill="${P3}"/>`+t(19,31.3,'CANDIDATE / TEST DETAILS',`font-size="2.8" font-weight="700" fill="${P}" letter-spacing=".3"`);
-  const fld=(x,y,k,v,w)=>t(x,y,k,'font-size="3" font-weight="700" fill="#444"')+(v?t(x+21,y,v.length>46?v.slice(0,45)+'…':v,'font-size="3.4" fill="#111"'):'')+`<line x1="${x+20}" y1="${y+1.2}" x2="${x+w}" y2="${y+1.2}" stroke="#bbb" stroke-width=".25"/>`;
   s+=fld(19,40,'Name',info.name||'',100)+fld(124,40,'Date',info.date||'',68)+fld(19,48,'Test',info.test||'',100)+fld(124,48,'Subject',info.subject||'',68)+fld(19,56,'Questions',info.qtext||`1 – ${n}`,100)+fld(124,56,'Time taken','',68);
   // instructions + examples
   s+=`<rect x="15" y="63" width="180" height="30" rx="2" fill="none" stroke="${P}" stroke-width=".4"/>`+t(19,68.5,'INSTRUCTIONS',`font-size="2.8" font-weight="700" fill="${P}" letter-spacing=".3"`);
   ['Use a blue or black ball-point pen. Darken the bubble completely.','Mark only one answer for each question. Do not make stray marks.',
    n<size?`Use rows 1 – ${n} only. Leave rows ${n+1} – ${size} blank.`:`Use rows 1 – ${n}.`,'Do not fold. Keep the four black corner squares clean and visible when you scan.'].forEach((l,i)=>s+=t(19,74+i*5,`${i+1}.  ${l}`,'font-size="2.9" fill="#222"'));
-  const ex=(x,lab,kind)=>{let g=`<circle cx="${x}" cy="80" r="2.2" fill="${kind==='ok'?'#111':'none'}" stroke="${P}" stroke-width=".3"/>`;
-    if(kind==='tick')g+=`<path d="M${x-1.3} 80l1 1.2 1.8-2.4" fill="none" stroke="#111" stroke-width=".5"/>`;if(kind==='x')g+=`<path d="M${x-1.2} 78.8l2.4 2.4M${x+1.2} 78.8l-2.4 2.4" stroke="#111" stroke-width=".5"/>`;if(kind==='half')g+=`<path d="M${x} 77.8a2.2 2.2 0 0 1 0 4.4z" fill="#111"/>`;
-    return g+t(x,85.5,lab,`font-size="2.4" fill="${kind==='ok'?'#0a7a3d':'#b4233c'}" text-anchor="middle" font-weight="700"`)};
-  s+=t(150,73,'Correct',`font-size="2.6" font-weight="700" fill="#0a7a3d" text-anchor="middle"`)+t(176,73,'Wrong',`font-size="2.6" font-weight="700" fill="#b4233c" text-anchor="middle"`)+ex(150,'✔','ok')+ex(167,'✘','tick')+ex(176,'✘','x')+ex(185,'✘','half');
+  s+=exs(80);}
   // answer grid
-  for(let c=0;c<L.cols;c++){const x0=L.left+c*L.colW;s+=`<rect x="${x0+1}" y="${L.top-6.5}" width="${L.colW-2}" height="${L.bottom-L.top+8}" rx="1.5" fill="none" stroke="${P}" stroke-width=".35"/><rect x="${x0+1}" y="${L.top-6.5}" width="${L.colW-2}" height="5.5" rx="1.5" fill="${P3}"/>`+t(x0+7.5,L.top-2.6,'Q.No.',`font-size="2.4" font-weight="700" fill="${P}" text-anchor="middle"`)+t(x0+(L.colW>50?19:15)+1.5*L.gap,L.top-2.6,'RESPONSE',`font-size="2.4" font-weight="700" fill="${P}" text-anchor="middle" letter-spacing=".3"`);
-    for(let g=1;g<4;g++){const y=L.top+g*5*L.py+(g-1)*1.8+.9;s+=`<line x1="${x0+2.5}" y1="${y}" x2="${x0+L.colW-2.5}" y2="${y}" stroke="${P2}" stroke-width=".25" stroke-dasharray="1 .8"/>`}}
+  for(let c=0;c<L.cols;c++){const x0=L.left+c*L.colW;s+=`<rect x="${x0+1}" y="${L.top-6.5}" width="${L.colW-2}" height="${L.bottom-L.top+8}" rx="1.5" fill="none" stroke="${P}" stroke-width=".35"/><rect x="${x0+1}" y="${L.top-6.5}" width="${L.colW-2}" height="5.5" rx="1.5" fill="${P3}"/>`+t(x0+L.nxo,L.top-2.6,L.big?'Q.':'Q.No.',`font-size="${L.fs.hd}" font-weight="700" fill="${P}" text-anchor="middle"`)+t(x0+L.b0+1.5*L.gap,L.top-2.6,'RESPONSE',`font-size="${L.fs.hd}" font-weight="700" fill="${P}" text-anchor="middle" letter-spacing=".3"`);
+    for(let g=1;g<L.per/5;g++){const y=L.top+g*5*L.py+(g-1)*L.gg+L.gg/2;s+=`<line x1="${x0+2.5}" y1="${y}" x2="${x0+L.colW-2.5}" y2="${y}" stroke="${P2}" stroke-width=".25" stroke-dasharray="1 .8"/>`}}
   for(const r of L.rows){const on=used.has(r.q)&&r.q<=n;
-    s+=t(r.nx,r.y+1.15,r.q,`font-size="3.2" font-weight="700" fill="${on?'#222':'#c8c8c8'}" text-anchor="middle"`);
-    r.bx.forEach((x,o)=>{s+=`<circle cx="${x}" cy="${r.y}" r="${L.R}" fill="#fff" stroke="${on?P:'#dedede'}" stroke-width=".3"/>`+t(x,r.y+.95,o+1,`font-size="2.6" fill="${on?P2:'#ececec'}" text-anchor="middle"`)})}
+    s+=t(r.nx,r.y+L.fs.num*.36,r.q,`font-size="${L.fs.num}" font-weight="700" fill="${on?'#222':'#c8c8c8'}" text-anchor="middle"`);
+    r.bx.forEach((x,o)=>{s+=`<circle cx="${x}" cy="${r.y}" r="${L.R}" fill="#fff" stroke="${on?P:'#dedede'}" stroke-width=".3"/>`+t(x,r.y+L.fs.dig*.36,o+1,`font-size="${L.fs.dig}" fill="${on?P2:'#ececec'}" text-anchor="middle"`)})}
   s+=t(105,284.2,`Daily Test · ${size}-question OMR · scan it in the app: open the test → Scan`,'font-size="2.6" fill="#888" text-anchor="middle"');
   return s+'</svg>';
 }
 function omrSvgFor(run){const I=omrInfo(run),p=S.papers.find(x=>x.id===run.paperId);
-  return{I,svg:omrSvg(I.size,{n:I.n,rows:I.rows,test:testName(run),subject:SUBJ[run.subject].name,date:p?fmtDay(p.date,{day:'numeric',month:'short',year:'numeric'}):'',qtext:`1 – ${I.n}${I.ext.length?`  (${I.dRange} PDF · ${I.xRange} extra)`:''}`})}}
+  return{I,svg:omrSvg(I.size,{n:I.n,rows:I.rows,test:testName(run),subject:run.subject==='neet'?'NEET · Phy · Chem · Bio':SUBJ[run.subject].name,date:p?fmtDay(p.date,{day:'numeric',month:'short',year:'numeric'}):'',qtext:`1 – ${I.n}${I.ext.length?`  (${I.dRange} PDF · ${I.xRange} extra)`:''}`})}}
 /* ---------- printing ---------- */
 async function printHtml(html){
   const a=$('#printArea');a.innerHTML=html;
@@ -1426,8 +1442,9 @@ async function scanOmr(file,size,rowsUsed){
   // read bubbles
   const L=omrLayout(size),want=new Set(rowsUsed),rows=L.rows.filter(r=>want.has(r.q)),raw=[];
   const half=L.gap/2;
-  for(const r of rows){const white=Math.max(...[r.bx[0]-half,r.bx[0]+half,r.bx[1]+half,r.bx[2]+half].map(x=>disk(M,x,r.y,.6)),1);
-    raw.push({q:r.q,s:r.bx.map(x=>(white-disk(M,x,r.y,1.55))/white)})}
+  const wr=Math.min(.6,(L.gap-2*L.R)/2*.7),ir=L.R*.62;
+  for(const r of rows){const white=Math.max(...[r.bx[0]-half,r.bx[0]+half,r.bx[1]+half,r.bx[2]+half].map(x=>disk(M,x,r.y,wr,.15)),1);
+    raw.push({q:r.q,s:r.bx.map(x=>(white-disk(M,x,r.y,ir,L.big?.25:.3))/white)})}
   const all=raw.flatMap(r=>r.s).sort((a,b)=>a-b),base=all.length?all[Math.floor(all.length*.4)]:0;
   const FILL=.2,WEAK=.09,picks={},flags={},hints={};
   for(const r of raw){const v=r.s.map(x=>x-base),ord=[0,1,2,3].sort((a,b)=>v[b]-v[a]),t=v[ord[0]],t2=v[ord[1]];
@@ -1456,10 +1473,10 @@ function renderOmr(){
     el.innerHTML=head('OMR Test','omr-close')+`<div class="vs-body omr-body">
       <div class="card ostep"><div class="on">1</div><div class="sp"><h4>Print the OMR sheet</h4><p>NEET-style ${I.size}-question sheet. Use rows <b>1 – ${I.n}</b>${I.n<I.size?`, leave ${I.n+1} – ${I.size} blank`:''}.</p>
         <div class="oacts"><button class="btn pri" data-act="omr-print">${ic('file')}Print OMR</button><button class="btn" data-act="omr-pdf">${ic('upload')}OMR PDF</button><button class="btn ghost" data-act="omr-png">${ic('upload')}Image</button></div></div><div class="omr-thumb" data-act="omr-big">${svg}</div></div>
-      <div class="card ostep"><div class="on">2</div><div class="sp"><h4>Solve and fill the bubbles</h4>${I.daily.length?`<p><b>${I.dRange}</b> · today's PDF — same question numbers as the PDF.</p>`:''}${xtra}
+      <div class="card ostep"><div class="on">2</div><div class="sp"><h4>Solve and fill the bubbles</h4>${I.daily.length?(run.exam?`<p><b>${I.dRange}</b> · your NEET paper, ${I.ms.length} questions, ${S.papers.find(x=>x.id===run.paperId)?.duration||200} minutes. Print it or save it as PDF below, then fill the matching rows.</p>`:`<p><b>${I.dRange}</b> · today's PDF — same question numbers as the PDF.</p>`):''}${xtra}
         <div class="oqp">${I.ext.length?`<div class="oqr"><div><b>Extra questions</b><span>${I.xRange} · ${I.ext.length} Qs</span></div><button class="btn sm" data-act="omr-pq" data-f="x">${ic('file')}Print</button><button class="btn sm soft" data-act="omr-qpdf" data-f="x">${ic('upload')}PDF</button></div>`:''}
           <div class="oqr"><div><b>All questions</b><span>Q1–Q${I.n} · ${I.ms.length} Qs</span></div><button class="btn sm" data-act="omr-pq" data-f="all">${ic('file')}Print</button><button class="btn sm soft" data-act="omr-qpdf" data-f="all">${ic('upload')}PDF</button></div></div>
-        <p class="mut">Remedial questions (i, ii…) are not on the sheet. After the scan they open in the app, only for the questions you got wrong.</p></div></div>
+        <p class="mut" ${run.exam?'hidden':''}>Remedial questions (i, ii…) are not on the sheet. After the scan they open in the app, only for the questions you got wrong.</p></div></div>
       <div class="card ostep"><div class="on">3</div><div class="sp"><h4>Scan the filled sheet</h4><p>Keep the sheet flat in good light and take the photo from straight above, with all 4 black corner squares inside the frame.</p>
         <div class="oacts">${fileBtn('omrCam','Scan with camera','pri',true)}${fileBtn('omrPick','Choose photo','',false)}</div>
         <div class="oacts"><button class="btn sm ghost" data-act="omr-manual">Type answers instead</button><button class="btn sm ghost" data-act="omr-app">Answer in the app instead</button></div></div></div>
@@ -1506,7 +1523,7 @@ async function omrSubmit(){
 }
 async function omrToApp(){
   const ok=await modal({title:'Answer in the app?',body:'This test will open as a normal in-app test. You can\'t switch back to OMR afterwards.',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Open in app',value:true,cls:'pri'}],dismiss:false});if(!ok)return;
-  const run=O.run;run.mode='app';delete run.omrScan;await save('runs',run);closeOmr();openRun(run);
+  const run=O.run;if(run.exam){const p=S.papers.find(x=>x.id===run.paperId);run.mode='exam';run.started=Date.now();run.deadline=Date.now()+(p&&p.duration||200)*60000}else run.mode='app';delete run.omrScan;await save('runs',run);closeOmr();openRun(run);
 }
 /* Reset: wipes every PDF, test, result, bookmark and revision on this device. Needs the PIN. */
 const RESET_PIN='PRINCE';
