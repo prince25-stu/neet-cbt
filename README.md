@@ -93,4 +93,6 @@ PDF reading: pdf.js 3.11.174 (Apache-2.0, `LICENSE-pdfjs.txt`). Font: Plus Jakar
 
 ## Built-in PDFs
 
-`builtin/mole-concept.pdf` ("Mole Concept", Phys. Chem) ships with the app. It is parsed and added on first launch (and again after a reset) and cannot be deleted. Add more by listing them in `BUILTINS` in `index.html`.
+`builtin/mole-concept.pdf` ("Mole Concept", Phys. Chem) and `builtin/vectors.pdf` ("Vectors", Physics; a cleaned copy with only the visible text, 131 questions — the six optional duplicates at the end are left out) ship with the app. Built-in PDFs run in the PDF's own order. It is parsed and added on first launch (and again after a reset) and cannot be deleted. Add more by listing them in `BUILTINS` in `index.html`.
+
+Difficulty follows the box colour: green = **Easy**, black = **Medium**, red = **Hard**. It is shown on every question and as counts on the PDF card.
