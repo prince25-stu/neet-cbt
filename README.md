@@ -90,3 +90,7 @@ Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` 
 2. Bump `APP_VERSION` in `index.html` and `VERSION` in `sw.js` (the version shows in the app header; "Check for update" at the bottom of each page pulls a new release).
 
 PDF reading: pdf.js 3.11.174 (Apache-2.0, `LICENSE-pdfjs.txt`). Font: Plus Jakarta Sans (SIL OFL), embedded.
+
+## Built-in PDFs
+
+`builtin/mole-concept.pdf` ("Mole Concept", Phys. Chem) ships with the app. It is parsed and added on first launch (and again after a reset) and cannot be deleted. Add more by listing them in `BUILTINS` in `index.html`.
