@@ -61,6 +61,16 @@ In the box that opens before a test, tap **Scan OMR** instead of **Start**.
    - Answers are checked against the keys.
    - Remedial sub-questions are never on the sheet. They open in the app afterwards, only for the questions you got wrong.
 
+## Where extra questions come from
+
+In the box that opens before a Physics or Phys. Chem test, choose where the **extra** questions (+5 / +10 / +15 / Custom) come from:
+
+- **Q. Bank:** random Question Bank questions, keeping the ⭐ ratio.
+- **Bookmarks:** your bookmarked questions, the ones practised least recently first.
+- **Both:** half from each. If one source runs short, the other fills in.
+
+The top-up that brings a short daily PDF up to 60 / 30 (17 / 10 when the PDF has 43 / 20) **always** comes from the Question Bank.
+
 ## How the adaptive test works
 
 Main questions are shown in order. Answer a parent question **correctly** and its sub-questions (`55i`, `55ii` …) are skipped; answer it **wrongly** and they are unlocked as a remedial drill straight away. Scoring is +4 / −1 on main questions; remedial questions are reported separately.
