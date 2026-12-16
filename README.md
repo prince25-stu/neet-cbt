@@ -1,20 +1,37 @@
-# NEET Practice
+# Daily Test
 
-PDF se questions apne aap crop karke NEET-style adaptive mock test.
-Black box = Medium, green = Easy, red = Hard. Medium sahi → Hard, galat → Easy.
+Adaptive daily practice for **Physics (60 a day)** and **Physical Chemistry (30 a day)**, built from your own two-column question PDFs. Everything runs in the browser and works offline; nothing is uploaded anywhere.
 
-Ye ek installable web app (PWA) hai. Ek baar khulne ke baad bina internet chalta hai.
-Saara data (PDF, answer key, attempts) aapke phone ke browser mein hi rehta hai.
+## Two ways to use it
 
-## GitHub Pages par lagana
-1. Is folder ki saari files ek GitHub repo ki root mein daalo.
-2. Repo → Settings → Pages → Source: "Deploy from a branch", Branch: `main`, folder `/ (root)` → Save.
-3. 1–2 minute baad link milega: `https://<username>.github.io/<repo>/`
+| File | What it is |
+|---|---|
+| `daily-test.html` | **Single self-contained file** (pdf.js inlined). Copy it to your phone or laptop and open it — no internet or server needed. |
+| `index.html` + the other files | Installable PWA for GitHub Pages (Settings → Pages → deploy from branch, root folder). Install from the browser menu → "Install app" / "Add to Home screen". |
 
-## Phone par install
-Chrome mein link kholo → menu (⋮) → "Install app" / "Add to Home screen".
+Data (PDFs, crops, keys, test progress, history, bookmarks) is stored in the browser's IndexedDB, separately for each origin, so the PWA and the standalone file each keep their own data.
 
-## Update karna
-`index.html` badlo to `sw.js` mein `VERSION` bhi badlo (jaise `cbt-v2`), taaki phone naya version le.
+## PDF format it understands
 
-PDF reading: pdf.js 3.11.174 (Apache-2.0, LICENSE-pdfjs.txt).
+- Each question sits in its own rounded, bordered box, in one or two columns.
+- The question number is at the top-left of the box: `1.`, `2.` … Remedial follow-ups use a Roman suffix: `55i.`, `55ii.`, `55(iii)`.
+- Border colour sets difficulty: black / grey / green = Easy · Medium, **red = Hard**.
+- A pill on the bottom-right border reads `Answer: (1)` … `Answer: (4)`. It is read from the PDF's text layer and masked out of the question image.
+- The PDF must be text-based (not a scan).
+
+After every upload a **Verify & Edit Keys** screen shows each crop so a missed key, wrong number or difficulty can be fixed in one tap (or skipped).
+
+## How the adaptive test works
+
+Main questions are shown in order. Answer a parent question **correctly** and its sub-questions (`55i`, `55ii` …) are skipped; answer it **wrongly** and they are unlocked as a remedial drill straight away. Scoring is +4 / −1 on main questions; remedial questions are reported separately.
+
+Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` zoom.
+
+## Development
+
+`index.html` is the source. After changing it:
+
+1. `node tools/build-standalone.js` to rebuild `daily-test.html`.
+2. Bump `VERSION` in `sw.js` so installed PWAs pick up the update.
+
+PDF reading: pdf.js 3.11.174 (Apache-2.0, `LICENSE-pdfjs.txt`). Font: Plus Jakarta Sans (SIL OFL), embedded.
