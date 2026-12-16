@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION when any file changes.
-const VERSION='daily-test-v1';
+const VERSION='daily-test-v2';
 const FILES=['./','index.html','manifest.webmanifest','pdf.min.js','pdf.worker.min.js','icon-192.png','icon-512.png','icon-maskable-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==VERSION).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
