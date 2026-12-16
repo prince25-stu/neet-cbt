@@ -77,6 +77,7 @@ svg.i.f{fill:currentColor}
 .ibtn.on{color:var(--bmc);background:color-mix(in srgb,var(--bmc) 14%,var(--card));border-color:transparent}
 .chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;background:var(--card2);color:var(--ink2);border:1px solid var(--line);white-space:nowrap}
 .chip.hard{background:color-mix(in srgb,var(--hard) 13%,transparent);color:var(--hard);border-color:transparent}
+.chip.easy{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok);border-color:transparent}
 .chip.em{background:color-mix(in srgb,var(--em) 15%,transparent);color:var(--ink2);border-color:transparent}
 .chip.phy{background:color-mix(in srgb,var(--phy) 14%,transparent);color:var(--phy);border-color:transparent}
 .chip.chem{background:color-mix(in srgb,var(--chem) 15%,transparent);color:var(--chem);border-color:transparent}
@@ -675,7 +676,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.9.8',APP_DATE='2026-12-16';
+const APP_VERSION='1.9.9',APP_DATE='2026-12-16';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -706,7 +707,9 @@ const ROMAN=['','i','ii','iii','iv','v','vi','vii','viii','ix','x','xi','xii'];
 function romanVal(r){if(!r)return 0;r=r.toLowerCase();const k=ROMAN.indexOf(r);if(k>0)return k;let v=0,mx=0;for(const ch of [...r].reverse()){const n={i:1,v:5,x:10}[ch]||0;v+=n<mx?-n:n;mx=Math.max(mx,n)}return v}
 const toRoman=n=>ROMAN[n]||String(n);
 const labelOf=q=>q.num+(q.sub?toRoman(q.sub):'');
-const levelName=l=>l==='H'?'Hard':'Easy · Medium';
+// Box colour → difficulty: green = Easy, black = Medium, red = Hard
+const levelName=(l,c)=>l==='H'?'Hard':c==='green'?'Easy':c==='black'?'Medium':'Easy · Medium';
+const levelCls=(l,c)=>l==='H'?'hard':c==='green'?'easy':'em';
 const urlCache=new WeakMap();
 function urlFor(b){if(!b)return '';let u=urlCache.get(b);if(!u){u=URL.createObjectURL(b);urlCache.set(b,u)}return u}
 let toastT;
@@ -981,12 +984,13 @@ function subjectView(sk){
 }
 function paperRow(p,act,best){
   const m=mainsOf(p).length,subs=p.questions.length-m,hard=p.questions.filter(q=>!q.sub&&q.level==='H').length,miss=p.questions.filter(q=>!q.ans).length;
+  const easy=p.questions.filter(q=>!q.sub&&q.level!=='H'&&q.color==='green').length,med=p.questions.filter(q=>!q.sub&&q.level!=='H'&&q.color==='black').length;
   const isAct=act&&act.paperId===p.id,d=parseDay(p.date);
   const target=SUBJ[p.subject].target;
   return `<div class="card li">
     <div class="dt"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined,{month:'short'})}</span></div>
     <div class="body"><div class="ttl">${esc(p.name)}</div>
-      <div class="meta"><span class="chip">${m} main</span>${subs?`<span class="chip warn">${subs} remedial</span>`:''}${hard?`<span class="chip hard">${hard} hard</span>`:''}${m<target?`<span class="chip">+${target-m} from bank</span>`:''}${miss?`<span class="chip warn">${miss} keys missing</span>`:''}${best?`<span class="chip ok">best ${best.summary?.score}/${best.summary?.max}</span>`:''}</div></div>
+      <div class="meta"><span class="chip">${m} main</span>${subs?`<span class="chip warn">${subs} remedial</span>`:''}${easy?`<span class="chip easy">${easy} easy</span>`:''}${easy&&med?`<span class="chip">${med} medium</span>`:''}${hard?`<span class="chip hard">${hard} hard</span>`:''}${m<target?`<span class="chip">+${target-m} from bank</span>`:''}${miss?`<span class="chip warn">${miss} keys missing</span>`:''}${best?`<span class="chip ok">best ${best.summary?.score}/${best.summary?.max}</span>`:''}</div></div>
     <div class="acts">
       <button class="ibtn" data-act="${isAct?'resume':'start'}" data-id="${isAct?act.id:p.id}" title="${isAct?'Resume':'Start'}" aria-label="${isAct?'Resume':'Start'} test" style="color:var(--brand)">${ic('play','f')}</button>
       <button class="ibtn" data-act="keys" data-id="${p.id}" title="Verify &amp; edit keys" aria-label="Verify and edit keys">${ic('key')}</button>
@@ -1007,7 +1011,8 @@ let uploadKind='daily';
 function pickFile(kind){uploadKind=kind||'daily';uploadSubject=uploadKind==='bank'?S.bankSub:uploadKind==='sched'?'neet':(S.tab==='chem'?'chem':'phy');$('#fileIn').value='';$('#fileIn').click()}
 /* Built-in PDFs: shipped with the app, added on first launch (and again after a reset),
    and they cannot be deleted. */
-const BUILTINS=[{id:'builtin-mole',name:'Mole Concept',subject:'chem',kind:'daily',file:'builtin/mole-concept.pdf'}];
+const BUILTINS=[{id:'builtin-mole',name:'Mole Concept',subject:'chem',kind:'daily',file:'builtin/mole-concept.pdf'},
+  {id:'builtin-vectors',name:'Vectors',subject:'phy',kind:'daily',file:'builtin/vectors.pdf'}];
 let builtinBusy=false;
 async function ensureBuiltins(){
   if(builtinBusy)return;builtinBusy=true;
@@ -1069,7 +1074,7 @@ function renderVerify(){
   <div class="vs-body">
     <div class="warns">${warns.length?warns.map(w=>`<div class="warn">${ic('alert')}<div>${w}</div></div>`).join(''):`<div class="warn okk">${ic('check')}<div>Everything looks good — every box has a number and an answer key.</div></div>`}</div>
     <div class="vgrid">${list.map(q=>`<div class="card vc ${q.ans?'':'nokey'}" data-uid="${q.uid}">
-      <div class="vh"><input value="${labelOf(q)}" data-act="v-label" aria-label="Question number" spellcheck="false" autocomplete="off"><button class="lvl chip ${q.level==='H'?'hard':'em'}" data-act="v-level" title="Toggle difficulty">${levelName(q.level)}</button><span class="sp"></span><span class="xs mut">p${q.page}</span><button class="ibtn sm" data-act="v-del" aria-label="Delete crop" title="Delete this crop">${ic('trash')}</button></div>
+      <div class="vh"><input value="${labelOf(q)}" data-act="v-label" aria-label="Question number" spellcheck="false" autocomplete="off"><button class="lvl chip ${levelCls(q.level,q.color)}" data-act="v-level" title="Toggle difficulty">${levelName(q.level,q.color)}</button><span class="sp"></span><span class="xs mut">p${q.page}</span><button class="ibtn sm" data-act="v-del" aria-label="Delete crop" title="Delete this crop">${ic('trash')}</button></div>
       <div class="qimg-wrap thumb" data-act="zoom-blob" data-uid="${q.uid}"><img class="qimg" loading="lazy" src="${urlFor(q.blob)}" width="${q.w}" height="${q.h}" alt="Question ${labelOf(q)}"></div>
       <div class="vkeys">${[1,2,3,4].map(o=>`<button class="${q.ans===o?'on':''}" data-act="v-key" data-o="${o}">(${o})</button>`).join('')}</div>
     </div>`).join('')||`<div class="card empty">Nothing in this filter.</div>`}</div>
@@ -1658,7 +1663,7 @@ function qShow(uid,first){
 function qPaint(){
   const {run,E}=Q,q=E.byId.get(run.cur),a=run.ans[q.uid];
   const lab=$('#qLabel');lab.textContent=(run.kind==='bm'?'':'Q')+E.label(q);lab.classList.toggle('sub',!!q.sub);$('#qSrc').innerHTML=srcText(q);
-  const lv=$('#qLevel');lv.textContent=levelName(q.level);lv.className='chip '+(q.level==='H'?'hard':'em');
+  const lv=$('#qLevel');lv.textContent=levelName(q.level,q.color);lv.className='chip '+levelCls(q.level,q.color);
   const bm=isBookmarked(q);const bb=$('#qBm');bb.classList.toggle('on',bm);bb.innerHTML=ic('bm',bm?'f':'');
   syncOrigBtn();
   // progress
@@ -1725,7 +1730,7 @@ function renderPalette(){
   $('#pal .legend').innerHTML=ex?'<span><i class="lg-ans"></i>Answered</span><span><i class="lg-skip"></i>Not answered</span><span><i class="lg-none"></i>Not visited</span>':'<span><i class="lg-ok"></i>Correct</span><span><i class="lg-bad"></i>Incorrect</span><span><i class="lg-skip"></i>Skipped</span><span><i class="lg-none"></i>Not visited</span><span><i class="lg-sub"></i>Remedial (unlocked)</span>';
   $('#pal [data-act=q-finish]').innerHTML=ic('flag')+(ex?'Submit Test':'Finish Practice');
   const cls=q=>{const a=A[q.uid];let c=a?(ex?'st-ans':a.ok===true?'st-ok':a.ok===false?'st-bad':'st-unk'):(run.seen[q.uid]?'st-skip':'');if(q.uid===run.cur)c+=' cur';if(q.level==='H'&&!q.sub)c+=' hardq';return c};
-  let h='';for(const m of E.mains){h+=`<button class="pq ${cls(m)}" data-act="pal-go" data-uid="${m.uid}" title="${esc(E.label(m))} · ${levelName(m.level)}">${esc(E.label(m))}</button>`;
+  let h='';for(const m of E.mains){h+=`<button class="pq ${cls(m)}" data-act="pal-go" data-uid="${m.uid}" title="${esc(E.label(m))} · ${levelName(m.level,m.color)}">${esc(E.label(m))}</button>`;
     if(E.unlocked(m))for(const c of E.children(m))h+=`<button class="pq subq ${cls(c)}" data-act="pal-go" data-uid="${c.uid}" title="Remedial ${esc(E.label(c))}">${esc(E.label(c))}</button>`}
   $('#palGrid').innerHTML=h;
   $('#palStats').innerHTML=ex?`<div><b class="num">${st.attempted}</b>Answered</div><div><b class="num">${st.mains-st.attempted}</b>Not answered</div><div><b class="num">${fmtT((run.deadline-Date.now())/1000)}</b>Time left</div>`:`<div><b class="num">${st.correct}</b>Correct</div><div><b class="num">${st.wrong}</b>Incorrect</div><div><b class="num">${st.rem.attempted}/${st.rem.triggered}</b>Remedial</div>`;
@@ -1820,7 +1825,7 @@ function bookmarksView(){
     ${act?`<button class="btn" data-act="resume" data-id="${act.id}">${ic('play','f')}Resume</button>`:''}<button class="btn" data-act="bm-practice" ${list.length?'':'disabled'}>${ic('refresh')}Re-practice</button></section>
   <div class="filters">${[['all','All'],['phy','Physics'],['chem','Physical Chemistry']].map(([k,l])=>`<button class="fchip ${S.bmFilter===k?'on':''}" data-act="bm-filter" data-f="${k}">${l} · ${cnt(k)}</button>`).join('')}</div>
   ${list.length?`<div class="bgrid">${list.map((b,i)=>`<div class="card bcard" style="animation-delay:${Math.min(i,12)*30}ms">
-    <div class="bh"><b>Q${esc(b.label)}</b><span class="chip ${b.subject}">${SUBJ[b.subject]?.short||''}</span><span class="chip ${b.level==='H'?'hard':'em'}">${levelName(b.level)}</span><span class="sp"></span><span class="xs mut">${fmtDay(b.date,{day:'numeric',month:'short'})}</span></div>
+    <div class="bh"><b>Q${esc(b.label)}</b><span class="chip ${b.subject}">${SUBJ[b.subject]?.short||''}</span><span class="chip ${levelCls(b.level,b.color)}">${levelName(b.level,b.color)}</span><span class="sp"></span><span class="xs mut">${fmtDay(b.date,{day:'numeric',month:'short'})}</span></div>
     <div class="qimg-wrap thumb" data-act="zoom-bm" data-id="${esc(b.id)}"><img class="qimg" loading="lazy" src="${urlFor(b.blob)}" width="${b.w}" height="${b.h}" alt="Bookmarked question ${esc(b.label)}"></div>
     <div class="bf"><button class="btn sm soft" data-act="bm-reveal" data-id="${esc(b.id)}">${ic('eye')}<span>Show answer</span></button><span class="sp"></span><button class="ibtn sm" data-act="bm-remove" data-id="${esc(b.id)}" title="Remove bookmark" aria-label="Remove bookmark">${ic('trash')}</button></div>
   </div>`).join('')}</div>`:`<div class="card empty">${ic('bm')}<div>No bookmarks yet. Tap the ribbon on any question during a test to save it here.</div></div>`}`;
@@ -1879,7 +1884,7 @@ function showReview(run,mode){
     <div class="sum-top"><button class="ibtn" data-act="rv-close" aria-label="Back to summary">${ic('back')}</button><div><div class="eyebrow">Review</div><b>${reviewMode==='wrong'?'Your mistakes':reviewMode==='skip'?'Skipped questions':'All questions'}</b></div></div>
     <div class="filters">${[['wrong','Mistakes'],['skip','Skipped'],['all','All']].map(([k,l])=>`<button class="fchip ${reviewMode===k?'on':''}" data-act="rv-mode" data-f="${k}">${l} · ${cnt(k)}</button>`).join('')}</div>
     ${items.length?items.map(({q,a,E})=>{const id=q.uid;const bm=S.bookmarks.some(b=>b.id===id);return `<div class="card rv-card">
-      <div class="bh"><span class="qlabel ${q.sub?'sub':''}">${run.kind==='bm'?'':'Q'}${esc(E.label(q))}</span><span class="chip ${q.level==='H'?'hard':'em'}">${levelName(q.level)}</span>${q.sub?'<span class="chip warn">Remedial</span>':''}${q.src==='bank'?'<span class="chip">Bank</span>':q.src==='review'?'<span class="chip">Revision</span>':''}<span class="sp"></span>
+      <div class="bh"><span class="qlabel ${q.sub?'sub':''}">${run.kind==='bm'?'':'Q'}${esc(E.label(q))}</span><span class="chip ${levelCls(q.level,q.color)}">${levelName(q.level,q.color)}</span>${q.sub?'<span class="chip warn">Remedial</span>':''}${q.src==='bank'?'<span class="chip">Bank</span>':q.src==='review'?'<span class="chip">Revision</span>':''}<span class="sp"></span>
         ${a?`<span class="chip ${a.ok?'ok':'bad'}">You: (${a.c})</span>`:'<span class="chip">Skipped</span>'}${q.ans?`<span class="chip ok">Answer: (${q.ans})</span>`:''}
         <button class="ibtn sm ${bm?'on':''}" data-act="rv-bm" data-uid="${q.uid}" aria-label="Bookmark">${ic('bm',bm?'f':'')}</button></div>
       <div class="qimg-wrap" data-act="zoom-src" data-src="${urlFor(q.blob)}" style="cursor:zoom-in"><img class="qimg" loading="lazy" src="${urlFor(q.blob)}" width="${q.w}" height="${q.h}" data-w="${q.w}" style="--qmax:${qMax(q)}" alt="Question"></div></div>`}).join(''):`<div class="card empty">${ic('check')}<div>Nothing here.</div></div>`}
@@ -1939,7 +1944,7 @@ document.addEventListener('click',async e=>{
       render();toast('PDF deleted');break}
     case 'result':{const r=S.runs.find(x=>x.id===id);if(r)showSummary(r);break}
     case 'v-filter':V.filter=t.dataset.f;renderVerify();break;
-    case 'v-level':{const q=vq(t);q.level=q.level==='H'?'EM':'H';t.textContent=levelName(q.level);t.className='lvl chip '+(q.level==='H'?'hard':'em');break}
+    case 'v-level':{const q=vq(t);q.level=q.level==='H'?'EM':'H';if(q.level==='H')q.color='red';else if(q.color==='red')q.color='black';t.textContent=levelName(q.level,q.color);t.className='lvl chip '+levelCls(q.level,q.color);break}
     case 'v-key':{const q=vq(t);const o=+t.dataset.o;q.ans=q.ans===o?null:o;const y=$('#verify').scrollTop;renderVerify();$('#verify').scrollTop=y;break}
     case 'v-del':{const q=vq(t);V.qs=V.qs.filter(x=>x!==q);const y=$('#verify').scrollTop;renderVerify();$('#verify').scrollTop=y;toast('Crop removed');break}
     case 'v-skip':V.qs=V.paper.questions;verifySave(!V.bank&&!V.sched,true);break;
