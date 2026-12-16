@@ -240,6 +240,7 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 .xtra .fchip{min-width:58px}
 /* ============ Bookmarks ============ */
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.fchip svg{width:15px;height:15px;vertical-align:-3px;margin-right:5px}
 .fchip{border:1px solid var(--line2);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13.5px;color:var(--ink2);transition:all .2s}
 .fchip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
@@ -670,7 +671,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.6.0',APP_DATE='2026-12-16';
+const APP_VERSION='1.7.0',APP_DATE='2026-12-16';
 /* =====================================================================
    Daily Test — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1065,7 +1066,10 @@ let Q=null; // {run,E,sel,tick}
    Main questions are numbered by their position in the test; remedial children
    of an item come from that item's own PDF (same number + i, ii, …). */
 const testName=r=>{const p=r.kind==='paper'&&S.papers.find(x=>x.id===r.paperId);return p?p.name:r.title||'Test'};
-function resolveKey(k){const i=k.indexOf(':');if(i<0)return null;const p=S.papers.find(x=>x.id===k.slice(0,i));const q=p&&p.questions.find(x=>x.uid===k.slice(i+1));return q?{p,q}:null}
+function resolveKey(k){
+  if(k.startsWith('bm:')){const b=S.bookmarks.find(x=>x.id===k.slice(3));if(!b||!b.blob)return null; // bookmark whose PDF is gone (or a remedial one): use the saved copy
+    return{p:{id:'bm',name:b.paperName||'Bookmarks',questions:[]},q:{uid:k.slice(3),num:parseInt(b.label)||0,sub:0,olabel:b.label,level:b.level,color:b.color,ans:b.ans,blob:b.blob,w:b.w,h:b.h,subject:b.subject}}}
+  const i=k.indexOf(':');if(i<0)return null;const p=S.papers.find(x=>x.id===k.slice(0,i));const q=p&&p.questions.find(x=>x.uid===k.slice(i+1));return q?{p,q}:null}
 function migrateRun(r){ // runs saved before Question Bank existed
   if(r.kind!=='paper'||r.items)return false;const p=S.papers.find(x=>x.id===r.paperId);if(!p)return false;const K=u=>u.includes(':')?u:p.id+':'+u;
   r.items=mainsOf(p).sort((a,b)=>a.num-b.num).map(q=>({k:p.id+':'+q.uid,src:'daily'}));
@@ -1075,7 +1079,7 @@ function makeEngine(run){
   const mains=[],kidsOf=new Map(),parentOf=new Map();
   if(run.kind==='paper'){
     for(const it of run.items||[]){const r=resolveKey(it.k);if(!r)continue;const pos=it.row||mains.length+1;
-      const m={...r.q,uid:it.k,ouid:r.q.uid,pos,label:String(pos),orig:labelOf(r.q),src:it.src,stage:it.st||0,paper:r.p};mains.push(m);
+      const m={...r.q,uid:it.k,ouid:r.q.uid,pos,label:String(pos),orig:r.q.olabel||labelOf(r.q),src:it.src,stage:it.st||0,paper:r.p};mains.push(m);
       const ch=run.mode==='exam'?[]:r.p.questions.filter(c=>c.sub&&c.num===r.q.num).sort((a,b)=>a.sub-b.sub).map(c=>({...c,uid:r.p.id+':'+c.uid,ouid:c.uid,pos,label:pos+toRoman(c.sub),orig:labelOf(c),src:it.src,stage:it.st||0,paper:r.p}));
       kidsOf.set(m.uid,ch);for(const c of ch)parentOf.set(c.uid,m)}
   }else run.items.map(id=>S.bookmarks.find(b=>b.id===id)).filter(Boolean).forEach((b,i)=>mains.push({uid:b.id,num:i+1,sub:0,pos:i+1,label:b.label,orig:b.label,level:b.level,color:b.color,ans:b.ans,blob:b.blob,w:b.w,h:b.h,subject:b.subject,src:'bm'}));
@@ -1094,7 +1098,7 @@ function makeEngine(run){
       for(const m of mains)if(E.unlocked(m)){const c=E.children(m).find(c=>!A[c.uid]);if(c)return c.uid}
       f=om?null:mains.slice(0,Math.max(0,i)).find(m=>!A[m.uid]);if(f)return f.uid;
       return null},
-    stats(){const A=run.ans,g0=()=>({n:0,c:0,w:0}),st={mains:mains.length,attempted:0,correct:0,wrong:0,unknown:0,em:g0(),h:g0(),src:{daily:g0(),bank:g0(),review:g0()},rem:{triggered:0,attempted:0,correct:0,wrong:0},time:run.time};
+    stats(){const A=run.ans,g0=()=>({n:0,c:0,w:0}),st={mains:mains.length,attempted:0,correct:0,wrong:0,unknown:0,em:g0(),h:g0(),src:{daily:g0(),bank:g0(),bm:g0(),review:g0()},rem:{triggered:0,attempted:0,correct:0,wrong:0},time:run.time};
       for(const m of mains){const a=A[m.uid],gs=[m.level==='H'?st.h:st.em,st.src[m.src]].filter(Boolean);gs.forEach(g=>g.n++);
         if(a){st.attempted++;if(a.ok===true){st.correct++;gs.forEach(g=>g.c++)}else if(a.ok===false){st.wrong++;gs.forEach(g=>g.w++)}else st.unknown++}
         if(E.unlocked(m))for(const c of E.children(m)){st.rem.triggered++;const b=A[c.uid];if(b){st.rem.attempted++;if(b.ok===true)st.rem.correct++;else if(b.ok===false)st.rem.wrong++}}}
@@ -1105,6 +1109,7 @@ function makeEngine(run){
 function srcText(q){
   if(!q.paper)return '';const nm=esc(q.paper.name);
   if(q.src==='bank')return `${q.paper.starred?'⭐ ':''}Question Bank · ${nm} · Q${esc(q.orig)}`;
+  if(q.src==='bm')return `🔖 Bookmark · ${nm} · Q${esc(q.orig)}`;
   if(q.src==='sched')return `Scheduled Test · Q${esc(q.orig)}`;
   if(q.src==='review')return `🔁 Revision · day ${SRS_DAYS[q.stage]||SRS_DAYS[0]} · ${nm} · Q${esc(q.orig)}`;
   return `Daily PDF · Q${esc(q.orig)}`}
@@ -1179,7 +1184,7 @@ const bankPapers=sk=>S.papers.filter(p=>p.kind==='bank'&&p.subject===sk);
 function lastAnsweredMap(){const m=new Map();for(const r of S.runs){if(r.kind!=='paper')continue;for(const [k,a] of Object.entries(r.ans||{}))if(a&&a.at&&a.at>(m.get(k)||0))m.set(k,a.at)}return m}
 function activeItemKeys(except){const s=new Set();for(const r of S.runs)if(r.kind==='paper'&&r.status==='active'&&r!==except)for(const it of r.items||[])s.add(it.k);return s}
 function dueReviews(sk,exclude){const td=dayStr();return S.srs.filter(r=>r.subject===sk&&r.due<=td&&!exclude.has(r.id)&&resolveKey(r.id)).sort((a,b)=>a.due.localeCompare(b.due)||a.base.localeCompare(b.base))}
-function composeTest(p,extra=0,omr=false){
+function composeTest(p,extra=0,omr=false,from='bank'){
   const sk=p.subject,cfg=BANK[sk],target=SUBJ[sk].target;
   const daily=mainsOf(p).sort((a,b)=>a.num-b.num).map(q=>({k:p.id+':'+q.uid,src:'daily'}));
   const taken=new Set(daily.map(i=>i.k)),busy=activeItemKeys();
@@ -1188,19 +1193,28 @@ function composeTest(p,extra=0,omr=false){
   const fresh=ks=>ks.filter(k=>!last.has(k)),old=ks=>ks.filter(k=>last.has(k)).sort((a,b)=>last.get(a)-last.get(b));
   const bp=bankPapers(sk),star=keys(bp.filter(b=>b.starred)),rest=keys(bp.filter(b=>!b.starred));
   const sU=fresh(star),rU=fresh(rest);
-  const need=Math.max(0,target-daily.length)+Math.max(0,extra|0),starN=Math.round(need*cfg.star/cfg.total),restN=need-starN;
+  // extras can come from bookmarks, the bank or both; the daily top-up (17 / 10) always comes from the bank
+  const fill=Math.max(0,target-daily.length),ex=Math.max(0,extra|0);
+  const bmAll=from==='bank'?[]:bmKeys(sk,k=>!taken.has(k)&&!busy.has(k)&&!inSrs.has(k),last);
+  let bmPick=bmAll.slice(0,from==='bm'?ex:from==='both'?Math.floor(ex/2):0);
+  const need=fill+(from==='bm'?0:ex-bmPick.length),starN=Math.round(need*cfg.star/cfg.total),restN=need-starN;
   let picks=[...sU.splice(0,starN),...rU.splice(0,restN)];
   // short on new questions: other group's new ones first, then repeats (least recently seen, starred first)
   picks=picks.concat([...sU,...rU,...old(star),...old(rest)].slice(0,need-picks.length));
-  picks.forEach(k=>taken.add(k));
+  if(from==='both'&&picks.length<need)bmPick=bmAll.slice(0,bmPick.length+need-picks.length); // bank ran out: more bookmarks
+  picks.forEach(k=>taken.add(k));bmPick.forEach(k=>taken.add(k));
   const rev=dueReviews(sk,new Set([...taken,...busy])).slice(0,cfg.extra).map(r=>({k:r.id,src:'review',st:r.stage}));
-  const bank=picks.map(k=>({k,src:'bank'})),info={need,got:picks.length,rev:rev.length,daily:daily.length};
+  const bank=[...picks.map(k=>({k,src:'bank'})),...bmPick.map(k=>({k,src:'bm'}))],info={need,got:picks.length,short:Math.max(0,need-picks.length-(from==='both'?bmPick.length-Math.floor(ex/2):0)),bm:bmPick.length,bmWant:from==='bm'?ex:0,rev:rev.length,daily:daily.length};
   if(!omr)return{items:shuffle([...daily,...bank,...rev]),...info};
   // OMR: today's PDF keeps its own numbers, extras (mixed) take the rows after it
   const rows=dailyRows(p);daily.forEach((it,i)=>it.row=rows[i]);let r=Math.max(0,...rows);
   const tail=shuffle([...bank,...rev]);tail.forEach(it=>it.row=++r);
   return{items:[...daily,...tail],rows:r,...info};
 }
+function bmKeys(sk,ok,last){ // bookmarked questions of a subject, least recently practised first
+  const out=[],seen=new Set();for(const b of shuffle(S.bookmarks.filter(b=>b.subject===sk))){const r=resolveKey(b.id),k=r&&!r.q.sub?b.id:'bm:'+b.id;
+    if(seen.has(k)||!resolveKey(k)||!ok(k))continue;seen.add(k);out.push(k)}
+  return out.sort((a,c)=>(last.get(a)||0)-(last.get(c)||0))}
 function srsOnAnswer(q,ok,run=Q&&Q.run){
   if(!run||run.mode==='exam')return;if(run.kind!=='paper'||q.sub||ok==null)return;const td=dayStr();let r=S.srs.find(x=>x.id===q.uid);
   if(ok===false){r={id:q.uid,subject:run.subject,base:td,stage:0,due:addDays(td,SRS_DAYS[0])};upsert(S.srs,r);save('srs',r)}
@@ -1211,18 +1225,24 @@ function bankAvailable(sk){const last=lastAnsweredMap(),inSrs=new Set(S.srs.map(
 function chooseExtra(p){
   const sk=p.subject,sub=SUBJ[sk],av=bankAvailable(sk);
   const m=mainsOf(p).length,fill=Math.max(0,sub.target-m),due=Math.min(BANK[sk].extra,dueReviews(sk,new Set()).length);
-  let val=av.all?+(localStorage.getItem('dt.extra.'+sk)||0):0;
+  const bmN=bmKeys(sk,()=>true,new Map()).length;
+  let from=localStorage.getItem('dt.from.'+sk)||'bank';if(!['bank','bm','both'].includes(from))from='bank';
+  const avail=()=>from==='bank'?av.all:from==='bm'?bmN:av.all+bmN;
+  let val=avail()?+(localStorage.getItem('dt.extra.'+sk)||0):0;
   const dmax=Math.max(0,...dailyRows(p)),est=()=>dmax+fill+val+due,goTxt=()=>`${ic('play','f')}Start · ${m+fill+val+due} Qs`,omrTxt=()=>{const e=est();return `${ic('omr')}${e>80?'OMR · max 80':'Scan OMR · '+omrSize(e)}`};
   return new Promise(res=>{const el=$('#modal');
     const paint=()=>{const custom=![0,5,10,15].includes(val);
       el.innerHTML=`<div class="scrim" style="background:rgba(5,8,18,.5)" data-x="cancel"></div><div class="mbox" role="dialog" aria-modal="true">
         <h3>${esc(p.name)}</h3>
         <div class="mb sm">${m} from today's PDF${fill?` + ${fill} from Question Bank to reach ${sub.target}`:''}${due?` + ${due} revision`:''}</div>
-        <div style="margin-top:16px;font-weight:800">Add extra questions from Question Bank</div>
-        ${!av.all?`<div class="warn" style="margin-top:10px">${ic('alert')}<div>No ${sub.name} PDFs in the Question Bank yet. Upload some in the <b>Q. Bank</b> tab to add extra questions.<div style="margin-top:8px"><button class="btn sm" data-x="bank">${ic('stack')}Open Q. Bank</button></div></div></div>`:''}
-        <div class="xtra" ${av.all?'':'style="opacity:.45;pointer-events:none"'}>${[0,5,10,15].map(n=>`<button class="fchip ${val===n&&!custom?'on':''}" data-x="${n}">${n?'+'+n:'None'}</button>`).join('')}<button class="fchip ${custom?'on':''}" data-x="custom">Custom</button></div>
+        <div style="margin-top:16px;font-weight:800">Add extra questions from</div>
+        <div class="xtra">${[['bank',`${ic('stack')}Q. Bank · ${av.all}`],['bm',`${ic('bm')}Bookmarks · ${bmN}`],['both','Both']].map(([k,l])=>`<button class="fchip ${from===k?'on':''}" data-x="src-${k}">${l}</button>`).join('')}</div>
+        ${from!=='bm'&&!av.all?`<div class="warn" style="margin-top:10px">${ic('alert')}<div>No ${sub.name} PDFs in the Question Bank yet. Upload some in the <b>Q. Bank</b> tab to add extra questions.<div style="margin-top:8px"><button class="btn sm" data-x="bank">${ic('stack')}Open Q. Bank</button></div></div></div>`:''}
+        ${from!=='bank'&&!bmN?`<div class="warn" style="margin-top:10px">${ic('alert')}<div>No bookmarked ${sub.name} questions yet. Tap the bookmark icon on a question during practice to save it.</div></div>`:''}
+        <div style="margin-top:12px;font-weight:800">How many extra?</div>
+        <div class="xtra" ${avail()?'':'style="opacity:.45;pointer-events:none"'}>${[0,5,10,15].map(n=>`<button class="fchip ${val===n&&!custom?'on':''}" data-x="${n}">${n?'+'+n:'None'}</button>`).join('')}<button class="fchip ${custom?'on':''}" data-x="custom">Custom</button></div>
         ${custom?`<label class="sm mut" style="display:flex;align-items:center;gap:10px;margin-top:10px">How many? <input type="number" id="xNum" min="1" max="200" inputmode="numeric" value="${val||''}" style="width:90px;height:40px;border-radius:11px;border:1px solid var(--line2);background:var(--card);padding:0 10px;font-weight:800;font-size:16px"></label>`:''}
-        <div class="mut xs" style="margin-top:10px;font-weight:600" ${av.all?'':'hidden'}>Bank has ${av.fresh} new ${sub.short} question${av.fresh===1?'':'s'} (${av.all} in total). Extras keep the ⭐ ratio (${BANK[sk].star} of every ${BANK[sk].total} from starred PDFs).</div>
+        <div class="mut xs" style="margin-top:10px;font-weight:600" ${avail()?'':'hidden'}>${from==='bm'?`${bmN} bookmarked ${sub.short} question${bmN===1?'':'s'} — the ones practised least recently come first.`:from==='both'?`Half from bookmarks (${bmN} saved), half from the Question Bank (${av.fresh} new). If one runs short the other fills in.`:`Bank has ${av.fresh} new ${sub.short} question${av.fresh===1?'':'s'} (${av.all} in total). Extras keep the ⭐ ratio (${BANK[sk].star} of every ${BANK[sk].total} from starred PDFs).`}${fill?` The ${fill} to reach ${sub.target} always come from the Question Bank.`:''}</div>
         <div class="mut xs" style="margin-top:12px;font-weight:600">${ic('omr')} <b>Scan OMR</b>: answer on a printed NEET-style ${est()>60?80:60}-question sheet, then scan it with the camera. Remedials open in the app after the scan.</div>
         <div class="ma"><button class="btn ghost" data-x="cancel">Cancel</button><button class="btn" data-x="omr" ${est()>80?'disabled':''}>${omrTxt()}</button><button class="btn pri" data-x="go">${goTxt()}</button></div></div>`;
       el.hidden=false;const n=$('#xNum');if(n){n.oninput=()=>{val=Math.max(0,Math.min(200,parseInt(n.value)||0));el.querySelector('[data-x=go]').innerHTML=goTxt();const ob=el.querySelector('[data-x=omr]');ob.innerHTML=omrTxt();ob.disabled=est()>80};if(!val)n.focus()}};
@@ -1231,7 +1251,8 @@ function chooseExtra(p){
     el.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;
       if(x==='cancel')return done(null);
       if(x==='bank'){done(null);S.tab='bank';S.bankSub=sk;render();scrollTo({top:0});return}
-      if(x==='go'||x==='omr'){try{localStorage.setItem('dt.extra.'+sk,String(val))}catch(_){}return done({extra:val,omr:x==='omr'})}
+      if(x.startsWith('src-')){from=x.slice(4);try{localStorage.setItem('dt.from.'+sk,from)}catch(_){}if(!avail())val=0;paint();return}
+      if(x==='go'||x==='omr'){try{localStorage.setItem('dt.extra.'+sk,String(val))}catch(_){}return done({extra:val,omr:x==='omr',from})}
       if(x==='custom'){val=[0,5,10,15].includes(val)?20:val;paint();return}
       val=+x;paint()};
     paint()});
@@ -1247,6 +1268,7 @@ function chooseExtra(p){
 const OMR_FID=[[15,15],[195,15],[195,282],[15,282]]; // TL TR BR BL centres of the 10 mm squares
 const OMR_BADGE={x:27,y:9,w:46,h:12};
 const omrSize=n=>n<=60?60:80;
+const srcName=m=>m.src==='review'?'Revision':m.src==='bm'?'Bookmark':'Q. Bank';
 function dailyRows(p){const ms=mainsOf(p).sort((a,b)=>a.num-b.num),nums=ms.map(q=>q.num);
   return nums.length&&new Set(nums).size===nums.length&&nums[0]>=1&&nums[nums.length-1]-nums.length<=5?nums:ms.map((_,i)=>i+1)}
 function omrLayout(size){
@@ -1259,7 +1281,7 @@ function omrInfo(run){
   const E=makeEngine(run),ms=E.mains,rows=ms.map(m=>m.pos),n=Math.max(0,...rows);
   const daily=ms.filter(m=>m.src==='daily'),ext=ms.filter(m=>m.src!=='daily');
   const rng=a=>a.length?(a[0].pos===a[a.length-1].pos?'Q'+a[0].pos:`Q${a[0].pos}–Q${a[a.length-1].pos}`):'';
-  return{E,ms,rows,n,size:omrSize(n),daily,ext,dRange:rng(daily),xRange:rng(ext),bank:ext.filter(m=>m.src==='bank').length,rev:ext.filter(m=>m.src==='review').length}
+  return{E,ms,rows,n,size:omrSize(n),daily,ext,dRange:rng(daily),xRange:rng(ext),bank:ext.filter(m=>m.src==='bank').length,bm:ext.filter(m=>m.src==='bm').length,rev:ext.filter(m=>m.src==='review').length}
 }
 function omrSvg(size,info={}){
   const L=omrLayout(size),n=info.n||size,used=new Set(info.rows||L.rows.map(r=>r.q)),P='#d6587a',P2='#f4b8c7',P3='#fdeef2',B=OMR_BADGE;
@@ -1340,7 +1362,7 @@ async function pdfQuestions(run,extraOnly){
       const bmp=await createImageBitmap(m.blob);let iw=CW,ih=bmp.height*CW/bmp.width;const maxH=BOT-TOP-34;if(ih>maxH){iw*=maxH/ih;ih=maxH}
       if(y+34+ih>BOT){if(col===0){col=1;y=TOP}else{await flush();newPage()}}
       const x=M+col*(CW+GAP);g.fillStyle='#000';g.font='bold 23px Arial, sans-serif';g.fillText('Q'+m.pos,x,y+22);
-      if(m.src!=='daily'){const w=g.measureText('Q'+m.pos).width;g.font='17px Arial, sans-serif';g.fillStyle='#666';let s=`${m.src==='review'?'Revision':'Q. Bank'} · ${m.paper.name} · Q${m.orig}`;while(g.measureText(s).width>CW-w-16&&s.length>8)s=s.slice(0,-2);g.fillText(s,x+w+12,y+22)}
+      if(m.src!=='daily'){const w=g.measureText('Q'+m.pos).width;g.font='17px Arial, sans-serif';g.fillStyle='#666';let s=`${srcName(m)} · ${m.paper.name} · Q${m.orig}`;while(g.measureText(s).width>CW-w-16&&s.length>8)s=s.slice(0,-2);g.fillText(s,x+w+12,y+22)}
       g.drawImage(bmp,x,y+32,iw,ih);bmp.close&&bmp.close();y+=32+ih+28}
     await flush();
     downloadBlob(makePdf(pages),`${extraOnly?'Extra questions':'Questions'} ${testName(run)}.pdf`);busy(false);toast(`PDF saved · ${pages.length} page${pages.length>1?'s':''}`)
@@ -1349,7 +1371,7 @@ async function pdfQuestions(run,extraOnly){
 async function pngOmr(run){try{const c=await omrCanvas(run);downloadBlob(await new Promise(r=>c.toBlob(r,'image/png')),`OMR ${testName(run)}.png`);toast('OMR image saved')}catch(e){toast('Could not create the image')}}
 function printQuestions(run,extraOnly){
   const I=omrInfo(run),ms=extraOnly?I.ext:I.ms;if(!ms.length){toast('No extra questions in this test');return}
-  const src=m=>m.src==='daily'?'':`<span>${m.src==='review'?'Revision':'Q. Bank'} · ${esc(m.paper.name)} · Q${esc(m.orig)}</span>`;
+  const src=m=>m.src==='daily'?'':`<span>${srcName(m)} · ${esc(m.paper.name)} · Q${esc(m.orig)}</span>`;
   printHtml(`<div class="pr-qs"><div class="pr-h"><div><b>${esc(testName(run))}</b> · ${SUBJ[run.subject].name}<br>${extraOnly?`Extra questions ${I.xRange} — mark them on the OMR sheet at these numbers`:`Question paper · ${ms.length} questions`}</div><div>Daily Test<br>— Prince Meher</div></div>
     <div class="pr-grid">${ms.map(m=>`<div class="pr-q"><div class="pr-l"><b>Q${m.pos}</b>${src(m)}</div><img src="${urlFor(m.blob)}" alt=""></div>`).join('')}</div></div>`);
 }
@@ -1429,8 +1451,8 @@ function renderOmr(){
   const head=(title,back)=>`<div class="vs-head glass"><div class="vs-head-in"><div class="row"><button class="ibtn" data-act="${back}" aria-label="Back">${ic(back==='omr-close'?'x':'back')}</button><div class="sp"><h3 style="font-size:19px">${title}</h3><div class="mut sm">${esc(testName(run))} · ${sub.short} · ${I.ms.length} questions · ${I.size}-question sheet</div></div></div></div></div>`;
   const fileBtn=(id,label,cls,cap)=>`<label class="btn ${cls}">${ic('omr')}${label}<input type="file" id="${id}" accept="image/*" ${cap?'capture="environment"':''} hidden></label>`;
   if(O.view!=='review'){
-    const xtra=I.ext.length?`<p><b>${I.xRange}</b> · ${I.bank?`${I.bank} from Question Bank`:''}${I.bank&&I.rev?' + ':''}${I.rev?`${I.rev} revision`:''} — these are not in your PDF. Print them, save them as PDF or open them here.</p>
-      <details class="oxt"><summary>Show the ${I.ext.length} extra question${I.ext.length>1?'s':''} on screen</summary><div class="vgrid" style="margin-top:12px">${I.ext.map(m=>`<div class="card vc"><div class="vh"><b>Q${m.pos}</b><span class="xs mut" style="margin-left:6px">${m.src==='review'?'Revision':'Q. Bank'} · ${esc(m.paper.name)} · Q${esc(m.orig)}</span></div><div class="qimg-wrap thumb" data-act="zoom-src" data-src="${urlFor(m.blob)}"><img class="qimg" loading="lazy" src="${urlFor(m.blob)}" width="${m.w}" height="${m.h}" alt="Question ${m.pos}"></div></div>`).join('')}</div></details>`:'';
+    const xtra=I.ext.length?`<p><b>${I.xRange}</b> · ${[I.bank&&`${I.bank} from Question Bank`,I.bm&&`${I.bm} bookmarked`,I.rev&&`${I.rev} revision`].filter(Boolean).join(' + ')} — these are not in your PDF. Print them, save them as PDF or open them here.</p>
+      <details class="oxt"><summary>Show the ${I.ext.length} extra question${I.ext.length>1?'s':''} on screen</summary><div class="vgrid" style="margin-top:12px">${I.ext.map(m=>`<div class="card vc"><div class="vh"><b>Q${m.pos}</b><span class="xs mut" style="margin-left:6px">${srcName(m)} · ${esc(m.paper.name)} · Q${esc(m.orig)}</span></div><div class="qimg-wrap thumb" data-act="zoom-src" data-src="${urlFor(m.blob)}"><img class="qimg" loading="lazy" src="${urlFor(m.blob)}" width="${m.w}" height="${m.h}" alt="Question ${m.pos}"></div></div>`).join('')}</div></details>`:'';
     el.innerHTML=head('OMR Test','omr-close')+`<div class="vs-body omr-body">
       <div class="card ostep"><div class="on">1</div><div class="sp"><h4>Print the OMR sheet</h4><p>NEET-style ${I.size}-question sheet. Use rows <b>1 – ${I.n}</b>${I.n<I.size?`, leave ${I.n+1} – ${I.size} blank`:''}.</p>
         <div class="oacts"><button class="btn pri" data-act="omr-print">${ic('file')}Print OMR</button><button class="btn" data-act="omr-pdf">${ic('upload')}OMR PDF</button><button class="btn ghost" data-act="omr-png">${ic('upload')}Image</button></div></div><div class="omr-thumb" data-act="omr-big">${svg}</div></div>
@@ -1531,12 +1553,13 @@ async function startPaper(pid){
     const ok=await modal({title:'Another test is in progress',body:`Your ${op?fmtDay(op.date,{day:'numeric',month:'short'}):''} ${SUBJ[p.subject].short} test is unfinished. Starting this one keeps that progress saved so you can resume it later.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start anyway',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
   if(p.kind==='bank'){toast('Question Bank PDFs are mixed into the daily tests');return}
   const ch=await chooseExtra(p);if(ch==null)return;
-  const c=composeTest(p,ch.extra,ch.omr),sub=SUBJ[p.subject];
+  const c=composeTest(p,ch.extra,ch.omr,ch.from),sub=SUBJ[p.subject];
   if(ch.omr&&c.rows>80){await modal({title:'Too many for one OMR sheet',body:`This test needs <b>${c.rows}</b> rows but the OMR sheet has 80. Choose fewer extra questions, or start it in the app.`});return}if(!c.items.length){toast('This PDF has no main questions');return}
-  if(c.got<c.need){const ok=await modal({title:'Question Bank is short',body:`This PDF has <b>${c.daily}</b> questions, so <b>${c.need}</b> should come from the ${sub.short} Question Bank, but only <b>${c.got}</b> ${c.got===1?'is':'are'} available. Today's test will have <b>${c.daily+c.got}</b> questions${c.rev?` + ${c.rev} revision`:''}.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
+  if(c.short>0){const ok=await modal({title:'Question Bank is short',body:`This PDF has <b>${c.daily}</b> questions, so <b>${c.need}</b> should come from the ${sub.short} Question Bank, but only <b>${c.got}</b> ${c.got===1?'is':'are'} available. Today's test will have <b>${c.daily+c.got+c.bm}</b> questions${c.rev?` + ${c.rev} revision`:''}.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
   const run={id:newId('r'),kind:'paper',paperId:pid,subject:p.subject,title:p.name,started:Date.now(),status:'active',mode:ch.omr?'omr':'app',items:c.items,cur:c.items[0].k,ans:{},qt:{},seen:{},time:0};
   S.runs.push(run);save('runs',run);openRun(run);
-  toast(`${ch.omr?'OMR · ':''}${c.daily} from PDF${c.got?` · ${c.got} from bank`:''}${c.rev?` · ${c.rev} revision`:''}`,3200);
+  if(c.bmWant>c.bm)toast(`Only ${c.bm} bookmarked question${c.bm===1?'':'s'} available`,2600);
+  else toast(`${ch.omr?'OMR · ':''}${c.daily} from PDF${c.got?` · ${c.got} from bank`:''}${c.bm?` · ${c.bm} bookmarked`:''}${c.rev?` · ${c.rev} revision`:''}`,3200);
 }
 function startBookmarks(){
   const items=bmList().map(b=>b.id);if(!items.length){toast('No bookmarks to practise');return}
@@ -1713,9 +1736,9 @@ function bankView(){
 }
 
 /* ---------- bookmarks ---------- */
-function bmIdFor(q){return q.uid}
+function bmIdFor(q){return q.uid.startsWith('bm:')?q.uid.slice(3):q.uid}
 function bmRecord(q,subject){const pid=q.uid.split(':')[0],p=S.papers.find(x=>x.id===pid);
-  return{id:q.uid,paperId:pid,uid:q.ouid||q.uid.split(':')[1],subject:q.subject||subject,label:q.orig,level:q.level,color:q.color,ans:q.ans,blob:q.blob,w:q.w,h:q.h,paperName:p?p.name:'',date:p?p.date:dayStr(),added:Date.now()}}
+  return{id:bmIdFor(q),paperId:pid,uid:q.ouid||q.uid.split(':')[1],subject:q.subject||subject,label:q.orig,level:q.level,color:q.color,ans:q.ans,blob:q.blob,w:q.w,h:q.h,paperName:p?p.name:'',date:p?p.date:dayStr(),added:Date.now()}}
 function isBookmarked(q){const id=bmIdFor(q);return S.bookmarks.some(b=>b.id===id)}
 async function toggleBookmark(){
   const {run,E}=Q,q=E.byId.get(run.cur),id=bmIdFor(q);
@@ -1765,7 +1788,7 @@ function showSummary(run){
     </div>
     <div class="split">
       <div class="card panel"><h3>${ic('target')}Accuracy by difficulty</h3>${meter('Easy · Medium',s.em.c,s.em.w,s.em.n,'linear-gradient(90deg,#64748b,#94a3b8)')}${meter('Hard',s.h.c,s.h.w,s.h.n,'linear-gradient(90deg,#ef4444,#f97316)')}</div>
-      ${s.src&&(s.src.bank.n||s.src.review.n)?`<div class="card panel"><h3>${ic('file')}Where questions came from</h3>${meter('Daily PDF',s.src.daily.c,s.src.daily.w,s.src.daily.n,'linear-gradient(90deg,var(--brand),var(--brand2))')}${s.src.bank.n?meter('Question Bank',s.src.bank.c,s.src.bank.w,s.src.bank.n,'linear-gradient(90deg,var(--bmc),var(--bmc2))'):''}${s.src.review.n?meter('Revision (3 / 7 / 25 days)',s.src.review.c,s.src.review.w,s.src.review.n,'linear-gradient(90deg,var(--ok),#34d399)'):''}</div>`:''}
+      ${s.src&&(s.src.bank.n||s.src.review.n||(s.src.bm&&s.src.bm.n))?`<div class="card panel"><h3>${ic('file')}Where questions came from</h3>${meter('Daily PDF',s.src.daily.c,s.src.daily.w,s.src.daily.n,'linear-gradient(90deg,var(--brand),var(--brand2))')}${s.src.bank.n?meter('Question Bank',s.src.bank.c,s.src.bank.w,s.src.bank.n,'linear-gradient(90deg,var(--bmc),var(--bmc2))'):''}${s.src.bm&&s.src.bm.n?meter('Bookmarks',s.src.bm.c,s.src.bm.w,s.src.bm.n,'linear-gradient(90deg,#f59e0b,#f97316)'):''}${s.src.review.n?meter('Revision (3 / 7 / 25 days)',s.src.review.c,s.src.review.w,s.src.review.n,'linear-gradient(90deg,var(--ok),#34d399)'):''}</div>`:''}
       <div class="card panel"><h3>${ic('spark','f')}Remedial drills</h3><div class="rem-grid"><div><b class="num">${s.rem.triggered}</b><span>Triggered</span></div><div><b class="num">${s.rem.attempted}</b><span>Attempted</span></div><div><b class="num" style="color:var(--ok)">${s.rem.correct}</b><span>Solved</span></div></div>
         <p class="mut sm" style="margin-top:10px">${s.rem.triggered?`Follow-ups unlock only for parent questions you missed.`:`No remedial drills were needed${run.kind==='paper'?' — nice!':'.'}`}</p></div>
     </div>
