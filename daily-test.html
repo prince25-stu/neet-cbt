@@ -303,6 +303,9 @@ body.lock{overflow:hidden}
 .qsrc:empty{display:none}
 .qlabel.sub{background:var(--warn-soft);color:var(--warn);border-color:transparent}
 .qimg-wrap.q{cursor:zoom-in;touch-action:manipulation}
+/* question shown near its printed size (Small / Medium / Large), never stretched to a wide tablet screen */
+#qImg,.rv-card .qimg{width:auto;max-width:min(100%,var(--qmax,100%));margin:0 auto}
+@media (orientation:landscape) and (min-width:700px){#qImg{max-height:max(calc(100dvh - 270px),300px)}}
 .qfoot{flex:none;border-width:1px 0 0;border-radius:0;padding:12px 14px calc(12px + var(--safe-b))}
 .qfoot-in{max-width:820px;margin:0 auto;display:grid;gap:10px}
 .opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
@@ -550,6 +553,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
           <span class="chip" id="qLevel"></span>
           <span class="sp"></span>
           <button class="ibtn sm" data-act="orig" id="qOrig" title="Toggle original colours" aria-label="Toggle original colours"><svg class="i" viewBox="0 0 24 24"><use href="#i-palette"/></svg></button>
+          <button class="ibtn sm" data-act="q-size" title="Question size" aria-label="Question size"><b style="font-size:13.5px;letter-spacing:-.02em">Aa</b></button>
           <button class="ibtn sm" data-act="q-zoom" title="Zoom (Z)" aria-label="Zoom"><svg class="i" viewBox="0 0 24 24"><use href="#i-zoom"/></svg></button>
           <button class="ibtn sm" data-act="q-bm" id="qBm" title="Bookmark (B)" aria-label="Bookmark"><svg class="i" viewBox="0 0 24 24"><use href="#i-bm"/></svg></button>
         </div>
@@ -671,7 +675,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.9.0',APP_DATE='2026-12-16';
+const APP_VERSION='1.9.1',APP_DATE='2026-12-16';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1591,10 +1595,17 @@ function openRun(run){
 }
 function tick(){if(!Q||document.hidden)return;const r=Q.run;if(r.mode==='exam'&&Date.now()>=r.deadline){qFinish(true,true);return}r.time++;if(!r.ans[r.cur]||r.mode==='exam')r.qt[r.cur]=(r.qt[r.cur]||0)+1;paintTimers();if(r.time%5===0)save('runs',r)}
 function paintTimers(){const r=Q.run,ex=r.mode==='exam',left=ex?(r.deadline-Date.now())/1000:0;$('#tTotal').textContent=ex?fmtT(left)+' left':fmtT(r.time);$('#tTotal').parentElement.classList.toggle('low',ex&&left<300);$('#tQ').textContent=fmtT(r.ans[r.cur]&&!ex?r.ans[r.cur].t:r.qt[r.cur]||0)}
+const QSIZES=[{n:'Small',f:1.25},{n:'Medium',f:1.6},{n:'Large',f:2.1}];
+const qSizeIdx=()=>{const v=+localStorage.getItem('dt.qsize');return v>=0&&v<3?v:1};
+const qMax=q=>Math.round(q.w/RS*QSIZES[qSizeIdx()].f)+'px';
+function qSize(){const i=(qSizeIdx()+1)%3;try{localStorage.setItem('dt.qsize',String(i))}catch(_){}
+  if(Q){const q=Q.E.byId.get(Q.run.cur);$('#qImg').style.setProperty('--qmax',qMax(q))}
+  document.querySelectorAll('.rv-card .qimg[data-w]').forEach(im=>im.style.setProperty('--qmax',Math.round(im.dataset.w/RS*QSIZES[i].f)+'px'));
+  toast('Question size: '+QSIZES[i].n)}
 function qShow(uid,first){
   const {run,E}=Q;run.cur=uid;run.seen[uid]=1;Q.sel=null;
   const q=E.byId.get(uid);const img=$('#qImg');
-  img.src=urlFor(q.blob);img.width=q.w;img.height=q.h;img.alt='Question '+E.label(q);
+  img.src=urlFor(q.blob);img.width=q.w;img.height=q.h;img.style.setProperty('--qmax',qMax(q));img.alt='Question '+E.label(q);
   const card=$('#qCard');card.classList.remove('enter');void card.offsetWidth;card.classList.add('enter');
   $('#qScroll').scrollTop=0;
   // remedial banner
@@ -1830,7 +1841,7 @@ function showReview(run,mode){
       <div class="bh"><span class="qlabel ${q.sub?'sub':''}">${run.kind==='bm'?'':'Q'}${esc(E.label(q))}</span><span class="chip ${q.level==='H'?'hard':'em'}">${levelName(q.level)}</span>${q.sub?'<span class="chip warn">Remedial</span>':''}${q.src==='bank'?'<span class="chip">Bank</span>':q.src==='review'?'<span class="chip">Revision</span>':''}<span class="sp"></span>
         ${a?`<span class="chip ${a.ok?'ok':'bad'}">You: (${a.c})</span>`:'<span class="chip">Skipped</span>'}${q.ans?`<span class="chip ok">Answer: (${q.ans})</span>`:''}
         <button class="ibtn sm ${bm?'on':''}" data-act="rv-bm" data-uid="${q.uid}" aria-label="Bookmark">${ic('bm',bm?'f':'')}</button></div>
-      <div class="qimg-wrap" data-act="zoom-src" data-src="${urlFor(q.blob)}" style="cursor:zoom-in"><img class="qimg" loading="lazy" src="${urlFor(q.blob)}" width="${q.w}" height="${q.h}" alt="Question"></div></div>`}).join(''):`<div class="card empty">${ic('check')}<div>Nothing here.</div></div>`}
+      <div class="qimg-wrap" data-act="zoom-src" data-src="${urlFor(q.blob)}" style="cursor:zoom-in"><img class="qimg" loading="lazy" src="${urlFor(q.blob)}" width="${q.w}" height="${q.h}" data-w="${q.w}" style="--qmax:${qMax(q)}" alt="Question"></div></div>`}).join(''):`<div class="card empty">${ic('check')}<div>Nothing here.</div></div>`}
   </div>`;
   el.hidden=false;el.scrollTop=0;document.body.classList.add('lock');
 }
@@ -1903,6 +1914,7 @@ document.addEventListener('click',async e=>{
     case 'q-self':qSelf(t.dataset.v);break;
     case 'q-bm':toggleBookmark();break;
     case 'q-zoom':openZoom($('#qImg').src);break;
+    case 'q-size':qSize();break;
     case 'q-pal':openPalette();break;
     case 'pal-close':$('#pal').hidden=true;break;
     case 'pal-go':$('#pal').hidden=true;qShow(t.dataset.uid);break;
