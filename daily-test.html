@@ -390,6 +390,9 @@ body.lock{overflow:hidden}
 .ostep h4{font-size:16.5px;margin:4px 0 6px}
 .ostep p{font-size:13.5px;color:var(--ink2);margin:6px 0}
 .oacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.oqp{display:grid;gap:8px;margin:10px 0}
+.oqr{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:var(--card2);border:1px solid var(--line)}
+.oqr>div{flex:1;min-width:0;display:flex;flex-direction:column}.oqr b{font-size:14px}.oqr span{font-size:12px;color:var(--mut);font-weight:600}
 .oxt{margin-top:10px}.oxt summary{cursor:pointer;font-weight:700;font-size:13.5px;color:var(--brand)}
 .omr-thumb{flex:none;width:96px;border-radius:8px;overflow:hidden;border:1px solid var(--line2);background:#fff;cursor:zoom-in;box-shadow:var(--shadow)}
 .omr-thumb svg{display:block;width:100%;height:auto}
@@ -655,7 +658,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.5.0',APP_DATE='2026-12-16';
+const APP_VERSION='1.5.1',APP_DATE='2026-12-16';
 /* =====================================================================
    Daily Test — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1220,12 +1223,55 @@ async function printHtml(html){
   setTimeout(()=>window.print(),60);
 }
 function printOmr(run){printHtml(`<div class="pr-omr">${omrSvgFor(run).svg}</div>`)}
-async function pngOmr(run){
-  const {svg}=omrSvgFor(run),u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),img=new Image();img.src=u;
-  try{await img.decode();const c=document.createElement('canvas');c.width=1654;c.height=2339;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
-    const b=await new Promise(r=>c.toBlob(r,'image/png'));const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`OMR ${testName(run)}.png`.replace(/[\\/:*?"<>|]+/g,' ');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('OMR image saved')}
-  catch(e){toast('Could not create the image')}finally{URL.revokeObjectURL(u)}
+/* ---------- PDF export (no library): each page is a JPEG drawn full-bleed on A4 ---------- */
+function makePdf(pages){ // pages: [{jpg:Uint8Array,w,h}]
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+  const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  const obj=(n,body,stream)=>{offs[n]=len;put(`${n} 0 obj\n${body}\n`);if(stream){put('stream\n');put(stream);put('\nendstream\n')}put('endobj\n')};
+  put('%PDF-1.4\n');put(new Uint8Array([37,226,227,207,211,10]));
+  const n=pages.length,kids=pages.map((_,i)=>`${3+i*3} 0 R`).join(' ');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`);
+  pages.forEach((p,i)=>{const a=3+i*3,c=enc.encode('q 595.28 0 0 841.89 0 0 cm /Im0 Do Q');
+    obj(a,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 ${a+2} 0 R >> >> /Contents ${a+1} 0 R >>`);
+    obj(a+1,`<< /Length ${c.length} >>`,c);
+    obj(a+2,`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.jpg.length} >>`,p.jpg)});
+  const total=3+n*3,xref=len;let x=`xref\n0 ${total}\n0000000000 65535 f \n`;for(let i=1;i<total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  put(x+`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts,{type:'application/pdf'});
 }
+async function canvasPage(c,q=.9){const b=await new Promise(r=>c.toBlob(r,'image/jpeg',q));return{jpg:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height}}
+const safeName=s=>s.replace(/[\\/:*?"<>|]+/g,' ').trim();
+function downloadBlob(b,name){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=safeName(name);document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+async function omrCanvas(run,W=1654){
+  const {svg}=omrSvgFor(run),u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),img=new Image();img.src=u;
+  try{await img.decode();const H=Math.round(W*297/210),c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.drawImage(img,0,0,W,H);return c}finally{URL.revokeObjectURL(u)}
+}
+async function pdfOmr(run){busy(true,'Making PDF…','OMR sheet',.5);
+  try{const c=await omrCanvas(run,2480);downloadBlob(makePdf([await canvasPage(c,.92)]),`OMR ${testName(run)}.pdf`);busy(false);toast('OMR PDF saved')}
+  catch(e){busy(false);toast('Could not create the PDF')}}
+async function pdfQuestions(run,extraOnly){
+  const I=omrInfo(run),ms=extraOnly?I.ext:I.ms;if(!ms.length){toast('No extra questions in this test');return}
+  busy(true,'Making PDF…',`${ms.length} questions`,.1);
+  try{
+    const W=1240,H=1754,M=70,GAP=40,CW=(W-2*M-GAP)/2,TOP=M+70,BOT=H-M-30,pages=[];
+    const title=`${testName(run)} · ${SUBJ[run.subject].name}`,sub=extraOnly?`Extra questions ${I.xRange} — mark them on the OMR sheet at these numbers`:`Question paper · ${ms.length} questions`;
+    let c,g,col,y;
+    const newPage=()=>{c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';
+      g.font='bold 24px Arial, sans-serif';g.fillText(title.length>70?title.slice(0,69)+'…':title,M,M+10);g.font='19px Arial, sans-serif';g.fillStyle='#555';g.fillText(sub,M,M+40);
+      g.textAlign='right';g.fillText('Daily Test — Prince Meher',W-M,M+10);g.textAlign='left';g.fillStyle='#999';g.fillRect(M,M+54,W-2*M,1.5);col=0;y=TOP};
+    const flush=async()=>{g.fillStyle='#888';g.font='17px Arial, sans-serif';g.textAlign='center';g.fillText(`Page ${pages.length+1}`,W/2,H-M+20);g.textAlign='left';pages.push(await canvasPage(c))};
+    newPage();
+    for(let i=0;i<ms.length;i++){const m=ms[i];busy(true,'Making PDF…',`Question ${i+1} of ${ms.length}`,(i+1)/ms.length);
+      const bmp=await createImageBitmap(m.blob);let iw=CW,ih=bmp.height*CW/bmp.width;const maxH=BOT-TOP-34;if(ih>maxH){iw*=maxH/ih;ih=maxH}
+      if(y+34+ih>BOT){if(col===0){col=1;y=TOP}else{await flush();newPage()}}
+      const x=M+col*(CW+GAP);g.fillStyle='#000';g.font='bold 23px Arial, sans-serif';g.fillText('Q'+m.pos,x,y+22);
+      if(m.src!=='daily'){const w=g.measureText('Q'+m.pos).width;g.font='17px Arial, sans-serif';g.fillStyle='#666';let s=`${m.src==='review'?'Revision':'Q. Bank'} · ${m.paper.name} · Q${m.orig}`;while(g.measureText(s).width>CW-w-16&&s.length>8)s=s.slice(0,-2);g.fillText(s,x+w+12,y+22)}
+      g.drawImage(bmp,x,y+32,iw,ih);bmp.close&&bmp.close();y+=32+ih+28}
+    await flush();
+    downloadBlob(makePdf(pages),`${extraOnly?'Extra questions':'Questions'} ${testName(run)}.pdf`);busy(false);toast(`PDF saved · ${pages.length} page${pages.length>1?'s':''}`)
+  }catch(e){busy(false);toast('Could not create the PDF')}
+}
+async function pngOmr(run){try{const c=await omrCanvas(run);downloadBlob(await new Promise(r=>c.toBlob(r,'image/png')),`OMR ${testName(run)}.png`);toast('OMR image saved')}catch(e){toast('Could not create the image')}}
 function printQuestions(run,extraOnly){
   const I=omrInfo(run),ms=extraOnly?I.ext:I.ms;if(!ms.length){toast('No extra questions in this test');return}
   const src=m=>m.src==='daily'?'':`<span>${m.src==='review'?'Revision':'Q. Bank'} · ${esc(m.paper.name)} · Q${esc(m.orig)}</span>`;
@@ -1308,13 +1354,14 @@ function renderOmr(){
   const head=(title,back)=>`<div class="vs-head glass"><div class="vs-head-in"><div class="row"><button class="ibtn" data-act="${back}" aria-label="Back">${ic(back==='omr-close'?'x':'back')}</button><div class="sp"><h3 style="font-size:19px">${title}</h3><div class="mut sm">${esc(testName(run))} · ${sub.short} · ${I.ms.length} questions · ${I.size}-question sheet</div></div></div></div></div>`;
   const fileBtn=(id,label,cls,cap)=>`<label class="btn ${cls}">${ic('omr')}${label}<input type="file" id="${id}" accept="image/*" ${cap?'capture="environment"':''} hidden></label>`;
   if(O.view!=='review'){
-    const xtra=I.ext.length?`<p><b>${I.xRange}</b> · ${I.bank?`${I.bank} from Question Bank`:''}${I.bank&&I.rev?' + ':''}${I.rev?`${I.rev} revision`:''} — these are not in your PDF. Print them or open them here:</p>
-      <div class="oacts"><button class="btn sm" data-act="omr-pq" data-f="x">${ic('file')}Print extra questions</button><button class="btn sm ghost" data-act="omr-pq" data-f="all">${ic('file')}Print all ${I.ms.length}</button></div>
+    const xtra=I.ext.length?`<p><b>${I.xRange}</b> · ${I.bank?`${I.bank} from Question Bank`:''}${I.bank&&I.rev?' + ':''}${I.rev?`${I.rev} revision`:''} — these are not in your PDF. Print them, save them as PDF or open them here.</p>
       <details class="oxt"><summary>Show the ${I.ext.length} extra question${I.ext.length>1?'s':''} on screen</summary><div class="vgrid" style="margin-top:12px">${I.ext.map(m=>`<div class="card vc"><div class="vh"><b>Q${m.pos}</b><span class="xs mut" style="margin-left:6px">${m.src==='review'?'Revision':'Q. Bank'} · ${esc(m.paper.name)} · Q${esc(m.orig)}</span></div><div class="qimg-wrap thumb" data-act="zoom-src" data-src="${urlFor(m.blob)}"><img class="qimg" loading="lazy" src="${urlFor(m.blob)}" width="${m.w}" height="${m.h}" alt="Question ${m.pos}"></div></div>`).join('')}</div></details>`:'';
     el.innerHTML=head('OMR Test','omr-close')+`<div class="vs-body omr-body">
       <div class="card ostep"><div class="on">1</div><div class="sp"><h4>Print the OMR sheet</h4><p>NEET-style ${I.size}-question sheet. Use rows <b>1 – ${I.n}</b>${I.n<I.size?`, leave ${I.n+1} – ${I.size} blank`:''}.</p>
-        <div class="oacts"><button class="btn pri" data-act="omr-print">${ic('file')}Print OMR</button><button class="btn" data-act="omr-png">${ic('upload')}Save as image</button></div></div><div class="omr-thumb" data-act="omr-big">${svg}</div></div>
+        <div class="oacts"><button class="btn pri" data-act="omr-print">${ic('file')}Print OMR</button><button class="btn" data-act="omr-pdf">${ic('upload')}OMR PDF</button><button class="btn ghost" data-act="omr-png">${ic('upload')}Image</button></div></div><div class="omr-thumb" data-act="omr-big">${svg}</div></div>
       <div class="card ostep"><div class="on">2</div><div class="sp"><h4>Solve and fill the bubbles</h4>${I.daily.length?`<p><b>${I.dRange}</b> · today's PDF — same question numbers as the PDF.</p>`:''}${xtra}
+        <div class="oqp">${I.ext.length?`<div class="oqr"><div><b>Extra questions</b><span>${I.xRange} · ${I.ext.length} Qs</span></div><button class="btn sm" data-act="omr-pq" data-f="x">${ic('file')}Print</button><button class="btn sm soft" data-act="omr-qpdf" data-f="x">${ic('upload')}PDF</button></div>`:''}
+          <div class="oqr"><div><b>All questions</b><span>Q1–Q${I.n} · ${I.ms.length} Qs</span></div><button class="btn sm" data-act="omr-pq" data-f="all">${ic('file')}Print</button><button class="btn sm soft" data-act="omr-qpdf" data-f="all">${ic('upload')}PDF</button></div></div>
         <p class="mut">Remedial questions (i, ii…) are not on the sheet. After the scan they open in the app, only for the questions you got wrong.</p></div></div>
       <div class="card ostep"><div class="on">3</div><div class="sp"><h4>Scan the filled sheet</h4><p>Keep the sheet flat in good light and take the photo from straight above, with all 4 black corner squares inside the frame.</p>
         <div class="oacts">${fileBtn('omrCam','Scan with camera','pri',true)}${fileBtn('omrPick','Choose photo','',false)}</div>
@@ -1743,6 +1790,8 @@ document.addEventListener('click',async e=>{
     case 'omr-close':closeOmr();render();break;
     case 'omr-print':printOmr(O.run);break;
     case 'omr-png':pngOmr(O.run);break;
+    case 'omr-pdf':pdfOmr(O.run);break;
+    case 'omr-qpdf':pdfQuestions(O.run,t.dataset.f==='x');break;
     case 'omr-big':openZoom('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(omrSvgFor(O.run).svg));break;
     case 'omr-pq':printQuestions(O.run,t.dataset.f==='x');break;
     case 'omr-app':omrToApp();break;

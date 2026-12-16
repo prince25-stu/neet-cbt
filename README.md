@@ -34,11 +34,11 @@ After every upload a **Verify & Edit Keys** screen shows each crop so a missed k
 
 In the box that opens before a test, tap **Scan OMR** instead of **Start**.
 
-1. **Print** the NEET-style OMR sheet. It has 60 rows, or 80 rows when the test has more than 60 questions. You can also save it as an image.
+1. **Print** the NEET-style OMR sheet, or save it as a PDF or an image. It has 60 rows, or 80 rows when the test has more than 60 questions.
 2. **Fill the bubbles.**
    - Questions from today's PDF keep their PDF numbers.
    - Extra Question Bank and revision questions take the rows after them. For example, 60 + 10 extra uses rows 61–70 of the 80-row sheet.
-   - Print the extra questions (or all of them) from the same screen.
+   - Print the extra questions (or all of them) from the same screen, or save them as a PDF.
 3. **Scan** the filled sheet with the phone camera.
    - The four black corner squares line the photo up, even when it is tilted or upside down.
    - Every row is shown for checking. Green rows were read; orange rows had two bubbles filled or a faint mark.
