@@ -382,6 +382,51 @@ body.lock{overflow:hidden}
 .warn{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:14px;background:var(--warn-soft);color:var(--ink2);font-size:13.5px;font-weight:600}
 .warn svg{color:var(--warn);margin-top:1px}
 .warn.okk{background:var(--ok-soft)}.warn.okk svg{color:var(--ok)}
+/* OMR */
+.omr-body{max-width:860px}.omr-body.wide{max-width:1180px}
+.ostep{display:flex;gap:14px;padding:16px;margin-bottom:12px;align-items:flex-start}
+.ostep .on{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand);font-weight:800}
+.ostep .sp{flex:1;min-width:0}
+.ostep h4{font-size:16.5px;margin:4px 0 6px}
+.ostep p{font-size:13.5px;color:var(--ink2);margin:6px 0}
+.oacts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.oxt{margin-top:10px}.oxt summary{cursor:pointer;font-weight:700;font-size:13.5px;color:var(--brand)}
+.omr-thumb{flex:none;width:96px;border-radius:8px;overflow:hidden;border:1px solid var(--line2);background:#fff;cursor:zoom-in;box-shadow:var(--shadow)}
+.omr-thumb svg{display:block;width:100%;height:auto}
+@media(max-width:520px){.omr-thumb{width:70px}}
+.orev{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:900px){.orev{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.oprev{position:sticky;top:96px}}
+.oprev{align-self:start;border-radius:16px;overflow:hidden;border:1px solid var(--line2);background:var(--card2);cursor:zoom-in}
+.oprev img{display:block;width:100%;height:auto}
+.oprev span{display:flex;align-items:center;gap:6px;padding:8px 12px;font-size:12.5px;font-weight:700;color:var(--mut)}
+.oprev.empty{padding:20px;text-align:center;cursor:default}
+.orows{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:6px}
+.orow{display:flex;align-items:center;gap:5px;padding:5px 8px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.orow b{width:28px;font-size:13px;text-align:right;color:var(--ink2);margin-right:3px}
+.orow b.x::before{content:"●";color:var(--brand);font-size:8px;vertical-align:middle;margin-right:2px}
+.orow button{width:29px;height:29px;border-radius:50%;border:1.5px solid color-mix(in srgb,#d6587a 60%,transparent);background:transparent;font-weight:800;font-size:12.5px;color:var(--mut);padding:0;transition:all .15s}
+.orow button.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.orow button.hint{border-color:var(--warn);color:var(--warn);border-style:dashed}
+.orow.flag{background:var(--warn-soft);border-color:var(--warn)}
+.orow.blank b{color:var(--mut)}
+.omin{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+.omin input{width:90px;height:40px;border-radius:11px;border:1px solid var(--line2);background:var(--card);padding:0 10px;font-weight:800;font-size:16px;color:var(--ink)}
+#printArea{display:none}
+@media print{
+  @page{size:A4;margin:10mm}
+  @page omr{size:A4;margin:0}
+  html,body{background:#fff!important;color:#000!important;overflow:visible!important;height:auto!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+  .pr-omr{page:omr;width:210mm;height:296mm;overflow:hidden}
+  .pr-omr svg{display:block;width:210mm;height:297mm}
+}
+.pr-h{display:flex;justify-content:space-between;gap:12px;font:12px/1.35 Arial,sans-serif;border-bottom:1px solid #999;padding-bottom:6px;margin-bottom:10px}
+.pr-h div:last-child{text-align:right;color:#666}
+.pr-grid{columns:2;column-gap:8mm}
+.pr-q{break-inside:avoid;margin-bottom:6mm;font:11px Arial,sans-serif;color:#000}
+.pr-l{margin-bottom:2px}.pr-l b{font-size:13px;margin-right:6px}.pr-l span{color:#666}
+.pr-q img{display:block;width:100%;height:auto}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
 .vc{display:flex;flex-direction:column;overflow:hidden}
 .vc.nokey{border-color:color-mix(in srgb,var(--warn) 60%,transparent);box-shadow:0 0 0 2px var(--warn-soft)}
@@ -521,9 +566,11 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <section id="summary" class="screen" hidden></section>
 <section id="review" class="screen" hidden></section>
 <section id="verify" class="screen" hidden></section>
+<section id="omr" class="screen" hidden></section>
 <div id="zoom" hidden></div>
 <div id="modal" class="modal" hidden></div>
 <div id="toast" hidden></div>
+<div id="printArea"></div>
 
 <!-- ============ Icon sprite ============ -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -556,6 +603,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
   <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 2.5l2.2 6.3 6.3 2.2-6.3 2.2L12 19.5l-2.2-6.3L3.5 11l6.3-2.2z"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-omr" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="9.2" cy="8" r="1.7"/><circle cx="14.8" cy="8" r="1.7" fill="currentColor"/><circle cx="9.2" cy="13.2" r="1.7" fill="currentColor"/><circle cx="14.8" cy="13.2" r="1.7"/><path d="M8.5 18h7"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8z"/><path d="M14 2.5V8h5.5M9 13h6M9 17h4"/></symbol>
   <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></symbol>
 </svg>
@@ -607,7 +655,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.4.0',APP_DATE='2026-12-16';
+const APP_VERSION='1.5.0',APP_DATE='2026-12-16';
 /* =====================================================================
    Daily Test — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -860,8 +908,10 @@ function subjectView(sk){
   const ringP=prog/sub.target;
   let tag='TODAY',title,desc,cta;
   if(act){const ap=S.papers.find(p=>p.id===act.paperId),q=quickProgress(act);
-    title='Test in progress';desc=`${fmtDay(ap.date,{day:'numeric',month:'short'})} paper · ${q.done} of ${q.total} answered · ${fmtT(act.time)} elapsed`;
-    cta=`<button class="btn" data-act="resume" data-id="${act.id}">${ic('play','f')}Resume test</button>`}
+    if(act.mode==='omr'&&!act.omrDone){title='OMR test · waiting for scan';desc=`${esc(testName(act))} · ${q.total} questions · fill the OMR sheet, then scan it`;
+      cta=`<button class="btn" data-act="resume" data-id="${act.id}">${ic('omr')}Open OMR</button>`}
+    else{title=act.omrDone?'Remedial drill after OMR':'Test in progress';desc=`${fmtDay(ap.date,{day:'numeric',month:'short'})} paper · ${q.done} of ${q.total} answered · ${fmtT(act.time)} elapsed`;
+    cta=`<button class="btn" data-act="resume" data-id="${act.id}">${ic('play','f')}Resume test</button>`}}
   else if(tp&&!tpDone){const m=mainsOf(tp).length,need=Math.max(0,sub.target-m),due=Math.min(BANK[sk].extra,dueReviews(sk,new Set()).length);title="Today's test is ready";desc=`${m} from today's PDF${need?` + ${need} from Question Bank`:''}${due?` + ${due} revision`:''} · mixed`;
     cta=`<button class="btn" data-act="start" data-id="${tp.id}">${ic('play','f')}Start today's test</button><button class="btn glassy" data-act="keys" data-id="${tp.id}">${ic('key')}Keys</button>`}
   else if(tpDone){const s=tpDone.summary||{};tag='DONE';title='Daily target complete 🎉';desc=`Score ${s.score??'–'} / ${s.max??'–'} · ${s.acc??0}% accuracy`;
@@ -1003,7 +1053,7 @@ function migrateRun(r){ // runs saved before Question Bank existed
 function makeEngine(run){
   const mains=[],kidsOf=new Map(),parentOf=new Map();
   if(run.kind==='paper'){
-    for(const it of run.items||[]){const r=resolveKey(it.k);if(!r)continue;const pos=mains.length+1;
+    for(const it of run.items||[]){const r=resolveKey(it.k);if(!r)continue;const pos=it.row||mains.length+1;
       const m={...r.q,uid:it.k,ouid:r.q.uid,pos,label:String(pos),orig:labelOf(r.q),src:it.src,stage:it.st||0,paper:r.p};mains.push(m);
       const ch=r.p.questions.filter(c=>c.sub&&c.num===r.q.num).sort((a,b)=>a.sub-b.sub).map(c=>({...c,uid:r.p.id+':'+c.uid,ouid:c.uid,pos,label:pos+toRoman(c.sub),orig:labelOf(c),src:it.src,stage:it.st||0,paper:r.p}));
       kidsOf.set(m.uid,ch);for(const c of ch)parentOf.set(c.uid,m)}
@@ -1018,9 +1068,10 @@ function makeEngine(run){
       if(q&&!q.sub){const ch=E.children(q);if(ch.length&&E.unlocked(q)){const f=ch.find(c=>!A[c.uid]);if(f)return f.uid}}
       else if(q&&q.sub){const p=E.parent(q);if(p){const ch=E.children(p);const f=ch.slice(ch.indexOf(q)+1).find(c=>!A[c.uid]);if(f&&E.unlocked(p))return f.uid;q=p}}
       const i=q?mains.indexOf(q):-1;
-      let f=mains.slice(i+1).find(m=>!A[m.uid]);if(f)return f.uid;
+      const om=!!run.omrDone; // after an OMR scan only remedial drills are left
+      let f=om?null:mains.slice(i+1).find(m=>!A[m.uid]);if(f)return f.uid;
       for(const m of mains)if(E.unlocked(m)){const c=E.children(m).find(c=>!A[c.uid]);if(c)return c.uid}
-      f=mains.slice(0,Math.max(0,i)).find(m=>!A[m.uid]);if(f)return f.uid;
+      f=om?null:mains.slice(0,Math.max(0,i)).find(m=>!A[m.uid]);if(f)return f.uid;
       return null},
     stats(){const A=run.ans,g0=()=>({n:0,c:0,w:0}),st={mains:mains.length,attempted:0,correct:0,wrong:0,unknown:0,em:g0(),h:g0(),src:{daily:g0(),bank:g0(),review:g0()},rem:{triggered:0,attempted:0,correct:0,wrong:0},time:run.time};
       for(const m of mains){const a=A[m.uid],gs=[m.level==='H'?st.h:st.em,st.src[m.src]].filter(Boolean);gs.forEach(g=>g.n++);
@@ -1050,7 +1101,7 @@ const bankPapers=sk=>S.papers.filter(p=>p.kind==='bank'&&p.subject===sk);
 function lastAnsweredMap(){const m=new Map();for(const r of S.runs){if(r.kind!=='paper')continue;for(const [k,a] of Object.entries(r.ans||{}))if(a&&a.at&&a.at>(m.get(k)||0))m.set(k,a.at)}return m}
 function activeItemKeys(except){const s=new Set();for(const r of S.runs)if(r.kind==='paper'&&r.status==='active'&&r!==except)for(const it of r.items||[])s.add(it.k);return s}
 function dueReviews(sk,exclude){const td=dayStr();return S.srs.filter(r=>r.subject===sk&&r.due<=td&&!exclude.has(r.id)&&resolveKey(r.id)).sort((a,b)=>a.due.localeCompare(b.due)||a.base.localeCompare(b.base))}
-function composeTest(p,extra=0){
+function composeTest(p,extra=0,omr=false){
   const sk=p.subject,cfg=BANK[sk],target=SUBJ[sk].target;
   const daily=mainsOf(p).sort((a,b)=>a.num-b.num).map(q=>({k:p.id+':'+q.uid,src:'daily'}));
   const taken=new Set(daily.map(i=>i.k)),busy=activeItemKeys();
@@ -1065,10 +1116,15 @@ function composeTest(p,extra=0){
   picks=picks.concat([...sU,...rU,...old(star),...old(rest)].slice(0,need-picks.length));
   picks.forEach(k=>taken.add(k));
   const rev=dueReviews(sk,new Set([...taken,...busy])).slice(0,cfg.extra).map(r=>({k:r.id,src:'review',st:r.stage}));
-  return{items:shuffle([...daily,...picks.map(k=>({k,src:'bank'})),...rev]),need,got:picks.length,rev:rev.length,daily:daily.length};
+  const bank=picks.map(k=>({k,src:'bank'})),info={need,got:picks.length,rev:rev.length,daily:daily.length};
+  if(!omr)return{items:shuffle([...daily,...bank,...rev]),...info};
+  // OMR: today's PDF keeps its own numbers, extras (mixed) take the rows after it
+  const rows=dailyRows(p);daily.forEach((it,i)=>it.row=rows[i]);let r=Math.max(0,...rows);
+  const tail=shuffle([...bank,...rev]);tail.forEach(it=>it.row=++r);
+  return{items:[...daily,...tail],rows:r,...info};
 }
-function srsOnAnswer(q,ok){
-  const run=Q.run;if(run.kind!=='paper'||q.sub||ok==null)return;const td=dayStr();let r=S.srs.find(x=>x.id===q.uid);
+function srsOnAnswer(q,ok,run=Q&&Q.run){
+  if(!run)return;if(run.kind!=='paper'||q.sub||ok==null)return;const td=dayStr();let r=S.srs.find(x=>x.id===q.uid);
   if(ok===false){r={id:q.uid,subject:run.subject,base:td,stage:0,due:addDays(td,SRS_DAYS[0])};upsert(S.srs,r);save('srs',r)}
   else if(r&&q.src==='review'){r.stage++;if(r.stage>=SRS_DAYS.length){S.srs=S.srs.filter(x=>x!==r);DB.del('srs',r.id)}else{r.due=addDays(r.base,SRS_DAYS[r.stage]);save('srs',r)}}
 }
@@ -1078,6 +1134,7 @@ function chooseExtra(p){
   const sk=p.subject,sub=SUBJ[sk],av=bankAvailable(sk);
   const m=mainsOf(p).length,fill=Math.max(0,sub.target-m),due=Math.min(BANK[sk].extra,dueReviews(sk,new Set()).length);
   let val=av.all?+(localStorage.getItem('dt.extra.'+sk)||0):0;
+  const dmax=Math.max(0,...dailyRows(p)),est=()=>dmax+fill+val+due,goTxt=()=>`${ic('play','f')}Start · ${m+fill+val+due} Qs`,omrTxt=()=>{const e=est();return `${ic('omr')}${e>80?'OMR · max 80':'Scan OMR · '+omrSize(e)}`};
   return new Promise(res=>{const el=$('#modal');
     const paint=()=>{const custom=![0,5,10,15].includes(val);
       el.innerHTML=`<div class="scrim" style="background:rgba(5,8,18,.5)" data-x="cancel"></div><div class="mbox" role="dialog" aria-modal="true">
@@ -1088,17 +1145,224 @@ function chooseExtra(p){
         <div class="xtra" ${av.all?'':'style="opacity:.45;pointer-events:none"'}>${[0,5,10,15].map(n=>`<button class="fchip ${val===n&&!custom?'on':''}" data-x="${n}">${n?'+'+n:'None'}</button>`).join('')}<button class="fchip ${custom?'on':''}" data-x="custom">Custom</button></div>
         ${custom?`<label class="sm mut" style="display:flex;align-items:center;gap:10px;margin-top:10px">How many? <input type="number" id="xNum" min="1" max="200" inputmode="numeric" value="${val||''}" style="width:90px;height:40px;border-radius:11px;border:1px solid var(--line2);background:var(--card);padding:0 10px;font-weight:800;font-size:16px"></label>`:''}
         <div class="mut xs" style="margin-top:10px;font-weight:600" ${av.all?'':'hidden'}>Bank has ${av.fresh} new ${sub.short} question${av.fresh===1?'':'s'} (${av.all} in total). Extras keep the ⭐ ratio (${BANK[sk].star} of every ${BANK[sk].total} from starred PDFs).</div>
-        <div class="ma"><button class="btn ghost" data-x="cancel">Cancel</button><button class="btn pri" data-x="go">${ic('play','f')}Start · ${m+fill+val+due} Qs</button></div></div>`;
-      el.hidden=false;const n=$('#xNum');if(n){n.oninput=()=>{val=Math.max(0,Math.min(200,parseInt(n.value)||0));el.querySelector('[data-x=go]').innerHTML=`${ic('play','f')}Start · ${m+fill+val+due} Qs`};if(!val)n.focus()}};
+        <div class="mut xs" style="margin-top:12px;font-weight:600">${ic('omr')} <b>Scan OMR</b>: answer on a printed NEET-style ${est()>60?80:60}-question sheet, then scan it with the camera. Remedials open in the app after the scan.</div>
+        <div class="ma"><button class="btn ghost" data-x="cancel">Cancel</button><button class="btn" data-x="omr" ${est()>80?'disabled':''}>${omrTxt()}</button><button class="btn pri" data-x="go">${goTxt()}</button></div></div>`;
+      el.hidden=false;const n=$('#xNum');if(n){n.oninput=()=>{val=Math.max(0,Math.min(200,parseInt(n.value)||0));el.querySelector('[data-x=go]').innerHTML=goTxt();const ob=el.querySelector('[data-x=omr]');ob.innerHTML=omrTxt();ob.disabled=est()>80};if(!val)n.focus()}};
     const done=v=>{el.hidden=true;el.innerHTML='';el.onclick=null;document.removeEventListener('keydown',kd,true);res(v)};
     const kd=e=>{if(e.key==='Escape'){e.stopPropagation();done(null)}else if(e.key==='Enter'){e.preventDefault();el.querySelector('[data-x=go]').click()}};document.addEventListener('keydown',kd,true);
     el.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;
       if(x==='cancel')return done(null);
       if(x==='bank'){done(null);S.tab='bank';S.bankSub=sk;render();scrollTo({top:0});return}
-      if(x==='go'){try{localStorage.setItem('dt.extra.'+sk,String(val))}catch(_){}return done(val)}
+      if(x==='go'||x==='omr'){try{localStorage.setItem('dt.extra.'+sk,String(val))}catch(_){}return done({extra:val,omr:x==='omr'})}
       if(x==='custom'){val=[0,5,10,15].includes(val)?20:val;paint();return}
       val=+x;paint()};
     paint()});
+}
+/* =====================================================================
+   OMR MODE — answer on a printed NEET-style sheet, then scan it with the camera.
+   Sheet geometry is in millimetres on A4. Four black corner squares let the scanner
+   map the photo back onto the sheet (perspective homography); the black "OMR SHEET"
+   badge next to the top-left square tells which way up the photo is.
+   Rows: today's PDF questions keep their PDF numbers, bank / revision extras follow.
+   Remedial sub-questions are never on the sheet — they open in the app after the scan.
+   ===================================================================== */
+const OMR_FID=[[15,15],[195,15],[195,282],[15,282]]; // TL TR BR BL centres of the 10 mm squares
+const OMR_BADGE={x:27,y:9,w:46,h:12};
+const omrSize=n=>n<=60?60:80;
+function dailyRows(p){const ms=mainsOf(p).sort((a,b)=>a.num-b.num),nums=ms.map(q=>q.num);
+  return nums.length&&new Set(nums).size===nums.length&&nums[0]>=1&&nums[nums.length-1]-nums.length<=5?nums:ms.map((_,i)=>i+1)}
+function omrLayout(size){
+  const cols=size>60?4:3,per=20,colW=cols===4?45:58,left=(210-cols*colW)/2,top=104,py=8.2,gap=cols===4?7.6:9.6,b0=cols===4?15:19,R=2.5;
+  const rows=[];for(let q=1;q<=size;q++){const c=(q-1)/per|0,r=(q-1)%per,x0=left+c*colW,y=top+r*py+Math.floor(r/5)*1.8+py/2;
+    rows.push({q,x0,y,nx:x0+7.5,bx:[0,1,2,3].map(o=>x0+b0+o*gap)})}
+  return{size,cols,per,colW,left,top,py,gap,R,rows,bottom:top+per*py+3*1.8}
+}
+function omrInfo(run){
+  const E=makeEngine(run),ms=E.mains,rows=ms.map(m=>m.pos),n=Math.max(0,...rows);
+  const daily=ms.filter(m=>m.src==='daily'),ext=ms.filter(m=>m.src!=='daily');
+  const rng=a=>a.length?(a[0].pos===a[a.length-1].pos?'Q'+a[0].pos:`Q${a[0].pos}–Q${a[a.length-1].pos}`):'';
+  return{E,ms,rows,n,size:omrSize(n),daily,ext,dRange:rng(daily),xRange:rng(ext),bank:ext.filter(m=>m.src==='bank').length,rev:ext.filter(m=>m.src==='review').length}
+}
+function omrSvg(size,info={}){
+  const L=omrLayout(size),n=info.n||size,used=new Set(info.rows||L.rows.map(r=>r.q)),P='#d6587a',P2='#f4b8c7',P3='#fdeef2',B=OMR_BADGE;
+  const t=(x,y,str,a='')=>`<text x="${x}" y="${y}" ${a}>${esc(String(str))}</text>`;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297" width="210mm" height="297mm" font-family="Arial,Helvetica,sans-serif"><rect width="210" height="297" fill="#fff"/>`;
+  for(const [x,y] of OMR_FID)s+=`<rect x="${x-5}" y="${y-5}" width="10" height="10" fill="#000"/>`;
+  s+=`<rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" rx="1.2" fill="#000"/>`+t(B.x+B.w/2,B.y+B.h/2+1.6,'OMR SHEET','font-size="4.4" font-weight="700" fill="#fff" text-anchor="middle" letter-spacing=".5"');
+  s+=t(80,15.5,'DAILY TEST','font-size="7.2" font-weight="800" fill="#111" letter-spacing=".3"')+t(80,21,`ANSWER SHEET · NEET PATTERN · ${size} QUESTIONS`,`font-size="3.1" font-weight="700" fill="${P}" letter-spacing=".25"`)+t(185,15.5,'— Prince Meher','font-size="3.2" font-style="italic" fill="#555" text-anchor="end"');
+  // details box
+  s+=`<rect x="15" y="27" width="180" height="33" rx="2" fill="none" stroke="${P}" stroke-width=".4"/><rect x="15" y="27" width="180" height="6" rx="2" fill="${P3}"/>`+t(19,31.3,'CANDIDATE / TEST DETAILS',`font-size="2.8" font-weight="700" fill="${P}" letter-spacing=".3"`);
+  const fld=(x,y,k,v,w)=>t(x,y,k,'font-size="3" font-weight="700" fill="#444"')+(v?t(x+21,y,v.length>46?v.slice(0,45)+'…':v,'font-size="3.4" fill="#111"'):'')+`<line x1="${x+20}" y1="${y+1.2}" x2="${x+w}" y2="${y+1.2}" stroke="#bbb" stroke-width=".25"/>`;
+  s+=fld(19,40,'Name',info.name||'',100)+fld(124,40,'Date',info.date||'',68)+fld(19,48,'Test',info.test||'',100)+fld(124,48,'Subject',info.subject||'',68)+fld(19,56,'Questions',info.qtext||`1 – ${n}`,100)+fld(124,56,'Time taken','',68);
+  // instructions + examples
+  s+=`<rect x="15" y="63" width="180" height="30" rx="2" fill="none" stroke="${P}" stroke-width=".4"/>`+t(19,68.5,'INSTRUCTIONS',`font-size="2.8" font-weight="700" fill="${P}" letter-spacing=".3"`);
+  ['Use a blue or black ball-point pen. Darken the bubble completely.','Mark only one answer for each question. Do not make stray marks.',
+   n<size?`Use rows 1 – ${n} only. Leave rows ${n+1} – ${size} blank.`:`Use rows 1 – ${n}.`,'Do not fold. Keep the four black corner squares clean and visible when you scan.'].forEach((l,i)=>s+=t(19,74+i*5,`${i+1}.  ${l}`,'font-size="2.9" fill="#222"'));
+  const ex=(x,lab,kind)=>{let g=`<circle cx="${x}" cy="80" r="2.2" fill="${kind==='ok'?'#111':'none'}" stroke="${P}" stroke-width=".3"/>`;
+    if(kind==='tick')g+=`<path d="M${x-1.3} 80l1 1.2 1.8-2.4" fill="none" stroke="#111" stroke-width=".5"/>`;if(kind==='x')g+=`<path d="M${x-1.2} 78.8l2.4 2.4M${x+1.2} 78.8l-2.4 2.4" stroke="#111" stroke-width=".5"/>`;if(kind==='half')g+=`<path d="M${x} 77.8a2.2 2.2 0 0 1 0 4.4z" fill="#111"/>`;
+    return g+t(x,85.5,lab,`font-size="2.4" fill="${kind==='ok'?'#0a7a3d':'#b4233c'}" text-anchor="middle" font-weight="700"`)};
+  s+=t(150,73,'Correct',`font-size="2.6" font-weight="700" fill="#0a7a3d" text-anchor="middle"`)+t(176,73,'Wrong',`font-size="2.6" font-weight="700" fill="#b4233c" text-anchor="middle"`)+ex(150,'✔','ok')+ex(167,'✘','tick')+ex(176,'✘','x')+ex(185,'✘','half');
+  // answer grid
+  for(let c=0;c<L.cols;c++){const x0=L.left+c*L.colW;s+=`<rect x="${x0+1}" y="${L.top-6.5}" width="${L.colW-2}" height="${L.bottom-L.top+8}" rx="1.5" fill="none" stroke="${P}" stroke-width=".35"/><rect x="${x0+1}" y="${L.top-6.5}" width="${L.colW-2}" height="5.5" rx="1.5" fill="${P3}"/>`+t(x0+7.5,L.top-2.6,'Q.No.',`font-size="2.4" font-weight="700" fill="${P}" text-anchor="middle"`)+t(x0+(L.colW>50?19:15)+1.5*L.gap,L.top-2.6,'RESPONSE',`font-size="2.4" font-weight="700" fill="${P}" text-anchor="middle" letter-spacing=".3"`);
+    for(let g=1;g<4;g++){const y=L.top+g*5*L.py+(g-1)*1.8+.9;s+=`<line x1="${x0+2.5}" y1="${y}" x2="${x0+L.colW-2.5}" y2="${y}" stroke="${P2}" stroke-width=".25" stroke-dasharray="1 .8"/>`}}
+  for(const r of L.rows){const on=used.has(r.q)&&r.q<=n;
+    s+=t(r.nx,r.y+1.15,r.q,`font-size="3.2" font-weight="700" fill="${on?'#222':'#c8c8c8'}" text-anchor="middle"`);
+    r.bx.forEach((x,o)=>{s+=`<circle cx="${x}" cy="${r.y}" r="${L.R}" fill="#fff" stroke="${on?P:'#dedede'}" stroke-width=".3"/>`+t(x,r.y+.95,o+1,`font-size="2.6" fill="${on?P2:'#ececec'}" text-anchor="middle"`)})}
+  s+=t(105,284.2,`Daily Test · ${size}-question OMR · scan it in the app: open the test → Scan`,'font-size="2.6" fill="#888" text-anchor="middle"');
+  return s+'</svg>';
+}
+function omrSvgFor(run){const I=omrInfo(run),p=S.papers.find(x=>x.id===run.paperId);
+  return{I,svg:omrSvg(I.size,{n:I.n,rows:I.rows,test:testName(run),subject:SUBJ[run.subject].name,date:p?fmtDay(p.date,{day:'numeric',month:'short',year:'numeric'}):'',qtext:`1 – ${I.n}${I.ext.length?`  (${I.dRange} PDF · ${I.xRange} extra)`:''}`})}}
+/* ---------- printing ---------- */
+async function printHtml(html){
+  const a=$('#printArea');a.innerHTML=html;
+  await Promise.all([...a.querySelectorAll('img')].map(i=>i.decode?i.decode().catch(()=>{}):0));
+  setTimeout(()=>window.print(),60);
+}
+function printOmr(run){printHtml(`<div class="pr-omr">${omrSvgFor(run).svg}</div>`)}
+async function pngOmr(run){
+  const {svg}=omrSvgFor(run),u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),img=new Image();img.src=u;
+  try{await img.decode();const c=document.createElement('canvas');c.width=1654;c.height=2339;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,'image/png'));const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`OMR ${testName(run)}.png`.replace(/[\\/:*?"<>|]+/g,' ');document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('OMR image saved')}
+  catch(e){toast('Could not create the image')}finally{URL.revokeObjectURL(u)}
+}
+function printQuestions(run,extraOnly){
+  const I=omrInfo(run),ms=extraOnly?I.ext:I.ms;if(!ms.length){toast('No extra questions in this test');return}
+  const src=m=>m.src==='daily'?'':`<span>${m.src==='review'?'Revision':'Q. Bank'} · ${esc(m.paper.name)} · Q${esc(m.orig)}</span>`;
+  printHtml(`<div class="pr-qs"><div class="pr-h"><div><b>${esc(testName(run))}</b> · ${SUBJ[run.subject].name}<br>${extraOnly?`Extra questions ${I.xRange} — mark them on the OMR sheet at these numbers`:`Question paper · ${ms.length} questions`}</div><div>Daily Test<br>— Prince Meher</div></div>
+    <div class="pr-grid">${ms.map(m=>`<div class="pr-q"><div class="pr-l"><b>Q${m.pos}</b>${src(m)}</div><img src="${urlFor(m.blob)}" alt=""></div>`).join('')}</div></div>`);
+}
+/* ---------- scanner ---------- */
+function loadImage(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>res(im);im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('This file could not be opened as a photo.'))};im.src=u})}
+function solveH(src,dst){ // 4 point pairs, sheet(mm) -> image(px)
+  const A=[],b=[];for(let i=0;i<4;i++){const [X,Y]=src[i],[x,y]=dst[i];A.push([X,Y,1,0,0,0,-X*x,-Y*x]);b.push(x);A.push([0,0,0,X,Y,1,-X*y,-Y*y]);b.push(y)}
+  for(let c=0;c<8;c++){let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;[A[c],A[p]]=[A[p],A[c]];[b[c],b[p]]=[b[p],b[c]];
+    if(Math.abs(A[c][c])<1e-12)return null;for(let r=0;r<8;r++){if(r===c)continue;const f=A[r][c]/A[c][c];if(!f)continue;for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c]}}
+  const h=b.map((v,i)=>v/A[i][i]);return(X,Y)=>{const w=h[6]*X+h[7]*Y+1;return[(h[0]*X+h[1]*Y+h[2])/w,(h[3]*X+h[4]*Y+h[5])/w]}
+}
+async function scanOmr(file,size,rowsUsed){
+  const im=await loadImage(file),sc=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight));
+  const W=Math.max(1,Math.round(im.naturalWidth*sc)),H=Math.max(1,Math.round(im.naturalHeight*sc));
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,W,H);URL.revokeObjectURL(im.src);
+  const d=g.getImageData(0,0,W,H).data,N=W*H,gray=new Float32Array(N);
+  for(let i=0,j=0;i<N;i++,j+=4)gray[i]=.299*d[j]+.587*d[j+1]+.114*d[j+2];
+  // adaptive threshold (local mean via integral image)
+  const iw=W+1,I=new Float64Array(iw*(H+1));
+  for(let y=0;y<H;y++){let rs=0;for(let x=0;x<W;x++){rs+=gray[y*W+x];I[(y+1)*iw+x+1]=I[y*iw+x+1]+rs}}
+  const r=Math.max(8,Math.round(Math.max(W,H)/32)),dark=new Uint8Array(N);
+  for(let y=0;y<H;y++){const y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);for(let x=0;x<W;x++){const x0=Math.max(0,x-r),x1=Math.min(W,x+r+1);
+    const m=(I[y1*iw+x1]-I[y0*iw+x1]-I[y1*iw+x0]+I[y0*iw+x0])/((y1-y0)*(x1-x0)),v=gray[y*W+x];if(v<m*.72&&v<160)dark[y*W+x]=1}}
+  // connected dark blobs -> square-ish solid candidates for the corner marks
+  const mn=Math.min(W,H),minSide=mn*.012,maxSide=mn*.16,lab=new Int32Array(N),st=new Int32Array(N),cand=[];let nl=0;
+  for(let p=0;p<N;p++){if(!dark[p]||lab[p])continue;nl++;let sp=0;st[sp++]=p;lab[p]=nl;let cnt=0,sx=0,sy=0,x0=W,x1=0,y0=H,y1=0;
+    while(sp){const q=st[--sp],x=q%W,y=(q-x)/W;cnt++;sx+=x;sy+=y;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      if(x>0&&dark[q-1]&&!lab[q-1]){lab[q-1]=nl;st[sp++]=q-1}if(x<W-1&&dark[q+1]&&!lab[q+1]){lab[q+1]=nl;st[sp++]=q+1}
+      if(y>0&&dark[q-W]&&!lab[q-W]){lab[q-W]=nl;st[sp++]=q-W}if(y<H-1&&dark[q+W]&&!lab[q+W]){lab[q+W]=nl;st[sp++]=q+W}}
+    const bw=x1-x0+1,bh=y1-y0+1,side=Math.sqrt(cnt);
+    if(side<minSide||side>maxSide||x0===0||y0===0||x1===W-1||y1===H-1)continue;
+    const fill=cnt/(bw*bh),asp=bw/bh;if(fill<.45||asp<.5||asp>2)continue;cand.push({cnt,x:sx/cnt,y:sy/cnt})}
+  cand.sort((a,b)=>b.cnt-a.cnt);const top=cand.slice(0,10);
+  const order=q=>{const cx=q.reduce((s,p)=>s+p.x,0)/4,cy=q.reduce((s,p)=>s+p.y,0)/4;return q.slice().sort((a,b)=>Math.atan2(a.y-cy,a.x-cx)-Math.atan2(b.y-cy,b.x-cx))};
+  const qArea=q=>Math.abs(q.reduce((s,p,i)=>{const n=q[(i+1)%4];return s+p.x*n.y-n.x*p.y},0))/2;
+  const convex=q=>{let sg=0;for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)%4],c=q[(i+2)%4],z=(b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x);if(!z)return false;if(!sg)sg=Math.sign(z);else if(Math.sign(z)!==sg)return false}return true};
+  // bilinear sampling
+  const G=(x,y)=>{if(x<0||y<0||x>W-2||y>H-2)return 255;const xi=x|0,yi=y|0,fx=x-xi,fy=y-yi,i=yi*W+xi;return gray[i]*(1-fx)*(1-fy)+gray[i+1]*fx*(1-fy)+gray[i+W]*(1-fx)*fy+gray[i+W+1]*fx*fy};
+  const disk=(M,cx,cy,rad,step=.3)=>{let s=0,n=0;for(let dy=-rad;dy<=rad+1e-9;dy+=step)for(let dx=-rad;dx<=rad+1e-9;dx+=step){if(dx*dx+dy*dy>rad*rad)continue;const [x,y]=M(cx+dx,cy+dy);s+=G(x,y);n++}return s/n};
+  // try every plausible set of 4 squares and every rotation; the right one puts the black badge
+  // (beside the top-left square) and the squares on dark pixels, and the paper around them on white
+  const B=OMR_BADGE;let M=null,bd=1e9,best=null;
+  const fit=h=>{let s=0,n=0;for(let x=B.x+2;x<=B.x+B.w-2;x+=2)for(const y of [B.y+1.5,B.y+B.h-1.5]){const [px,py]=h(x,y);s+=G(px,py);n++}
+    let ws=0,wn=0;for(const [fx,fy] of OMR_FID)for(const [dx,dy] of [[0,-8],[0,8],[-8,0],[8,0]]){const [px,py]=h(fx+dx,fy+dy);ws+=G(px,py);wn++}
+    const white=Math.max(1,ws/wn,disk(h,105,24.3,1));let fd=0;for(const [fx,fy] of OMR_FID)fd+=disk(h,fx,fy,2,.7);
+    return Math.max(s/n,fd/4)/white};
+  for(let a=0;a<top.length;a++)for(let b=a+1;b<top.length;b++)for(let c=b+1;c<top.length;c++)for(let e=c+1;e<top.length;e++){
+    const set=[top[a],top[b],top[c],top[e]];if(set[0].cnt/set[3].cnt>5)continue;
+    const q=order(set);if(!convex(q))continue;const ar=qArea(q)/set.reduce((s,p)=>s+p.cnt,0);if(ar<25||ar>500)continue;
+    for(let k=0;k<4;k++){const h=solveH(OMR_FID,[0,1,2,3].map(j=>{const p=q[(j+k)%4];return[p.x,p.y]}));if(!h)continue;const v=fit(h);if(v<bd){bd=v;M=h;best={q}}}}
+  if(!M||bd>.6)throw new Error('Could not find the 4 black corner squares. Take the photo again with the whole sheet inside the frame, flat and in good light.');
+  // read bubbles
+  const L=omrLayout(size),want=new Set(rowsUsed),rows=L.rows.filter(r=>want.has(r.q)),raw=[];
+  const half=L.gap/2;
+  for(const r of rows){const white=Math.max(...[r.bx[0]-half,r.bx[0]+half,r.bx[1]+half,r.bx[2]+half].map(x=>disk(M,x,r.y,.6)),1);
+    raw.push({q:r.q,s:r.bx.map(x=>(white-disk(M,x,r.y,1.55))/white)})}
+  const all=raw.flatMap(r=>r.s).sort((a,b)=>a-b),base=all.length?all[Math.floor(all.length*.4)]:0;
+  const FILL=.2,WEAK=.09,picks={},flags={},hints={};
+  for(const r of raw){const v=r.s.map(x=>x-base),ord=[0,1,2,3].sort((a,b)=>v[b]-v[a]),t=v[ord[0]],t2=v[ord[1]];
+    if(t>=FILL){if(t2>=FILL&&t2>=t*.6){flags[r.q]='multiple';hints[r.q]=ord.filter(o=>v[o]>=FILL).map(o=>o+1)}else picks[r.q]=ord[0]+1}
+    else if(t>=WEAK){flags[r.q]='unclear';hints[r.q]=[ord[0]+1]}}
+  // preview with the reading drawn on it
+  const ps=Math.min(1,1100/Math.max(W,H)),pc=document.createElement('canvas');pc.width=Math.round(W*ps);pc.height=Math.round(H*ps);const pg=pc.getContext('2d');pg.drawImage(cv,0,0,pc.width,pc.height);
+  const rpx=(x,y)=>{const [a,b]=M(x,y),[c,e]=M(x+L.R,y);return[a*ps,b*ps,Math.hypot(c-a,e-b)*ps]};
+  pg.lineWidth=Math.max(2,pc.width/400);
+  for(const p of best.q){pg.strokeStyle='#2f6bff';pg.beginPath();pg.arc(p.x*ps,p.y*ps,Math.max(6,Math.sqrt(p.cnt)*ps*.8),0,7);pg.stroke()}
+  for(const r of rows){const f=flags[r.q];r.bx.forEach((x,o)=>{const on=picks[r.q]===o+1||(f&&hints[r.q].includes(o+1));if(!on)return;const [a,b,rad]=rpx(x,r.y);pg.strokeStyle=f?'#ff8a00':'#16b364';pg.beginPath();pg.arc(a,b,rad*1.35,0,7);pg.stroke()})}
+  const preview=await new Promise(res=>pc.toBlob(res,'image/jpeg',.82));
+  return{picks,flags,hints,preview,read:rows.length,fit:bd}
+}
+/* ---------- OMR screen ---------- */
+let O=null; // {run,view:'steps'|'review',preview}
+function openOmr(run){if(O&&O.preview)URL.revokeObjectURL(O.preview);O={run,view:run.omrScan?'review':'steps',preview:null};document.body.classList.add('lock');$('#omr').hidden=false;renderOmr();$('#omr').scrollTop=0}
+function closeOmr(keepLock){if(O&&O.preview)URL.revokeObjectURL(O.preview);O=null;$('#omr').hidden=true;$('#omr').innerHTML='';if(!keepLock)document.body.classList.remove('lock')}
+function renderOmr(){
+  const run=O.run,{I,svg}=omrSvgFor(run),sub=SUBJ[run.subject],el=$('#omr');
+  const head=(title,back)=>`<div class="vs-head glass"><div class="vs-head-in"><div class="row"><button class="ibtn" data-act="${back}" aria-label="Back">${ic(back==='omr-close'?'x':'back')}</button><div class="sp"><h3 style="font-size:19px">${title}</h3><div class="mut sm">${esc(testName(run))} · ${sub.short} · ${I.ms.length} questions · ${I.size}-question sheet</div></div></div></div></div>`;
+  const fileBtn=(id,label,cls,cap)=>`<label class="btn ${cls}">${ic('omr')}${label}<input type="file" id="${id}" accept="image/*" ${cap?'capture="environment"':''} hidden></label>`;
+  if(O.view!=='review'){
+    const xtra=I.ext.length?`<p><b>${I.xRange}</b> · ${I.bank?`${I.bank} from Question Bank`:''}${I.bank&&I.rev?' + ':''}${I.rev?`${I.rev} revision`:''} — these are not in your PDF. Print them or open them here:</p>
+      <div class="oacts"><button class="btn sm" data-act="omr-pq" data-f="x">${ic('file')}Print extra questions</button><button class="btn sm ghost" data-act="omr-pq" data-f="all">${ic('file')}Print all ${I.ms.length}</button></div>
+      <details class="oxt"><summary>Show the ${I.ext.length} extra question${I.ext.length>1?'s':''} on screen</summary><div class="vgrid" style="margin-top:12px">${I.ext.map(m=>`<div class="card vc"><div class="vh"><b>Q${m.pos}</b><span class="xs mut" style="margin-left:6px">${m.src==='review'?'Revision':'Q. Bank'} · ${esc(m.paper.name)} · Q${esc(m.orig)}</span></div><div class="qimg-wrap thumb" data-act="zoom-src" data-src="${urlFor(m.blob)}"><img class="qimg" loading="lazy" src="${urlFor(m.blob)}" width="${m.w}" height="${m.h}" alt="Question ${m.pos}"></div></div>`).join('')}</div></details>`:'';
+    el.innerHTML=head('OMR Test','omr-close')+`<div class="vs-body omr-body">
+      <div class="card ostep"><div class="on">1</div><div class="sp"><h4>Print the OMR sheet</h4><p>NEET-style ${I.size}-question sheet. Use rows <b>1 – ${I.n}</b>${I.n<I.size?`, leave ${I.n+1} – ${I.size} blank`:''}.</p>
+        <div class="oacts"><button class="btn pri" data-act="omr-print">${ic('file')}Print OMR</button><button class="btn" data-act="omr-png">${ic('upload')}Save as image</button></div></div><div class="omr-thumb" data-act="omr-big">${svg}</div></div>
+      <div class="card ostep"><div class="on">2</div><div class="sp"><h4>Solve and fill the bubbles</h4>${I.daily.length?`<p><b>${I.dRange}</b> · today's PDF — same question numbers as the PDF.</p>`:''}${xtra}
+        <p class="mut">Remedial questions (i, ii…) are not on the sheet. After the scan they open in the app, only for the questions you got wrong.</p></div></div>
+      <div class="card ostep"><div class="on">3</div><div class="sp"><h4>Scan the filled sheet</h4><p>Keep the sheet flat in good light and take the photo from straight above, with all 4 black corner squares inside the frame.</p>
+        <div class="oacts">${fileBtn('omrCam','Scan with camera','pri',true)}${fileBtn('omrPick','Choose photo','',false)}</div>
+        <div class="oacts"><button class="btn sm ghost" data-act="omr-manual">Type answers instead</button><button class="btn sm ghost" data-act="omr-app">Answer in the app instead</button></div></div></div>
+    </div>`;return}
+  const sc=run.omrScan,P=sc.picks,F=sc.flags||{};
+  const picked=I.rows.filter(q=>P[q]).length,fl=I.rows.filter(q=>F[q]).length,blank=I.rows.length-picked;
+  const isX=new Set(I.ext.map(m=>m.pos));
+  el.innerHTML=head('Check the answers','omr-steps')+`<div class="vs-body omr-body wide">
+    <div class="warns">${fl?`<div class="warn">${ic('alert')}<div><b>${fl}</b> row${fl>1?'s need':' needs'} a check (orange) — ${[...new Set(Object.values(F))].map(f=>f==='multiple'?'more than one bubble looked filled':'the mark was too light').join(' or ')}. Tap the right answer, or leave it blank.</div></div>`:''}
+      <div class="warn okk">${ic('check')}<div>Read <b>${picked}</b> answer${picked===1?'':'s'} · <b>${blank}</b> blank${sc.manual?' · typed in by hand':''}. Tap a bubble to change it, tap again to clear.</div></div></div>
+    <div class="orev">
+      ${O.preview?`<div class="oprev" data-act="zoom-src" data-src="${O.preview}"><img src="${O.preview}" alt="Scanned OMR sheet"><span>${ic('zoom')}Tap to zoom · green = read, orange = check</span></div>`:sc.manual?'':`<div class="oprev empty mut sm">Photo preview is shown right after a scan.</div>`}
+      <div><div class="orows">${I.rows.map(q=>`<div class="orow ${F[q]?'flag':''} ${P[q]?'':'blank'}" data-row="${q}"><b class="num ${isX.has(q)?'x':''}">${q}</b>${[1,2,3,4].map(o=>`<button class="${P[q]===o?'on':''} ${!P[q]&&(sc.hints||{})[q]&&sc.hints[q].includes(o)?'hint':''}" data-act="omr-set" data-row="${q}" data-o="${o}">${o}</button>`).join('')}</div>`).join('')}</div>
+      ${isX.size?`<div class="mut xs" style="margin-top:8px;font-weight:600"><span style="color:var(--brand)">●</span> = extra question from Question Bank / revision</div>`:''}
+      <label class="omin sm mut">Time taken <input type="number" id="omrMin" min="0" max="600" inputmode="numeric" placeholder="min" value="${sc.mins||''}"> minutes <span class="xs">(optional)</span></label></div>
+    </div></div>
+    <div class="vs-foot glass"><div class="vs-foot-in"><label class="btn">${ic('refresh')}Rescan<input type="file" id="omrRe" accept="image/*" hidden></label><button class="btn pri" data-act="omr-submit">${ic('check')}Submit · check answers</button></div></div>`;
+}
+async function omrScanFile(f){
+  const run=O.run,I=omrInfo(run);busy(true,'Reading OMR sheet…','Finding the corner squares and bubbles',.4);await new Promise(r=>setTimeout(r,40));
+  try{const r=await scanOmr(f,I.size,I.rows);busy(false);
+    run.omrScan={picks:r.picks,flags:r.flags,hints:r.hints,at:Date.now(),mins:run.omrScan&&run.omrScan.mins||''};save('runs',run);
+    if(O.preview)URL.revokeObjectURL(O.preview);O.preview=URL.createObjectURL(r.preview);O.view='review';renderOmr();$('#omr').scrollTop=0;
+    const n=Object.keys(r.picks).length;toast(n?`Read ${n} answer${n>1?'s':''} — check them, then Submit`:'No filled bubbles found — check the photo',3200);}
+  catch(e){busy(false);modal({title:'Could not read the sheet',body:esc(e.message||String(e))+'<br><br><span class="sm mut">Tips: whole sheet in the photo · no shadow across it · hold the phone parallel to the paper · don\'t cover the black squares.</span>'})}
+}
+function omrSet(q,o){const sc=O.run.omrScan;sc.picks[q]=sc.picks[q]===o?null:o;if(!sc.picks[q])delete sc.picks[q];if(sc.flags)delete sc.flags[q];save('runs',O.run);
+  const y=$('#omr').scrollTop;renderOmr();$('#omr').scrollTop=y}
+async function omrSubmit(){
+  const run=O.run,I=omrInfo(run),E=I.E,sc=run.omrScan,F=sc.flags||{},fl=I.rows.filter(q=>F[q]).length;
+  const mins=parseFloat(($('#omrMin')||{}).value);
+  if(fl){const ok=await modal({title:'Some rows need a check',body:`<b>${fl}</b> orange row${fl>1?'s':''} will count as not attempted unless you tap an answer.`,actions:[{label:'Check again',value:false,cls:'ghost'},{label:'Submit anyway',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
+  const blank=I.rows.filter(q=>!sc.picks[q]).length;
+  if(blank===I.rows.length){toast('No answers marked yet');return}
+  const now=Date.now();let c=0,w=0,u=0;
+  for(const m of E.mains){const o=sc.picks[m.pos];if(!o)continue;const ok=m.ans?o===m.ans:null;run.ans[m.uid]={c:o,ok,t:0,at:now,s:0,omr:1};srsOnAnswer(m,ok,run);if(ok===true)c++;else if(ok===false)w++;else u++}
+  if(mins>0)run.time=Math.round(mins*60);
+  run.omrDone=true;run.omrAt=now;
+  const first=E.next(null);
+  if(first){run.cur=first;await save('runs',run);closeOmr(true);openRun(run);
+    const st=E.stats();toast(`OMR checked · ${c} ✓ · ${w} ✗${u?` · ${u} no key`:''} · ${st.rem.triggered} remedial to do`,4200);return}
+  run.status='done';run.ended=now;run.summary=E.stats();run.title=testName(run);await save('runs',run);
+  closeOmr(true);render();showSummary(run);
+}
+async function omrToApp(){
+  const ok=await modal({title:'Answer in the app?',body:'This test will open as a normal in-app test. You can\'t switch back to OMR afterwards.',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Open in app',value:true,cls:'pri'}],dismiss:false});if(!ok)return;
+  const run=O.run;run.mode='app';delete run.omrScan;await save('runs',run);closeOmr();openRun(run);
 }
 /* Reset: wipes every PDF, test, result, bookmark and revision on this device. Needs the PIN. */
 const RESET_PIN='PRINCE';
@@ -1143,12 +1407,13 @@ async function startPaper(pid){
   if(others.length){const op=S.papers.find(x=>x.id===others[0].paperId);
     const ok=await modal({title:'Another test is in progress',body:`Your ${op?fmtDay(op.date,{day:'numeric',month:'short'}):''} ${SUBJ[p.subject].short} test is unfinished. Starting this one keeps that progress saved so you can resume it later.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start anyway',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
   if(p.kind==='bank'){toast('Question Bank PDFs are mixed into the daily tests');return}
-  const extra=await chooseExtra(p);if(extra==null)return;
-  const c=composeTest(p,extra),sub=SUBJ[p.subject];if(!c.items.length){toast('This PDF has no main questions');return}
+  const ch=await chooseExtra(p);if(ch==null)return;
+  const c=composeTest(p,ch.extra,ch.omr),sub=SUBJ[p.subject];
+  if(ch.omr&&c.rows>80){await modal({title:'Too many for one OMR sheet',body:`This test needs <b>${c.rows}</b> rows but the OMR sheet has 80. Choose fewer extra questions, or start it in the app.`});return}if(!c.items.length){toast('This PDF has no main questions');return}
   if(c.got<c.need){const ok=await modal({title:'Question Bank is short',body:`This PDF has <b>${c.daily}</b> questions, so <b>${c.need}</b> should come from the ${sub.short} Question Bank, but only <b>${c.got}</b> ${c.got===1?'is':'are'} available. Today's test will have <b>${c.daily+c.got}</b> questions${c.rev?` + ${c.rev} revision`:''}.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
-  const run={id:newId('r'),kind:'paper',paperId:pid,subject:p.subject,title:p.name,started:Date.now(),status:'active',items:c.items,cur:c.items[0].k,ans:{},qt:{},seen:{},time:0};
+  const run={id:newId('r'),kind:'paper',paperId:pid,subject:p.subject,title:p.name,started:Date.now(),status:'active',mode:ch.omr?'omr':'app',items:c.items,cur:c.items[0].k,ans:{},qt:{},seen:{},time:0};
   S.runs.push(run);save('runs',run);openRun(run);
-  toast(`${c.daily} from PDF${c.got?` · ${c.got} from bank`:''}${c.rev?` · ${c.rev} revision`:''}`,3200);
+  toast(`${ch.omr?'OMR · ':''}${c.daily} from PDF${c.got?` · ${c.got} from bank`:''}${c.rev?` · ${c.rev} revision`:''}`,3200);
 }
 function startBookmarks(){
   const items=bmList().map(b=>b.id);if(!items.length){toast('No bookmarks to practise');return}
@@ -1157,6 +1422,7 @@ function startBookmarks(){
   S.runs.push(run);save('runs',run);openRun(run);
 }
 function openRun(run){
+  if(run.kind==='paper'&&run.mode==='omr'&&!run.omrDone)return openOmr(run);
   const E=makeEngine(run);if(!E||!E.mains.length){toast('The questions for this test are no longer available');return}
   if(!E.byId.has(run.cur))run.cur=E.next(null)||E.mains[0].uid;
   Q={run,E,sel:null,tick:null,fresh:true};
@@ -1221,7 +1487,7 @@ function qNext(){const {run,E}=Q;const n=E.next(run.cur);if(n==null){qFinish(tru
 function qMain(){if(Q.run.ans[Q.run.cur])qNext();else qLock()}
 async function qFinish(allDone){
   const {run,E}=Q;const st=E.stats();
-  if(st.attempted<st.mains){const ok=await modal({title:'Finish test?',body:`<b>${st.mains-st.attempted}</b> main question${st.mains-st.attempted>1?'s are':' is'} still unanswered and will count as skipped.`,actions:[{label:'Keep going',value:false,cls:'ghost'},{label:'Finish',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
+  if(st.attempted<st.mains&&!run.omrDone){const ok=await modal({title:'Finish test?',body:`<b>${st.mains-st.attempted}</b> main question${st.mains-st.attempted>1?'s are':' is'} still unanswered and will count as skipped.`,actions:[{label:'Keep going',value:false,cls:'ghost'},{label:'Finish',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
   else if(!allDone){const ok=await modal({title:'Finish test?',body:'You will see your score and analysis.',actions:[{label:'Not yet',value:false,cls:'ghost'},{label:'Finish',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
   clearInterval(Q.tick);run.status='done';run.ended=Date.now();run.summary=E.stats();run.title=testName(run);
   if(run.kind==='bm'){DB.del('runs',run.id)}else await save('runs',run);
@@ -1474,6 +1740,16 @@ document.addEventListener('click',async e=>{
     case 'rv-bm':reviewBookmark(t.dataset.uid);break;
     case 'bm-filter':S.bmFilter=t.dataset.f;render();break;
     case 'check-update':checkUpdate(t);break;
+    case 'omr-close':closeOmr();render();break;
+    case 'omr-print':printOmr(O.run);break;
+    case 'omr-png':pngOmr(O.run);break;
+    case 'omr-big':openZoom('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(omrSvgFor(O.run).svg));break;
+    case 'omr-pq':printQuestions(O.run,t.dataset.f==='x');break;
+    case 'omr-app':omrToApp();break;
+    case 'omr-manual':O.run.omrScan=O.run.omrScan||{picks:{},flags:{},hints:{},manual:true,at:Date.now()};O.view='review';renderOmr();$('#omr').scrollTop=0;break;
+    case 'omr-steps':O.view='steps';renderOmr();$('#omr').scrollTop=0;break;
+    case 'omr-set':omrSet(+t.dataset.row,+t.dataset.o);break;
+    case 'omr-submit':omrSubmit();break;
     case 'reset-app':resetApp();break;
     case 'bank-sub':S.bankSub=t.dataset.f;render();break;
     case 'bank-star':{const p=S.papers.find(x=>x.id===id);if(!p)break;p.starred=!p.starred;save('papers',p);render();toast(p.starred?'Starred ⭐':'Unstarred');break}
@@ -1482,7 +1758,9 @@ document.addEventListener('click',async e=>{
     case 'bm-reveal':{const b=S.bookmarks.find(x=>x.id===id);t.querySelector('span').textContent=b.ans?`Answer: (${b.ans})`:'No key saved';t.classList.remove('soft');t.classList.add('chip','ok');break}
   }
 });
-document.addEventListener('change',e=>{if(e.target.id==='vSubj'&&V){V.subject=e.target.value;V.date=$('#vDate').value;V.name=$('#vName').value;const y=$('#verify').scrollTop;renderVerify();$('#verify').scrollTop=y}});
+document.addEventListener('change',e=>{if(/^omr(Cam|Pick|Re)$/.test(e.target.id)&&O){const f=e.target.files[0];e.target.value='';if(f)omrScanFile(f);return}
+  if(e.target.id==='omrMin'&&O&&O.run.omrScan){O.run.omrScan.mins=e.target.value;save('runs',O.run);return}
+  if(e.target.id==='vSubj'&&V){V.subject=e.target.value;V.date=$('#vDate').value;V.name=$('#vName').value;const y=$('#verify').scrollTop;renderVerify();$('#verify').scrollTop=y}});
 document.addEventListener('input',e=>{
   if(e.target.dataset.act!=='v-label')return;const q=vq(e.target);const m=/^\s*(\d{1,3})\s*(?:\(\s*([ivx]{1,5})\s*\)|([ivx]{1,5}))?\s*$/i.exec(e.target.value);
   e.target.classList.toggle('err',!m);if(m){q.num=+m[1];q.sub=romanVal(m[2]||m[3]||'')}
