@@ -35,6 +35,7 @@ After every upload a **Verify & Edit Keys** screen shows each crop so a missed k
 The **Scheduled** tab holds full NEET-pattern papers (180 questions, +4 / −1).
 
 - Upload the paper once, check the keys, then pick the **date and time** and the **duration** (200 minutes by default).
+- Once saved, a scheduled test **cannot be edited** (time, keys or name), and it can be **deleted only after** its scheduled time.
 - The test stays **locked** until that time, with a countdown. It can be started at the scheduled time or any time after it, never before.
 - It runs like the real exam:
   - a countdown that keeps going even if the app is closed

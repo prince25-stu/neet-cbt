@@ -671,7 +671,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.8.1',APP_DATE='2026-12-16';
+const APP_VERSION='1.8.2',APP_DATE='2026-12-16';
 /* =====================================================================
    Daily Test — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1010,7 +1010,7 @@ function renderVerify(){
   const a=analyseQs(V.qs,SUBJ[V.subject].target),sub=SUBJ[V.subject];
   const list=V.qs.filter(q=>V.filter==='all'||(V.filter==='nokey'&&!q.ans)||(V.filter==='hard'&&q.level==='H')||(V.filter==='sub'&&q.sub));
   const warns=[];
-  if(V.sched){if(a.mains!==180)warns.push(`<b>${a.mains}</b> main questions found — a NEET paper has <b>180</b>. The test will use the ${a.mains} found.`)}
+  if(V.sched){warns.push(`🔒 Check everything now: after <b>Save &amp; schedule</b> this test can't be edited, and it can be deleted only after its scheduled time.`);if(a.mains!==180)warns.push(`<b>${a.mains}</b> main questions found — a NEET paper has <b>180</b>. The test will use the ${a.mains} found.`)}
   else if(a.below&&!V.bank){const n=sub.target-a.mains,have=bankPapers(V.subject).reduce((t,p)=>t+mainsOf(p).length,0);warns.push(have?`<b>${a.mains}</b> main questions in this PDF — the other <b>${n}</b> of the daily ${sub.target} will be picked at random from the ${sub.short} Question Bank.`:`Only <b>${a.mains}</b> main questions found and the ${sub.short} Question Bank is empty — the daily target is <b>${sub.target}</b>. Upload PDFs in the Question Bank to fill the rest.`)}
   if(a.missing.length)warns.push(`Missing question numbers: <b>${a.missing.slice(0,20).join(', ')}${a.missing.length>20?'…':''}</b>`);
   if(a.noKey)warns.push(`<b>${a.noKey}</b> question${a.noKey>1?'s have':' has'} no answer key — tap 1–4 below to set ${a.noKey>1?'them':'it'}.`);
@@ -1019,7 +1019,7 @@ function renderVerify(){
   const v=$('#verify');
   v.innerHTML=`
   <div class="vs-head glass"><div class="vs-head-in">
-    <div class="row"><button class="ibtn" data-act="v-cancel" aria-label="Close">${ic('x')}</button><div class="sp"><h3 style="font-size:19px">Verify &amp; Edit Keys${V.bank?' · Question Bank':V.sched?' · Scheduled Test':''}</h3><div class="mut sm">${sub.name} · ${a.mains} main · ${a.subs} remedial · ${a.hard} hard · ${V.qs.length-a.noKey}/${V.qs.length} keys</div></div>${V.isNew?`<button class="btn sm soft" data-act="v-skip">Skip ${ic('chev')}</button>`:''}</div>
+    <div class="row"><button class="ibtn" data-act="v-cancel" aria-label="Close">${ic('x')}</button><div class="sp"><h3 style="font-size:19px">Verify &amp; Edit Keys${V.bank?' · Question Bank':V.sched?' · Scheduled Test':''}</h3><div class="mut sm">${sub.name} · ${a.mains} main · ${a.subs} remedial · ${a.hard} hard · ${V.qs.length-a.noKey}/${V.qs.length} keys</div></div>${V.isNew&&!V.sched?`<button class="btn sm soft" data-act="v-skip">Skip ${ic('chev')}</button>`:''}</div>
     <div class="vmeta">${V.sched?`<label class="sm mut">Starts at <input type="datetime-local" id="vWhen" value="${localDT(V.schedAt)}" style="min-width:210px"></label><label class="sm mut">Duration <input type="number" id="vDur" min="10" max="600" value="${V.duration}" style="width:80px"> min</label><label class="sm mut sp">Name <input type="text" id="vName" value="${esc(V.name)}" style="width:100%"></label>`:`<label class="sm mut">Subject <select id="vSubj">${['phy','chem'].map(k=>`<option value="${k}" ${V.subject===k?'selected':''}>${SUBJ[k].name}</option>`).join('')}</select></label>${V.bank?`<button class="btn sm ${V.starred?'pri':''}" data-act="v-star">${V.starred?'⭐ Starred':'☆ Mark as starred'}</button>`:''}<label class="sm mut">Date <input type="date" id="vDate" value="${V.date}"></label><label class="sm mut sp">Name <input type="text" id="vName" value="${esc(V.name)}" style="width:100%"></label>`}</div>
     <div class="filters" style="margin:0">${[['all','All '+V.qs.length],['nokey','Missing key '+a.noKey],['hard','Hard '+V.qs.filter(q=>q.level==='H').length],['sub','Remedial '+a.subs]].map(([k,l])=>`<button class="fchip ${V.filter===k?'on':''}" data-act="v-filter" data-f="${k}">${l}</button>`).join('')}</div>
   </div></div>
@@ -1040,6 +1040,7 @@ async function verifySave(start,skip){
     const bad=$$('#verify .vh input.err');if(bad.length){toast('Fix the highlighted question numbers first');bad[0].focus();return}
     if(V.sched){const w=new Date($('#vWhen').value).getTime(),du=parseInt($('#vDur').value);if(!w){toast('Pick the date and time for the test');$('#vWhen').focus();return}
       if(!(du>=10&&du<=600)){toast('Duration must be 10–600 minutes');$('#vDur').focus();return}
+      const ok=await modal({title:'Lock this test?',body:`It opens on <b>${fmtWhen(w)}</b> (${du} min).<br><br>After saving you <b>cannot edit</b> it — not the time, the keys or the name — and you can <b>delete it only after</b> the scheduled time.`,actions:[{label:'Check again',value:false,cls:'ghost'},{label:'Save &amp; lock',value:true,cls:'pri'}],dismiss:false});if(!ok)return;
       p.questions=sortQs(V.qs);p.schedAt=w;p.duration=du;p.date=dayStr(new Date(w));p.name=($('#vName').value||'').trim()||V.name}
     else{p.questions=sortQs(V.qs);p.subject=V.subject;p.starred=V.bank&&V.starred;p.date=$('#vDate').value||V.date;p.name=($('#vName').value||'').trim()||V.name}
   }
@@ -1156,7 +1157,7 @@ function schedView(){
     else{st=`<span class="chip">🔒 Opens in <span class="cd" data-at="${p.schedAt}">${fmtLeft(p.schedAt-now)}</span></span>`;btn=''}
     return `<div class="card li"><div class="dt"><b>${dt.getDate()}</b><span>${dt.toLocaleDateString(undefined,{month:'short'})}</span></div>
       <div class="body"><div class="ttl">${esc(p.name)}</div><div class="mut xs" style="font-weight:700;margin:2px 0 6px">${fmtWhen(p.schedAt)} · ${mainsOf(p).length} Qs · ${p.duration} min</div><div class="meta">${st}</div></div>
-      <div class="acts">${btn}<button class="ibtn" data-act="keys" data-id="${p.id}" title="Edit time, keys &amp; name" aria-label="Edit">${ic('key')}</button><button class="ibtn" data-act="delpaper" data-id="${p.id}" title="Delete" aria-label="Delete">${ic('trash')}</button></div></div>`};
+      <div class="acts">${btn}${open?`<button class="ibtn" data-act="delpaper" data-id="${p.id}" title="Delete" aria-label="Delete">${ic('trash')}</button>`:`<button class="ibtn" data-act="sched-locked" data-id="${p.id}" title="Locked — can be deleted after the scheduled time" aria-label="Locked" style="opacity:.55">🔒</button>`}</div></div>`};
   const res=S.runs.filter(r=>r.kind==='paper'&&r.subject==='neet'&&r.status==='done').sort((a,b)=>b.ended-a.ended);
   return `
   <div class="vhead"><div><p class="eyebrow">NEET pattern · 180 questions</p><h1>Scheduled Test</h1></div></div>
@@ -1875,8 +1876,9 @@ document.addEventListener('click',async e=>{
     case 'upload':e.preventDefault();pickFile(t.dataset.kind);break;
     case 'start':$('#summary').hidden=true;$('#review').hidden=true;startPaper(id);break;
     case 'resume':{const r=S.runs.find(x=>x.id===id);if(r)openRun(r);break}
-    case 'keys':{const p=S.papers.find(x=>x.id===id);if(p)openVerify(p,false);break}
-    case 'delpaper':{const p=S.papers.find(x=>x.id===id);if(!p)break;
+    case 'keys':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.kind==='sched'){toast('Scheduled tests cannot be edited');break}openVerify(p,false);break}
+    case 'sched-locked':{const p=S.papers.find(x=>x.id===id);if(p)toast(`🔒 Can be deleted after ${fmtWhen(p.schedAt)}`,3000);break}
+    case 'delpaper':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.kind==='sched'&&Date.now()<p.schedAt){toast(`🔒 Can be deleted after ${fmtWhen(p.schedAt)}`,3000);break}
       const ok=await modal({title:'Delete this PDF?',body:`<b>${esc(p.name)}</b>${p.kind==='bank'?' will be removed from the Question Bank':' and its unfinished test will be removed'}. Past results and bookmarks are kept.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Delete',value:true,cls:'danger'}],dismiss:false});if(!ok)break;
       S.papers=S.papers.filter(x=>x!==p);DB.del('papers',p.id);if(p.fileId)DB.del('files',p.fileId);
       for(const r of S.srs.filter(r=>r.id.startsWith(p.id+':'))){S.srs=S.srs.filter(x=>x!==r);DB.del('srs',r.id)}
