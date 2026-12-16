@@ -630,7 +630,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.8.0',APP_DATE='2026-12-16';
+const APP_VERSION='1.8.1',APP_DATE='2026-12-16';
 /* =====================================================================
    Daily Test — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -908,11 +908,7 @@ function subjectView(sk){
     <div class="card stat"><div class="k">${ic('trophy')}Tests done</div><b class="num">${done.length}</b></div>
     <div class="card stat"><div class="k">${ic('target')}Avg accuracy</div><b class="num">${avg==null?'–':avg+'%'}</b></div>
   </div>
-  <label class="drop ${sk}" data-act="upload" id="drop">
-    <span class="ico">${ic('upload')}</span>
-    <span><b>Upload a daily ${sub.short} PDF</b><br><span class="mut sm">Drop a two-column question PDF here or tap to browse. Boxes, answers and remedial sub-questions are detected automatically.</span></span>
-  </label>
-  <h3 class="sec">Daily PDFs <span class="chip">${papers.length}</span></h3>
+  <h3 class="sec">Daily PDFs <span class="chip">${papers.length}</span>${papers.length?'<span class="sp"></span><button class="btn sm ghost" data-act="upload">'+ic('upload')+'Upload PDF</button>':''}</h3>
   <div class="list">${papers.length?papers.map(p=>paperRow(p,act,best.get(p.id))).join(''):`<div class="card empty">${ic('file')}<div>No PDFs yet. Upload today's ${sub.short} paper to begin.</div></div>`}</div>
   ${done.length?`<h3 class="sec">Recent results</h3><div class="list">${done.slice(0,12).map(resultRow).join('')}</div>`:''}`;
 }
@@ -1124,11 +1120,7 @@ function schedView(){
   return `
   <div class="vhead"><div><p class="eyebrow">NEET pattern · 180 questions</p><h1>Scheduled Test</h1></div></div>
   <section class="hero sched">${box}<div><span class="tag">${tag}</span><h2>${title}</h2><p>${desc}</p><div class="row">${cta}</div></div></section>
-  <label class="drop sched" data-act="upload" data-kind="sched" id="drop">
-    <span class="ico">${ic('upload')}</span>
-    <span><b>Upload a NEET paper PDF</b><br><span class="mut sm">Same two-column box format. After checking the keys you pick the date and time — the test stays locked until then.</span></span>
-  </label>
-  <h3 class="sec">Scheduled tests <span class="chip">${ps.length}</span></h3>
+  <h3 class="sec">Scheduled tests <span class="chip">${ps.length}</span>${ps.length?'<span class="sp"></span><button class="btn sm ghost" data-act="upload" data-kind="sched">'+ic('upload')+'Upload PDF</button>':''}</h3>
   <div class="list">${ps.length?ps.map(card).join(''):`<div class="card empty">${ic('clock')}<div>No scheduled tests yet.</div></div>`}</div>
   ${res.length?`<h3 class="sec">Results</h3><div class="list">${res.slice(0,12).map(resultRow).join('')}</div>`:''}`;
 }
