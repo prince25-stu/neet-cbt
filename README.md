@@ -30,6 +30,20 @@ After every upload a **Verify & Edit Keys** screen shows each crop so a missed k
 - When a test starts you can add **extra** bank questions on top of the target: None, +5, +10, +15 or a custom number (same ⭐ ratio). The last choice is remembered per subject.
 - A main question answered wrongly comes back **3, 7 and 25 days** later (up to 10 extra per test); getting it wrong again restarts the schedule.
 
+## Scheduled Test (NEET mock)
+
+The **Scheduled** tab holds full NEET-pattern papers (180 questions, +4 / −1).
+
+- Upload the paper once, check the keys, then pick the **date and time** and the **duration** (200 minutes by default).
+- The test stays **locked** until that time, with a countdown. It can be started at the scheduled time or any time after it, never before.
+- It runs like the real exam:
+  - a countdown that keeps going even if the app is closed
+  - answers can be changed or cleared, with Prev / Save & Next and a palette
+  - nothing is revealed until you submit
+  - no remedial drills
+  - it is submitted automatically when time is up
+- Results, review and retake work like the other tests.
+
 ## OMR mode (pen and paper, then scan)
 
 In the box that opens before a test, tap **Scan OMR** instead of **Start**.

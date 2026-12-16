@@ -26,7 +26,7 @@
   --ink:#0d1324;--ink2:#334155;--mut:#6b7489;--line:rgba(15,23,42,.08);--line2:rgba(15,23,42,.14);
   --brand:#5b5ff2;--brand2:#9b5cf6;--brand-ink:#ffffff;--brand-soft:rgba(91,95,242,.10);
   --ok:#12a150;--ok-soft:rgba(18,161,80,.12);--bad:#e2364f;--bad-soft:rgba(226,54,79,.11);--warn:#d98a06;--warn-soft:rgba(245,158,11,.14);
-  --hard:#ef4444;--em:#64748b;
+  --hard:#ef4444;--em:#64748b;--sch:#ea580c;--sch2:#e11d48;
   --phy:#4f6bff;--phy2:#8b5cf6;--chem:#0bb39a;--chem2:#0ea5e9;--bmc:#f59e0b;--bmc2:#f43f5e;
   --shadow:0 1px 2px rgba(16,24,40,.04),0 10px 30px -12px rgba(16,24,40,.14);
   --shadow-lg:0 30px 80px -24px rgba(16,24,40,.38);
@@ -138,6 +138,7 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 .nav button[data-tab=phy].on{color:var(--phy);background:color-mix(in srgb,var(--phy) 13%,transparent)}
 .nav button[data-tab=chem].on{color:var(--chem);background:color-mix(in srgb,var(--chem) 14%,transparent)}
 .nav button[data-tab=log].on{color:var(--ok);background:var(--ok-soft)}
+.nav button[data-tab=sched].on{color:var(--sch);background:color-mix(in srgb,var(--sch) 13%,transparent)}
 .nav button[data-tab=bank].on{color:var(--bmc2);background:color-mix(in srgb,var(--bmc2) 13%,transparent)}
 @media (max-width:560px){.nav{left:10px;right:10px;transform:none}.nav button{flex:1;min-width:0;padding:8px 2px;font-size:10.5px}.nav .dot{right:calc(50% - 16px)}}
 .nav button[data-tab=bm].on{color:var(--bmc);background:color-mix(in srgb,var(--bmc) 14%,transparent)}
@@ -158,6 +159,16 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 .vhead h1{font-size:30px;font-weight:800;letter-spacing:-.04em;margin-top:4px}
 .hero{position:relative;overflow:hidden;display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;padding:22px;border-radius:26px;color:#fff;box-shadow:0 24px 50px -24px var(--hc,rgba(79,107,255,.7))}
 .hero.phy{background:linear-gradient(135deg,var(--phy),var(--phy2));--hc:rgba(79,107,255,.75)}
+.hero.sched{background:linear-gradient(135deg,var(--sch),var(--sch2));--hc:rgba(225,29,72,.6)}
+.cdbox{width:128px;height:128px;border-radius:50%;border:7px solid rgba(255,255,255,.28);display:grid;place-content:center;text-align:center;gap:2px}
+.cdbox b{font-size:19px;font-weight:800;letter-spacing:-.02em;line-height:1.1;padding:0 8px}.cdbox span{font-size:11.5px;font-weight:700;opacity:.85}
+@media(max-width:520px){.cdbox{width:104px;height:104px;border-width:6px}.cdbox b{font-size:16px}}
+.drop.sched .ico{background:linear-gradient(135deg,var(--sch),var(--sch2))}
+.pq.st-ans,.lg-ans{background:var(--brand);border-color:var(--brand);color:#fff}
+.lg-ans{display:inline-block}
+#quiz.exam #qLevel{display:none}
+.tt.low{color:var(--bad);animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
 .hero.chem{background:linear-gradient(135deg,var(--chem),var(--chem2));--hc:rgba(11,179,154,.7)}
 .hero::before{content:"";position:absolute;width:340px;height:340px;right:-90px;top:-150px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.28),transparent 65%)}
 .hero::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cg fill='none' stroke='white' stroke-opacity='.10' stroke-width='1.4'%3E%3Cellipse cx='120' cy='40' rx='60' ry='20' transform='rotate(-30 120 40)'/%3E%3Cellipse cx='120' cy='40' rx='60' ry='20' transform='rotate(30 120 40)'/%3E%3C/g%3E%3C/svg%3E") right top no-repeat;pointer-events:none}
@@ -508,6 +519,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
     <nav class="nav glass" id="nav" aria-label="Sections">
       <button data-act="tab" data-tab="phy"><svg class="i" viewBox="0 0 24 24"><use href="#i-atom"/></svg><span>Physics</span></button>
       <button data-act="tab" data-tab="chem"><svg class="i" viewBox="0 0 24 24"><use href="#i-flask"/></svg><span>Phys. Chem</span></button>
+      <button data-act="tab" data-tab="sched"><svg class="i" viewBox="0 0 24 24"><use href="#i-clock"/></svg><span>Scheduled</span></button>
       <button data-act="tab" data-tab="bank"><svg class="i" viewBox="0 0 24 24"><use href="#i-stack"/></svg><span>Q. Bank</span></button>
       <button data-act="tab" data-tab="bm"><svg class="i" viewBox="0 0 24 24"><use href="#i-bm"/></svg><span>Bookmarks</span></button>
       <button data-act="tab" data-tab="log"><svg class="i" viewBox="0 0 24 24"><use href="#i-cal"/></svg><span>Progress</span></button>
@@ -564,7 +576,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
     <header><h3>Question Palette</h3><button class="ibtn sm" data-act="pal-close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><use href="#i-x"/></svg></button></header>
     <div class="legend"><span><i class="lg-ok"></i>Correct</span><span><i class="lg-bad"></i>Incorrect</span><span><i class="lg-skip"></i>Skipped</span><span><i class="lg-none"></i>Not visited</span><span><i class="lg-sub"></i>Remedial (unlocked)</span></div>
     <div class="pgrid" id="palGrid"></div>
-    <footer><div class="pal-stats" id="palStats"></div><button class="btn danger block" data-act="q-finish"><svg class="i" viewBox="0 0 24 24"><use href="#i-flag"/></svg>Finish Test</button></footer>
+    <footer><div class="pal-stats" id="palStats"></div><button class="btn danger block" data-act="q-finish"><svg class="i" viewBox="0 0 24 24"><use href="#i-flag"/></svg>Finish Practice</button></footer>
   </aside>
 </div>
 
@@ -617,7 +629,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.5.1',APP_DATE='2026-12-16';
+const APP_VERSION='1.6.0',APP_DATE='2026-12-16';
 /* =====================================================================
    Daily Test — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -641,7 +653,8 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const vibrate=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const SUBJ={
   phy:{key:'phy',name:'Physics',short:'Physics',target:60,icon:'atom'},
-  chem:{key:'chem',name:'Physical Chemistry',short:'Phys. Chem',target:30,icon:'flask'}
+  chem:{key:'chem',name:'Physical Chemistry',short:'Phys. Chem',target:30,icon:'flask'},
+  neet:{key:'neet',name:'Scheduled Test',short:'Scheduled',target:180,icon:'clock'}
 };
 const ROMAN=['','i','ii','iii','iv','v','vi','vii','viii','ix','x','xi','xii'];
 function romanVal(r){if(!r)return 0;r=r.toLowerCase();const k=ROMAN.indexOf(r);if(k>0)return k;let v=0,mx=0;for(const ch of [...r].reverse()){const n={i:1,v:5,x:10}[ch]||0;v+=n<mx?-n:n;mx=Math.max(mx,n)}return v}
@@ -852,8 +865,8 @@ function streak(sk){const days=new Set(runsOf(sk).filter(r=>r.status==='done').m
 function render(){
   const v=$('#view');
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
-  for(const sk of ['phy','chem']){const b=$(`#nav [data-tab=${sk}]`);let d=b.querySelector('.dot');const show=!!activeRun(sk);if(show&&!d){d=document.createElement('i');d.className='dot';b.appendChild(d)}if(!show&&d)d.remove()}
-  v.innerHTML=S.tab==='bm'?bookmarksView():S.tab==='log'?logView():S.tab==='bank'?bankView():subjectView(S.tab);
+  for(const [sk,tb] of [['phy','phy'],['chem','chem'],['neet','sched']]){const b=$(`#nav [data-tab=${tb}]`);let d=b.querySelector('.dot');const show=!!activeRun(sk);if(show&&!d){d=document.createElement('i');d.className='dot';b.appendChild(d)}if(!show&&d)d.remove()}
+  v.innerHTML=S.tab==='bm'?bookmarksView():S.tab==='log'?logView():S.tab==='bank'?bankView():S.tab==='sched'?schedView():subjectView(S.tab);
   const canUpd='serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!document.getElementById('pdfjs-worker');
   v.insertAdjacentHTML('beforeend',`<div class="appfoot"><span>Daily Test v${APP_VERSION} · updated ${fmtDay(APP_DATE)}</span>${canUpd?`<button class="btn sm ghost" data-act="check-update">${ic('refresh')}Check for update</button>`:''}<button class="btn sm ghost" data-act="reset-app" style="color:var(--bad)">${ic('trash')}Reset app</button></div>`);
   v.classList.remove('view-enter');void v.offsetWidth;v.classList.add('view-enter');
@@ -927,7 +940,7 @@ function resultRow(r){const s=r.summary||{},p=S.papers.find(x=>x.id===r.paperId)
    ===================================================================== */
 let uploadSubject='phy';
 let uploadKind='daily';
-function pickFile(kind){uploadKind=kind||'daily';uploadSubject=uploadKind==='bank'?S.bankSub:(S.tab==='chem'?'chem':'phy');$('#fileIn').value='';$('#fileIn').click()}
+function pickFile(kind){uploadKind=kind||'daily';uploadSubject=uploadKind==='bank'?S.bankSub:uploadKind==='sched'?'neet':(S.tab==='chem'?'chem':'phy');$('#fileIn').value='';$('#fileIn').click()}
 async function handleFile(file){
   if(!file)return;
   if(!/pdf$/i.test(file.type)&&!/\.pdf$/i.test(file.name)){toast('Please choose a PDF file');return}
@@ -938,6 +951,7 @@ async function handleFile(file){
     busy(false);
     if(!res.questions.length){await modal({title:'No question boxes found',body:'This PDF does not seem to contain bordered question boxes with numbers like <b>1.</b> at the top-left. Make sure it is a text-based (not scanned) PDF in the two-column box format.'});return}
     const paper={id:newId('p'),kind:uploadKind,starred:false,subject:sk,date:dayStr(),name:file.name.replace(/\.pdf$/i,''),created:Date.now(),pages:res.pages,questions:sortQs(res.questions),fileId:newId('f')};
+    if(uploadKind==='sched'){const d=new Date();d.setDate(d.getDate()+1);d.setHours(14,0,0,0);paper.schedAt=d.getTime();paper.duration=200;paper.date=dayStr(d)}
     openVerify(paper,true,file);
   }catch(e){busy(false);console.error(e);modal({title:'Could not read PDF',body:esc(e.message||String(e))})}
 }
@@ -951,14 +965,15 @@ function analyseQs(qs,target){
 }
 let V=null;
 function openVerify(paper,isNew,file){
-  V={paper,isNew,file,qs:paper.questions.map(q=>({...q})),filter:'all',date:paper.date,name:paper.name,subject:paper.subject,starred:!!paper.starred,bank:paper.kind==='bank'};
+  V={paper,isNew,file,qs:paper.questions.map(q=>({...q})),filter:'all',date:paper.date,name:paper.name,subject:paper.subject,starred:!!paper.starred,bank:paper.kind==='bank',sched:paper.kind==='sched',schedAt:paper.schedAt,duration:paper.duration||200};
   document.body.classList.add('lock');$('#verify').hidden=false;renderVerify();$('#verify').scrollTop=0;
 }
 function renderVerify(){
   const a=analyseQs(V.qs,SUBJ[V.subject].target),sub=SUBJ[V.subject];
   const list=V.qs.filter(q=>V.filter==='all'||(V.filter==='nokey'&&!q.ans)||(V.filter==='hard'&&q.level==='H')||(V.filter==='sub'&&q.sub));
   const warns=[];
-  if(a.below&&!V.bank){const n=sub.target-a.mains,have=bankPapers(V.subject).reduce((t,p)=>t+mainsOf(p).length,0);warns.push(have?`<b>${a.mains}</b> main questions in this PDF — the other <b>${n}</b> of the daily ${sub.target} will be picked at random from the ${sub.short} Question Bank.`:`Only <b>${a.mains}</b> main questions found and the ${sub.short} Question Bank is empty — the daily target is <b>${sub.target}</b>. Upload PDFs in the Question Bank to fill the rest.`)}
+  if(V.sched){if(a.mains!==180)warns.push(`<b>${a.mains}</b> main questions found — a NEET paper has <b>180</b>. The test will use the ${a.mains} found.`)}
+  else if(a.below&&!V.bank){const n=sub.target-a.mains,have=bankPapers(V.subject).reduce((t,p)=>t+mainsOf(p).length,0);warns.push(have?`<b>${a.mains}</b> main questions in this PDF — the other <b>${n}</b> of the daily ${sub.target} will be picked at random from the ${sub.short} Question Bank.`:`Only <b>${a.mains}</b> main questions found and the ${sub.short} Question Bank is empty — the daily target is <b>${sub.target}</b>. Upload PDFs in the Question Bank to fill the rest.`)}
   if(a.missing.length)warns.push(`Missing question numbers: <b>${a.missing.slice(0,20).join(', ')}${a.missing.length>20?'…':''}</b>`);
   if(a.noKey)warns.push(`<b>${a.noKey}</b> question${a.noKey>1?'s have':' has'} no answer key — tap 1–4 below to set ${a.noKey>1?'them':'it'}.`);
   if(a.dups.length)warns.push(`Duplicate labels: <b>${a.dups.join(', ')}</b> — edit the number to fix.`);
@@ -966,8 +981,8 @@ function renderVerify(){
   const v=$('#verify');
   v.innerHTML=`
   <div class="vs-head glass"><div class="vs-head-in">
-    <div class="row"><button class="ibtn" data-act="v-cancel" aria-label="Close">${ic('x')}</button><div class="sp"><h3 style="font-size:19px">Verify &amp; Edit Keys${V.bank?' · Question Bank':''}</h3><div class="mut sm">${sub.name} · ${a.mains} main · ${a.subs} remedial · ${a.hard} hard · ${V.qs.length-a.noKey}/${V.qs.length} keys</div></div>${V.isNew?`<button class="btn sm soft" data-act="v-skip">Skip ${ic('chev')}</button>`:''}</div>
-    <div class="vmeta"><label class="sm mut">Subject <select id="vSubj">${['phy','chem'].map(k=>`<option value="${k}" ${V.subject===k?'selected':''}>${SUBJ[k].name}</option>`).join('')}</select></label>${V.bank?`<button class="btn sm ${V.starred?'pri':''}" data-act="v-star">${V.starred?'⭐ Starred':'☆ Mark as starred'}</button>`:''}<label class="sm mut">Date <input type="date" id="vDate" value="${V.date}"></label><label class="sm mut sp">Name <input type="text" id="vName" value="${esc(V.name)}" style="width:100%"></label></div>
+    <div class="row"><button class="ibtn" data-act="v-cancel" aria-label="Close">${ic('x')}</button><div class="sp"><h3 style="font-size:19px">Verify &amp; Edit Keys${V.bank?' · Question Bank':V.sched?' · Scheduled Test':''}</h3><div class="mut sm">${sub.name} · ${a.mains} main · ${a.subs} remedial · ${a.hard} hard · ${V.qs.length-a.noKey}/${V.qs.length} keys</div></div>${V.isNew?`<button class="btn sm soft" data-act="v-skip">Skip ${ic('chev')}</button>`:''}</div>
+    <div class="vmeta">${V.sched?`<label class="sm mut">Starts at <input type="datetime-local" id="vWhen" value="${localDT(V.schedAt)}" style="min-width:210px"></label><label class="sm mut">Duration <input type="number" id="vDur" min="10" max="600" value="${V.duration}" style="width:80px"> min</label><label class="sm mut sp">Name <input type="text" id="vName" value="${esc(V.name)}" style="width:100%"></label>`:`<label class="sm mut">Subject <select id="vSubj">${['phy','chem'].map(k=>`<option value="${k}" ${V.subject===k?'selected':''}>${SUBJ[k].name}</option>`).join('')}</select></label>${V.bank?`<button class="btn sm ${V.starred?'pri':''}" data-act="v-star">${V.starred?'⭐ Starred':'☆ Mark as starred'}</button>`:''}<label class="sm mut">Date <input type="date" id="vDate" value="${V.date}"></label><label class="sm mut sp">Name <input type="text" id="vName" value="${esc(V.name)}" style="width:100%"></label>`}</div>
     <div class="filters" style="margin:0">${[['all','All '+V.qs.length],['nokey','Missing key '+a.noKey],['hard','Hard '+V.qs.filter(q=>q.level==='H').length],['sub','Remedial '+a.subs]].map(([k,l])=>`<button class="fchip ${V.filter===k?'on':''}" data-act="v-filter" data-f="${k}">${l}</button>`).join('')}</div>
   </div></div>
   <div class="vs-body">
@@ -978,22 +993,25 @@ function renderVerify(){
       <div class="vkeys">${[1,2,3,4].map(o=>`<button class="${q.ans===o?'on':''}" data-act="v-key" data-o="${o}">(${o})</button>`).join('')}</div>
     </div>`).join('')||`<div class="card empty">Nothing in this filter.</div>`}</div>
   </div>
-  <div class="vs-foot glass"><div class="vs-foot-in">${V.isNew&&V.bank?`<button class="btn pri" data-act="v-save">${ic('check')}Save to Question Bank</button>`:V.isNew?`<button class="btn" data-act="v-save">Save</button><button class="btn pri" data-act="v-save-start">${ic('play','f')}Save &amp; Start</button>`:`<button class="btn" data-act="v-cancel">Cancel</button><button class="btn pri" data-act="v-save">Save changes</button>`}</div></div>`;
+  <div class="vs-foot glass"><div class="vs-foot-in">${V.sched?`${V.isNew?'':`<button class="btn" data-act="v-cancel">Cancel</button>`}<button class="btn pri" data-act="v-save">${ic('clock')}${V.isNew?'Save &amp; schedule':'Save changes'}</button>`:V.isNew&&V.bank?`<button class="btn pri" data-act="v-save">${ic('check')}Save to Question Bank</button>`:V.isNew?`<button class="btn" data-act="v-save">Save</button><button class="btn pri" data-act="v-save-start">${ic('play','f')}Save &amp; Start</button>`:`<button class="btn" data-act="v-cancel">Cancel</button><button class="btn pri" data-act="v-save">Save changes</button>`}</div></div>`;
 }
 function vq(el){const c=el.closest('[data-uid]');return c&&V.qs.find(q=>q.uid===c.dataset.uid)}
 async function verifySave(start,skip){
   const p=V.paper;
   if(!skip){
     const bad=$$('#verify .vh input.err');if(bad.length){toast('Fix the highlighted question numbers first');bad[0].focus();return}
-    p.questions=sortQs(V.qs);p.subject=V.subject;p.starred=V.bank&&V.starred;p.date=$('#vDate').value||V.date;p.name=($('#vName').value||'').trim()||V.name;
+    if(V.sched){const w=new Date($('#vWhen').value).getTime(),du=parseInt($('#vDur').value);if(!w){toast('Pick the date and time for the test');$('#vWhen').focus();return}
+      if(!(du>=10&&du<=600)){toast('Duration must be 10–600 minutes');$('#vDur').focus();return}
+      p.questions=sortQs(V.qs);p.schedAt=w;p.duration=du;p.date=dayStr(new Date(w));p.name=($('#vName').value||'').trim()||V.name}
+    else{p.questions=sortQs(V.qs);p.subject=V.subject;p.starred=V.bank&&V.starred;p.date=$('#vDate').value||V.date;p.name=($('#vName').value||'').trim()||V.name}
   }
   if(!p.questions.length){toast('No questions left to save');return}
   if(V.isNew&&V.file)save('files',{id:p.fileId,paperId:p.id,name:V.file.name,blob:V.file,date:p.date,added:Date.now()});
   await save('papers',p);upsert(S.papers,p);
   // keep bookmarked copies in sync with edited keys
   for(const b of S.bookmarks.filter(b=>b.paperId===p.id)){const q=p.questions.find(x=>x.uid===b.uid);if(q){b.ans=q.ans;b.level=q.level;b.label=labelOf(q);save('bookmarks',b)}}
-  closeVerify();if(p.kind==='bank'){S.tab='bank';S.bankSub=p.subject}else S.tab=p.subject;render();
-  toast(V.isNew?'PDF saved for '+fmtDay(p.date):'Keys updated');
+  closeVerify();if(p.kind==='bank'){S.tab='bank';S.bankSub=p.subject}else if(p.kind==='sched')S.tab='sched';else S.tab=p.subject;render();
+  toast(p.kind==='sched'?'Scheduled for '+fmtWhen(p.schedAt):V.isNew?'PDF saved for '+fmtDay(p.date):'Keys updated');
   if(start)startPaper(p.id);
 }
 function closeVerify(){$('#verify').hidden=true;$('#verify').innerHTML='';document.body.classList.remove('lock')}
@@ -1017,7 +1035,7 @@ function makeEngine(run){
   if(run.kind==='paper'){
     for(const it of run.items||[]){const r=resolveKey(it.k);if(!r)continue;const pos=it.row||mains.length+1;
       const m={...r.q,uid:it.k,ouid:r.q.uid,pos,label:String(pos),orig:labelOf(r.q),src:it.src,stage:it.st||0,paper:r.p};mains.push(m);
-      const ch=r.p.questions.filter(c=>c.sub&&c.num===r.q.num).sort((a,b)=>a.sub-b.sub).map(c=>({...c,uid:r.p.id+':'+c.uid,ouid:c.uid,pos,label:pos+toRoman(c.sub),orig:labelOf(c),src:it.src,stage:it.st||0,paper:r.p}));
+      const ch=run.mode==='exam'?[]:r.p.questions.filter(c=>c.sub&&c.num===r.q.num).sort((a,b)=>a.sub-b.sub).map(c=>({...c,uid:r.p.id+':'+c.uid,ouid:c.uid,pos,label:pos+toRoman(c.sub),orig:labelOf(c),src:it.src,stage:it.st||0,paper:r.p}));
       kidsOf.set(m.uid,ch);for(const c of ch)parentOf.set(c.uid,m)}
   }else run.items.map(id=>S.bookmarks.find(b=>b.id===id)).filter(Boolean).forEach((b,i)=>mains.push({uid:b.id,num:i+1,sub:0,pos:i+1,label:b.label,orig:b.label,level:b.level,color:b.color,ans:b.ans,blob:b.blob,w:b.w,h:b.h,subject:b.subject,src:'bm'}));
   const byId=new Map();for(const m of mains){byId.set(m.uid,m);for(const c of kidsOf.get(m.uid)||[])byId.set(c.uid,c)}
@@ -1046,9 +1064,66 @@ function makeEngine(run){
 function srcText(q){
   if(!q.paper)return '';const nm=esc(q.paper.name);
   if(q.src==='bank')return `${q.paper.starred?'⭐ ':''}Question Bank · ${nm} · Q${esc(q.orig)}`;
+  if(q.src==='sched')return `Scheduled Test · Q${esc(q.orig)}`;
   if(q.src==='review')return `🔁 Revision · day ${SRS_DAYS[q.stage]||SRS_DAYS[0]} · ${nm} · Q${esc(q.orig)}`;
   return `Daily PDF · Q${esc(q.orig)}`}
 
+/* =====================================================================
+   SCHEDULED TEST — a full NEET-style paper (180 questions) uploaded once and locked
+   until its date and time. It runs like the real exam: a countdown that keeps going
+   even if the app is closed, answers can be changed, nothing is revealed until submit,
+   no remedial drills. Auto-submits when the time is up.
+   ===================================================================== */
+const localDT=ms=>{const d=new Date(ms||Date.now());return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
+const fmtWhen=ms=>new Date(ms).toLocaleString(undefined,{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+function fmtLeft(ms){const s=Math.max(0,Math.ceil(ms/1000)),d=s/86400|0,h=(s%86400)/3600|0,m=(s%3600)/60|0,x=s%60;return d?`${d}d ${h}h ${m}m`:h?`${h}h ${m}m ${pad2(x)}s`:`${m}m ${pad2(x)}s`}
+async function startSched(p){
+  if(Date.now()<p.schedAt){toast(`🔒 Locked — opens ${fmtWhen(p.schedAt)}`,3000);return}
+  const ms=mainsOf(p).sort((a,b)=>a.num-b.num);if(!ms.length){toast('This PDF has no questions');return}
+  const done=S.runs.some(r=>r.paperId===p.id&&r.status==='done');
+  const ok=await modal({title:done?'Retake this test?':'Start the test?',body:`<b>${esc(p.name)}</b> · ${ms.length} questions · ${p.duration} minutes · +4 / −1.<br><br>The timer keeps running even if you close the app, and the test is submitted automatically when time is up. Answers are shown only after you submit.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start now',value:true,cls:'pri'}],dismiss:false});
+  if(!ok)return;
+  const rows=dailyRows(p),now=Date.now(),items=ms.map((q,i)=>({k:p.id+':'+q.uid,src:'sched',row:rows[i]}));
+  const run={id:newId('r'),kind:'paper',paperId:p.id,subject:'neet',title:p.name,started:now,deadline:now+p.duration*60000,status:'active',mode:'exam',items,cur:items[0].k,ans:{},qt:{},seen:{},time:0};
+  S.runs.push(run);save('runs',run);openRun(run);
+}
+async function examTimeUp(run){
+  const E=makeEngine(run);run.status='done';run.ended=run.deadline;run.summary=E?E.stats():{};run.title=testName(run);await save('runs',run);
+  render();showSummary(run);toast('Time was up — the test was submitted',3200);
+}
+function schedView(){
+  const now=Date.now(),ps=S.papers.filter(p=>p.kind==='sched').sort((a,b)=>a.schedAt-b.schedAt);
+  const act=activeRun('neet'),actP=act&&ps.find(p=>p.id===act.paperId);
+  const fresh=p=>!S.runs.some(r=>r.paperId===p.id);
+  const next=ps.find(p=>p.schedAt>now&&fresh(p)),openP=ps.find(p=>p.schedAt<=now&&fresh(p));
+  let tag='SCHEDULED',title,desc,cta,box;
+  if(act){tag='IN PROGRESS';title=esc(actP.name);desc=`${quickProgress(act).done} of ${quickProgress(act).total} answered · submits automatically when time is up`;box=`<div class="cdbox"><b class="cd" data-at="${act.deadline}">${fmtLeft(act.deadline-now)}</b><span>left</span></div>`;cta=`<button class="btn" data-act="resume" data-id="${act.id}">${ic('play','f')}Resume test</button>`}
+  else if(openP){tag='OPEN NOW';title=esc(openP.name);desc=`${mainsOf(openP).length} questions · ${openP.duration} min · +4 / −1`;box=`<div class="cdbox"><b>Ready</b><span>since ${new Date(openP.schedAt).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</span></div>`;cta=`<button class="btn" data-act="start" data-id="${openP.id}">${ic('play','f')}Start test</button>`}
+  else if(next){tag='NEXT TEST';title=esc(next.name);desc=`🔒 Opens ${fmtWhen(next.schedAt)} · ${mainsOf(next).length} questions · ${next.duration} min`;box=`<div class="cdbox"><b class="cd" data-at="${next.schedAt}">${fmtLeft(next.schedAt-now)}</b><span>to start</span></div>`;cta=`<button class="btn" disabled>${ic('clock')}Locked until then</button>`}
+  else{title='Schedule a NEET test';desc='Upload a full 180-question paper once, pick the date and time — it opens only then.';box=`<div class="cdbox"><b>180</b><span>questions</span></div>`;cta=`<button class="btn" data-act="upload" data-kind="sched">${ic('upload')}Upload PDF</button>`}
+  const card=p=>{const a=S.runs.find(r=>r.paperId===p.id&&r.status==='active'),d=S.runs.filter(r=>r.paperId===p.id&&r.status==='done').sort((x,y)=>y.ended-x.ended)[0],open=now>=p.schedAt,dt=new Date(p.schedAt);
+    let st,btn;
+    if(a){st=`<span class="chip warn">In progress · <span class="cd" data-at="${a.deadline}">${fmtLeft(a.deadline-now)}</span> left</span>`;btn=`<button class="ibtn" data-act="resume" data-id="${a.id}" title="Resume" aria-label="Resume" style="color:var(--brand)">${ic('play','f')}</button>`}
+    else if(d){const s=d.summary||{};st=`<span class="chip ok">Done · ${s.score??'–'} / ${s.max??'–'}</span><span class="chip">${s.acc??0}% acc</span>`;btn=`<button class="ibtn" data-act="result" data-id="${d.id}" title="Result" aria-label="Result">${ic('trophy')}</button>`}
+    else if(open){st=`<span class="chip ok">Open now</span>`;btn=`<button class="ibtn" data-act="start" data-id="${p.id}" title="Start" aria-label="Start test" style="color:var(--brand)">${ic('play','f')}</button>`}
+    else{st=`<span class="chip">🔒 Opens in <span class="cd" data-at="${p.schedAt}">${fmtLeft(p.schedAt-now)}</span></span>`;btn=''}
+    return `<div class="card li"><div class="dt"><b>${dt.getDate()}</b><span>${dt.toLocaleDateString(undefined,{month:'short'})}</span></div>
+      <div class="body"><div class="ttl">${esc(p.name)}</div><div class="mut xs" style="font-weight:700;margin:2px 0 6px">${fmtWhen(p.schedAt)} · ${mainsOf(p).length} Qs · ${p.duration} min</div><div class="meta">${st}</div></div>
+      <div class="acts">${btn}<button class="ibtn" data-act="keys" data-id="${p.id}" title="Edit time, keys &amp; name" aria-label="Edit">${ic('key')}</button><button class="ibtn" data-act="delpaper" data-id="${p.id}" title="Delete" aria-label="Delete">${ic('trash')}</button></div></div>`};
+  const res=S.runs.filter(r=>r.kind==='paper'&&r.subject==='neet'&&r.status==='done').sort((a,b)=>b.ended-a.ended);
+  return `
+  <div class="vhead"><div><p class="eyebrow">NEET pattern · 180 questions</p><h1>Scheduled Test</h1></div></div>
+  <section class="hero sched">${box}<div><span class="tag">${tag}</span><h2>${title}</h2><p>${desc}</p><div class="row">${cta}</div></div></section>
+  <label class="drop sched" data-act="upload" data-kind="sched" id="drop">
+    <span class="ico">${ic('upload')}</span>
+    <span><b>Upload a NEET paper PDF</b><br><span class="mut sm">Same two-column box format. After checking the keys you pick the date and time — the test stays locked until then.</span></span>
+  </label>
+  <h3 class="sec">Scheduled tests <span class="chip">${ps.length}</span></h3>
+  <div class="list">${ps.length?ps.map(card).join(''):`<div class="card empty">${ic('clock')}<div>No scheduled tests yet.</div></div>`}</div>
+  ${res.length?`<h3 class="sec">Results</h3><div class="list">${res.slice(0,12).map(resultRow).join('')}</div>`:''}`;
+}
+setInterval(()=>{let due=false;for(const e of $$('.cd[data-at]')){const l=+e.dataset.at-Date.now();if(l<=0)due=true;else e.textContent=fmtLeft(l)}
+  if(due&&S.tab==='sched'&&!document.body.classList.contains('lock')&&$('#modal').hidden)render()},1000);
 /* ---------- Question Bank mixing + spaced revision ----------
    Daily test = every main question of the daily PDF, topped up to the daily target
    with random bank questions (Physics 12 starred + 5 normal per 17, Chemistry 7 + 3 per 10),
@@ -1086,7 +1161,7 @@ function composeTest(p,extra=0,omr=false){
   return{items:[...daily,...tail],rows:r,...info};
 }
 function srsOnAnswer(q,ok,run=Q&&Q.run){
-  if(!run)return;if(run.kind!=='paper'||q.sub||ok==null)return;const td=dayStr();let r=S.srs.find(x=>x.id===q.uid);
+  if(!run||run.mode==='exam')return;if(run.kind!=='paper'||q.sub||ok==null)return;const td=dayStr();let r=S.srs.find(x=>x.id===q.uid);
   if(ok===false){r={id:q.uid,subject:run.subject,base:td,stage:0,due:addDays(td,SRS_DAYS[0])};upsert(S.srs,r);save('srs',r)}
   else if(r&&q.src==='review'){r.stage++;if(r.stage>=SRS_DAYS.length){S.srs=S.srs.filter(x=>x!==r);DB.del('srs',r.id)}else{r.due=addDays(r.base,SRS_DAYS[r.stage]);save('srs',r)}}
 }
@@ -1409,6 +1484,7 @@ async function startPaper(pid){
   const p=S.papers.find(x=>x.id===pid);if(!p)return;
   const ex=S.runs.find(r=>r.kind==='paper'&&r.paperId===pid&&r.status==='active');
   if(ex)return openRun(ex);
+  if(p.kind==='sched')return startSched(p);
   const others=S.runs.filter(r=>r.kind==='paper'&&r.subject===p.subject&&r.status==='active');
   if(others.length){const op=S.papers.find(x=>x.id===others[0].paperId);
     const ok=await modal({title:'Another test is in progress',body:`Your ${op?fmtDay(op.date,{day:'numeric',month:'short'}):''} ${SUBJ[p.subject].short} test is unfinished. Starting this one keeps that progress saved so you can resume it later.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start anyway',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
@@ -1428,18 +1504,19 @@ function startBookmarks(){
   S.runs.push(run);save('runs',run);openRun(run);
 }
 function openRun(run){
+  if(run.mode==='exam'&&Date.now()>=run.deadline&&run.status==='active')return examTimeUp(run);
   if(run.kind==='paper'&&run.mode==='omr'&&!run.omrDone)return openOmr(run);
   const E=makeEngine(run);if(!E||!E.mains.length){toast('The questions for this test are no longer available');return}
   if(!E.byId.has(run.cur))run.cur=E.next(null)||E.mains[0].uid;
   Q={run,E,sel:null,tick:null,fresh:true};
-  document.body.classList.add('lock');$('#quiz').hidden=false;
+  document.body.classList.add('lock');$('#quiz').hidden=false;$('#quiz').classList.toggle('exam',run.mode==='exam');
   const p=run.kind==='paper'?S.papers.find(x=>x.id===run.paperId):null;
   $('#qS1').textContent=run.kind==='paper'?`${testName(run)} · ${SUBJ[run.subject].short} · ${fmtDay(p.date,{day:'numeric',month:'short'})}`:`Bookmarks · ${run.subject==='all'?'All subjects':SUBJ[run.subject].short}`;
   clearInterval(Q.tick);Q.tick=setInterval(tick,1000);
   qShow(run.cur,true);
 }
-function tick(){if(!Q||document.hidden)return;const r=Q.run;r.time++;if(!r.ans[r.cur])r.qt[r.cur]=(r.qt[r.cur]||0)+1;paintTimers();if(r.time%5===0)save('runs',r)}
-function paintTimers(){const r=Q.run;$('#tTotal').textContent=fmtT(r.time);$('#tQ').textContent=fmtT(r.ans[r.cur]?r.ans[r.cur].t:r.qt[r.cur]||0)}
+function tick(){if(!Q||document.hidden)return;const r=Q.run;if(r.mode==='exam'&&Date.now()>=r.deadline){qFinish(true,true);return}r.time++;if(!r.ans[r.cur]||r.mode==='exam')r.qt[r.cur]=(r.qt[r.cur]||0)+1;paintTimers();if(r.time%5===0)save('runs',r)}
+function paintTimers(){const r=Q.run,ex=r.mode==='exam',left=ex?(r.deadline-Date.now())/1000:0;$('#tTotal').textContent=ex?fmtT(left)+' left':fmtT(r.time);$('#tTotal').parentElement.classList.toggle('low',ex&&left<300);$('#tQ').textContent=fmtT(r.ans[r.cur]&&!ex?r.ans[r.cur].t:r.qt[r.cur]||0)}
 function qShow(uid,first){
   const {run,E}=Q;run.cur=uid;run.seen[uid]=1;Q.sel=null;
   const q=E.byId.get(uid);const img=$('#qImg');
@@ -1463,6 +1540,8 @@ function qPaint(){
   $('#qCount').textContent=`${done} / ${st.mains}`;
   $('#qBar').style.width=pct(done,st.mains)+'%';
   const rb=$('#qRem');rb.hidden=!st.rem.triggered;rb.querySelector('span').textContent=`+${st.rem.triggered} remedial`;
+  if(run.mode==='exam')return examPaint(q,a,st);
+  $('#qSkip').innerHTML=`Skip${ic('skip')}`;
   // options
   $$('#qOpts .opt').forEach(b=>{const o=+b.dataset.o;b.className='opt';b.disabled=!!a;b.innerHTML=`(${o})`;
     if(a){if(q.ans&&o===q.ans){b.classList.add(a.c===o?'ok':'reveal');b.innerHTML+=ic('check','mk')}else if(o===a.c){b.classList.add(q.ans?'bad':'sel');if(q.ans)b.innerHTML+=ic('x','mk')}}
@@ -1477,11 +1556,13 @@ function qPaint(){
   const mb=$('#qMainBtn'),sk=$('#qSkip');sk.hidden=!!a;
   if(!a){mb.innerHTML='Lock Answer';mb.disabled=Q.sel==null}
   else{mb.disabled=false;const n=E.next(q.uid),nq=n&&E.byId.get(n);
-    mb.innerHTML=!n?`${ic('flag')}Finish Test`:(nq.sub&&!q.sub?`${ic('spark','f')}Start Remedial Drill`:`Next ${ic('chev')}`)}
+    mb.innerHTML=!n?`${ic('flag')}Finish Practice`:(nq.sub&&!q.sub?`${ic('spark','f')}Start Remedial Drill`:`Next ${ic('chev')}`)}
   paintTimers();
   if(!$('#pal').hidden)renderPalette();
 }
-function qSelect(o){const {run}=Q;if(run.ans[run.cur])return;Q.sel=Q.sel===o?null:o;vibrate(8);qPaint()}
+function qSelect(o){const {run}=Q;
+  if(run.mode==='exam'){const q=Q.E.byId.get(run.cur),a=run.ans[q.uid];if(a&&a.c===o)delete run.ans[q.uid];else run.ans[q.uid]={c:o,ok:q.ans?o===q.ans:null,t:run.qt[q.uid]||0,at:Date.now(),s:0};vibrate(8);save('runs',run);qPaint();return}
+  if(run.ans[run.cur])return;Q.sel=Q.sel===o?null:o;vibrate(8);qPaint()}
 function qLock(){
   const {run,E}=Q,q=E.byId.get(run.cur);if(run.ans[q.uid]||Q.sel==null)return;
   const ok=q.ans?Q.sel===q.ans:null;
@@ -1490,23 +1571,38 @@ function qLock(){
 }
 function qSelf(v){const {run,E}=Q,a=run.ans[run.cur];if(!a)return;a.ok=v==='1';srsOnAnswer(E.byId.get(run.cur),a.ok);save('runs',run);qPaint()}
 function qNext(){const {run,E}=Q;const n=E.next(run.cur);if(n==null){qFinish(true);return}qShow(n)}
-function qMain(){if(Q.run.ans[Q.run.cur])qNext();else qLock()}
-async function qFinish(allDone){
-  const {run,E}=Q;const st=E.stats();
-  if(st.attempted<st.mains&&!run.omrDone){const ok=await modal({title:'Finish test?',body:`<b>${st.mains-st.attempted}</b> main question${st.mains-st.attempted>1?'s are':' is'} still unanswered and will count as skipped.`,actions:[{label:'Keep going',value:false,cls:'ghost'},{label:'Finish',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
-  else if(!allDone){const ok=await modal({title:'Finish test?',body:'You will see your score and analysis.',actions:[{label:'Not yet',value:false,cls:'ghost'},{label:'Finish',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
-  clearInterval(Q.tick);run.status='done';run.ended=Date.now();run.summary=E.stats();run.title=testName(run);
+function qMain(){const {run,E}=Q;if(run.mode==='exam'){const i=E.mains.findIndex(m=>m.uid===run.cur);if(i<E.mains.length-1)qShow(E.mains[i+1].uid);else qFinish(false);return}if(run.ans[run.cur])qNext();else qLock()}
+function qPrev(){const {run,E}=Q;const i=E.mains.findIndex(m=>m.uid===run.cur);if(i>0)qShow(E.mains[i-1].uid)}
+function examPaint(q,a,st){
+  $$('#qOpts .opt').forEach(b=>{const o=+b.dataset.o;b.className='opt'+(a&&a.c===o?' sel':'');b.disabled=false;b.innerHTML=`(${o})`});
+  $('#qFb').innerHTML=a?`<div class="fb unk" style="background:var(--brand-soft);color:var(--brand)">${ic('check')}<span>Answer (${a.c}) saved · tap it again to clear</span></div>`:'';
+  const i=Q.E.mains.indexOf(q),last=i===Q.E.mains.length-1,mb=$('#qMainBtn'),sk=$('#qSkip');
+  mb.disabled=false;mb.innerHTML=last?`${ic('flag')}Submit Test`:`${a?'Save &amp; Next':'Next'} ${ic('chev')}`;
+  sk.hidden=false;sk.disabled=i<=0;sk.innerHTML=`${ic('back')}Prev`;
+  paintTimers();if(!$('#pal').hidden)renderPalette();
+}
+async function qFinish(allDone,force){
+  if(!Q)return;const {run,E}=Q;const st=E.stats(),ex=run.mode==='exam';
+  if(force){$('#modal').hidden=true;$('#modal').innerHTML='';toast('Time is up — test submitted',3200)}
+  else if(ex){const ok=await modal({title:'Submit test?',body:`${st.mains-st.attempted?`<b>${st.mains-st.attempted}</b> question${st.mains-st.attempted>1?'s are':' is'} not answered. `:''}You will see your score, answers and analysis.`,actions:[{label:'Keep going',value:false,cls:'ghost'},{label:'Submit',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
+  else if(st.attempted<st.mains&&!run.omrDone){const ok=await modal({title:'Finish practice?',body:`<b>${st.mains-st.attempted}</b> main question${st.mains-st.attempted>1?'s are':' is'} still unanswered and will count as skipped.`,actions:[{label:'Keep going',value:false,cls:'ghost'},{label:'Finish',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
+  else if(!allDone){const ok=await modal({title:'Finish practice?',body:'You will see your score and analysis.',actions:[{label:'Not yet',value:false,cls:'ghost'},{label:'Finish',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
+  if(!Q||Q.run!==run||run.status!=='active')return;
+  clearInterval(Q.tick);run.status='done';run.ended=force?Math.min(Date.now(),run.deadline):Date.now();run.summary=E.stats();run.title=testName(run);
   if(run.kind==='bm'){DB.del('runs',run.id)}else await save('runs',run);
   $('#pal').hidden=true;closeQuiz();showSummary(run);
 }
 function closeQuiz(){if(Q){clearInterval(Q.tick);if(Q.run.status==='active')save('runs',Q.run)}$('#quiz').hidden=true;$('#pal').hidden=true;document.body.classList.remove('lock');Q=null;if(!$('#summary').hidden||!$('#review').hidden)document.body.classList.add('lock')}
 function renderPalette(){
   const {run,E}=Q,A=run.ans;const st=E.stats();
-  const cls=q=>{const a=A[q.uid];let c=a?(a.ok===true?'st-ok':a.ok===false?'st-bad':'st-unk'):(run.seen[q.uid]?'st-skip':'');if(q.uid===run.cur)c+=' cur';if(q.level==='H'&&!q.sub)c+=' hardq';return c};
+  const ex=run.mode==='exam';
+  $('#pal .legend').innerHTML=ex?'<span><i class="lg-ans"></i>Answered</span><span><i class="lg-skip"></i>Not answered</span><span><i class="lg-none"></i>Not visited</span>':'<span><i class="lg-ok"></i>Correct</span><span><i class="lg-bad"></i>Incorrect</span><span><i class="lg-skip"></i>Skipped</span><span><i class="lg-none"></i>Not visited</span><span><i class="lg-sub"></i>Remedial (unlocked)</span>';
+  $('#pal [data-act=q-finish]').innerHTML=ic('flag')+(ex?'Submit Test':'Finish Practice');
+  const cls=q=>{const a=A[q.uid];let c=a?(ex?'st-ans':a.ok===true?'st-ok':a.ok===false?'st-bad':'st-unk'):(run.seen[q.uid]?'st-skip':'');if(q.uid===run.cur)c+=' cur';if(q.level==='H'&&!q.sub)c+=' hardq';return c};
   let h='';for(const m of E.mains){h+=`<button class="pq ${cls(m)}" data-act="pal-go" data-uid="${m.uid}" title="${esc(E.label(m))} · ${levelName(m.level)}">${esc(E.label(m))}</button>`;
     if(E.unlocked(m))for(const c of E.children(m))h+=`<button class="pq subq ${cls(c)}" data-act="pal-go" data-uid="${c.uid}" title="Remedial ${esc(E.label(c))}">${esc(E.label(c))}</button>`}
   $('#palGrid').innerHTML=h;
-  $('#palStats').innerHTML=`<div><b class="num">${st.correct}</b>Correct</div><div><b class="num">${st.wrong}</b>Incorrect</div><div><b class="num">${st.rem.attempted}/${st.rem.triggered}</b>Remedial</div>`;
+  $('#palStats').innerHTML=ex?`<div><b class="num">${st.attempted}</b>Answered</div><div><b class="num">${st.mains-st.attempted}</b>Not answered</div><div><b class="num">${fmtT((run.deadline-Date.now())/1000)}</b>Time left</div>`:`<div><b class="num">${st.correct}</b>Correct</div><div><b class="num">${st.wrong}</b>Incorrect</div><div><b class="num">${st.rem.attempted}/${st.rem.triggered}</b>Remedial</div>`;
 }
 function openPalette(){renderPalette();$('#pal').hidden=false;const c=$('#palGrid .cur');c&&c.scrollIntoView({block:'center'})}
 
@@ -1518,7 +1614,7 @@ function dailyLog(){
   const get=d=>{if(!by.has(d))by.set(d,{day:d,phy:blank(),chem:blank()});return by.get(d)};
   let first=Date.now();
   for(const p of S.papers)first=Math.min(first,p.created||first);
-  for(const r of S.runs){if(r.kind!=='paper'||!SUBJ[r.subject])continue;first=Math.min(first,r.started||first);
+  for(const r of S.runs){if(r.kind!=='paper'||!(r.subject==='phy'||r.subject==='chem'))continue;first=Math.min(first,r.started||first);
     const p=S.papers.find(x=>x.id===r.paperId),subs=new Set(p?p.questions.filter(q=>q.sub).flatMap(q=>[q.uid,p.id+':'+q.uid]):[]);
     for(const [uid,a] of Object.entries(r.ans||{})){if(!a||!a.at)continue;const g=get(dayStr(new Date(a.at)))[r.subject];
       if(a.s??subs.has(uid)){g.rem++;continue}
@@ -1718,7 +1814,7 @@ document.addEventListener('click',async e=>{
     case 'v-level':{const q=vq(t);q.level=q.level==='H'?'EM':'H';t.textContent=levelName(q.level);t.className='lvl chip '+(q.level==='H'?'hard':'em');break}
     case 'v-key':{const q=vq(t);const o=+t.dataset.o;q.ans=q.ans===o?null:o;const y=$('#verify').scrollTop;renderVerify();$('#verify').scrollTop=y;break}
     case 'v-del':{const q=vq(t);V.qs=V.qs.filter(x=>x!==q);const y=$('#verify').scrollTop;renderVerify();$('#verify').scrollTop=y;toast('Crop removed');break}
-    case 'v-skip':V.qs=V.paper.questions;verifySave(!V.bank,true);break;
+    case 'v-skip':V.qs=V.paper.questions;verifySave(!V.bank&&!V.sched,true);break;
     case 'v-star':V.starred=!V.starred;{const y=$('#verify').scrollTop;V.date=$('#vDate').value;V.name=$('#vName').value;renderVerify();$('#verify').scrollTop=y}break;
     case 'v-save':verifySave(false);break;
     case 'v-save-start':verifySave(true);break;
@@ -1728,7 +1824,7 @@ document.addEventListener('click',async e=>{
     case 'zoom-src':openZoom(t.dataset.src);break;
     case 'q-opt':qSelect(+t.dataset.o);break;
     case 'q-main':qMain();break;
-    case 'q-skip':qNext();break;
+    case 'q-skip':if(Q&&Q.run.mode==='exam')qPrev();else qNext();break;
     case 'q-self':qSelf(t.dataset.v);break;
     case 'q-bm':toggleBookmark();break;
     case 'q-zoom':openZoom($('#qImg').src);break;
@@ -1777,7 +1873,7 @@ $('#themeBtn').addEventListener('click',e=>setTheme(isDark()?'light':'dark',e.cu
 $('#fileIn').addEventListener('change',e=>handleFile(e.target.files[0]));
 ['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>{if(!e.dataTransfer||![...e.dataTransfer.types].includes('Files'))return;e.preventDefault();const d=$('#drop');d&&d.classList.add('on')}));
 ['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{const d=$('#drop');d&&d.classList.remove('on')}));
-document.addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();if(S.tab==='bank'){uploadKind='bank';uploadSubject=S.bankSub}else{if(S.tab!=='chem')S.tab='phy';uploadKind='daily';uploadSubject=S.tab}handleFile(e.dataTransfer.files[0])});
+document.addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();if(S.tab==='sched'){uploadKind='sched';uploadSubject='neet'}else if(S.tab==='bank'){uploadKind='bank';uploadSubject=S.bankSub}else{if(S.tab!=='chem')S.tab='phy';uploadKind='daily';uploadSubject=S.tab}handleFile(e.dataTransfer.files[0])});
 document.addEventListener('keydown',e=>{
   if(!Q||$('#quiz').hidden||!$('#modal').hidden||!$('#zoom').hidden||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
   if(e.key==='Escape'&&!$('#pal').hidden){$('#pal').hidden=true;return}
@@ -1798,7 +1894,7 @@ $('#verChip').textContent='v'+APP_VERSION;
 (async function boot(){
   const t0=performance.now();
   await loadAll();
-  const last=localStorage.getItem('dt.tab');if(last&&/^(phy|chem|bank|bm|log)$/.test(last))S.tab=last;
+  const last=localStorage.getItem('dt.tab');if(last&&/^(phy|chem|sched|bank|bm|log)$/.test(last))S.tab=last;
   render();
   const wait=reduced?250:1800-(performance.now()-t0);
   await sleep(Math.max(0,wait-350));
