@@ -216,6 +216,10 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 .srow .cnt.zero{color:var(--bad)}
 .srow .ex{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap;margin-top:-1px}
 @media (max-width:420px){.srow .sn{min-width:96px;font-size:13px}}
+.tlist{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2);display:grid;gap:6px}
+.trow{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
+.trow svg{width:16px;height:16px;color:var(--mut)}
+.trow .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ============ Bookmarks ============ */
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .fchip{border:1px solid var(--line2);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13.5px;color:var(--ink2);transition:all .2s}
@@ -968,6 +972,7 @@ let Q=null; // {run,E,sel,tick}
 /* A paper test is a list of items {k:'paperId:uid', src:'daily'|'bank'|'review'}.
    Main questions are numbered by their position in the test; remedial children
    of an item come from that item's own PDF (same number + i, ii, …). */
+const testName=r=>{const p=r.kind==='paper'&&S.papers.find(x=>x.id===r.paperId);return p?p.name:r.title||'Test'};
 function resolveKey(k){const i=k.indexOf(':');if(i<0)return null;const p=S.papers.find(x=>x.id===k.slice(0,i));const q=p&&p.questions.find(x=>x.uid===k.slice(i+1));return q?{p,q}:null}
 function migrateRun(r){ // runs saved before Question Bank existed
   if(r.kind!=='paper'||r.items)return false;const p=S.papers.find(x=>x.id===r.paperId);if(!p)return false;const K=u=>u.includes(':')?u:p.id+':'+u;
@@ -1013,10 +1018,10 @@ function srcText(q){
 /* ---------- Question Bank mixing + spaced revision ----------
    Daily test = every main question of the daily PDF, topped up to the daily target
    with random bank questions (Physics 12 starred + 5 normal per 17, Chemistry 7 + 3 per 10),
-   plus up to 5 / 3 revision questions that are due. Never-seen bank questions come first,
+   plus up to 10 revision questions that are due. Never-seen bank questions come first,
    so every PDF (starred first) gets covered before anything repeats. A main question answered
    wrongly comes back 3, 7 and 25 days later; a wrong answer on revision restarts the schedule. */
-const BANK={phy:{star:12,total:17,extra:5},chem:{star:7,total:10,extra:3}};
+const BANK={phy:{star:12,total:17,extra:10},chem:{star:7,total:10,extra:10}};
 const SRS_DAYS=[3,7,25];
 const addDays=(s,n)=>{const d=parseDay(s);d.setDate(d.getDate()+n);return dayStr(d)};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -1072,7 +1077,7 @@ function openRun(run){
   Q={run,E,sel:null,tick:null,fresh:true};
   document.body.classList.add('lock');$('#quiz').hidden=false;
   const p=run.kind==='paper'?S.papers.find(x=>x.id===run.paperId):null;
-  $('#qS1').textContent=run.kind==='paper'?`${SUBJ[run.subject].name} · ${fmtDay(p.date,{day:'numeric',month:'short'})}`:`Bookmarks · ${run.subject==='all'?'All subjects':SUBJ[run.subject].short}`;
+  $('#qS1').textContent=run.kind==='paper'?`${testName(run)} · ${SUBJ[run.subject].short} · ${fmtDay(p.date,{day:'numeric',month:'short'})}`:`Bookmarks · ${run.subject==='all'?'All subjects':SUBJ[run.subject].short}`;
   clearInterval(Q.tick);Q.tick=setInterval(tick,1000);
   qShow(run.cur,true);
 }
@@ -1133,7 +1138,7 @@ async function qFinish(allDone){
   const {run,E}=Q;const st=E.stats();
   if(st.attempted<st.mains){const ok=await modal({title:'Finish test?',body:`<b>${st.mains-st.attempted}</b> main question${st.mains-st.attempted>1?'s are':' is'} still unanswered and will count as skipped.`,actions:[{label:'Keep going',value:false,cls:'ghost'},{label:'Finish',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
   else if(!allDone){const ok=await modal({title:'Finish test?',body:'You will see your score and analysis.',actions:[{label:'Not yet',value:false,cls:'ghost'},{label:'Finish',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
-  clearInterval(Q.tick);run.status='done';run.ended=Date.now();run.summary=E.stats();
+  clearInterval(Q.tick);run.status='done';run.ended=Date.now();run.summary=E.stats();run.title=testName(run);
   if(run.kind==='bm'){DB.del('runs',run.id)}else await save('runs',run);
   $('#pal').hidden=true;closeQuiz();showSummary(run);
 }
@@ -1172,6 +1177,9 @@ function logView(){
   const wkCard=k=>{const sub=SUBJ[k];const met=week.filter(d=>d[k].n>=sub.target).length;
     return `<div class="card"><div class="k">${ic(sub.icon)}${sub.short} · last 7 days</div><b class="num">${sumW(k)} <span class="mut sm">/ ${sub.target*7}</span></b><div class="mut xs" style="font-weight:700">Target met on ${met} of 7 days</div>
       <div class="dots">${week.slice().reverse().map(d=>`<i class="${d[k].n>=sub.target?'full':d[k].n?'part':''}" title="${d.day}: ${d[k].n}/${sub.target}"></i>`).join('')}</div></div>`};
+  const tests=new Map();
+  for(const r of S.runs){if(r.kind!=='paper')continue;const days=new Set(Object.values(r.ans||{}).filter(a=>a&&a.at).map(a=>dayStr(new Date(a.at))));for(const d of days){if(!tests.has(d))tests.set(d,[]);tests.get(d).push(r)}}
+  const testRows=day=>{const rs=(tests.get(day)||[]).sort((a,b)=>a.started-b.started);return rs.length?`<div class="tlist">${rs.map(r=>`<div class="trow" ${r.status==='done'?`data-act="result" data-id="${r.id}" style="cursor:pointer"`:''}>${ic('file')}<span class="tn">${esc(testName(r))}</span><span class="chip ${r.subject}">${SUBJ[r.subject].short}</span>${r.status==='done'?`<b class="num">${r.summary?.score??'–'} / ${r.summary?.max??'–'}</b>`:'<span class="chip warn">In progress</span>'}</div>`).join('')}</div>`:''};
   const row=(d,k)=>{const sub=SUBJ[k],g=d[k],w=Math.min(100,pct(g.n,sub.target));const col=k==='phy'?'linear-gradient(90deg,var(--phy),var(--phy2))':'linear-gradient(90deg,var(--chem),var(--chem2))';
     return `<div class="srow"><span class="sn" style="color:var(--${k})">${ic(sub.icon)}<span style="color:var(--ink)">${sub.short}</span></span><div class="mt"><i style="width:${w}%;background:${col}"></i></div><span class="cnt ${g.n?'':'zero'}">${g.n} / ${sub.target}</span>
       ${g.n||g.rem?`<div class="ex">${g.n>=sub.target?'<span class="chip ok">Target met ✓</span>':''}${g.c+g.w?`<span class="chip">${pct(g.c,g.c+g.w)}% accuracy</span>`:''}${g.rem?`<span class="chip warn">+${g.rem} remedial</span>`:''}${g.t?`<span class="chip">${fmtT(g.t)}</span>`:''}</div>`:''}</div>`};
@@ -1180,7 +1188,7 @@ function logView(){
   <div class="wk">${wkCard('phy')}${wkCard('chem')}</div>
   <p class="mut sm" style="margin:6px 2px 4px">Main questions answered each day (remedial follow-ups shown separately). Days with no practice count as 0.</p>
   <div class="list" style="margin-top:10px">${log.map(d=>{const full=d.phy.n>=SUBJ.phy.target&&d.chem.n>=SUBJ.chem.target,none=!d.phy.n&&!d.chem.n;
-    return `<div class="card day"><div class="dh"><b>${dayName(d.day)}</b>${d.day!==dayStr()&&!/day$/.test(dayName(d.day))?'':`<span class="mut xs">${fmtDay(d.day)}</span>`}<span class="sp"></span>${full?'<span class="chip ok">All done</span>':none?'<span class="chip bad">No practice</span>':''}</div>${row(d,'phy')}${row(d,'chem')}</div>`}).join('')}</div>`;
+    return `<div class="card day"><div class="dh"><b>${dayName(d.day)}</b>${d.day!==dayStr()&&!/day$/.test(dayName(d.day))?'':`<span class="mut xs">${fmtDay(d.day)}</span>`}<span class="sp"></span>${full?'<span class="chip ok">All done</span>':none?'<span class="chip bad">No practice</span>':''}</div>${row(d,'phy')}${row(d,'chem')}${testRows(d.day)}</div>`}).join('')}</div>`;
 }
 
 function bankView(){
@@ -1252,7 +1260,7 @@ function showSummary(run){
   const mist=reviewItems(run,'wrong').length;
   const el=$('#summary');
   el.innerHTML=`<div class="sum">
-    <div class="sum-top"><button class="ibtn" data-act="sum-close" aria-label="Back to dashboard">${ic('back')}</button><div><div class="eyebrow">Test summary</div><b>${run.kind==='paper'?esc(SUBJ[run.subject].name)+(p?' · '+fmtDay(p.date):''):'Bookmarked questions'}</b></div></div>
+    <div class="sum-top"><button class="ibtn" data-act="sum-close" aria-label="Back to dashboard">${ic('back')}</button><div><div class="eyebrow">${run.kind==='paper'?'Test summary · '+esc(SUBJ[run.subject].short)+(p?' · '+fmtDay(p.date):''):'Test summary'}</div><b>${run.kind==='paper'?esc(testName(run)):'Bookmarked questions'}</b></div></div>
     <section class="sum-hero ${sk}"><div class="ring">${ringSvg((s.score>0?s.score:0)/(s.max||1),60)}<div class="lbl"><b class="num" data-count="${s.score}">0</b><span>of ${s.max}</span></div></div>
       <div><span class="tag" style="display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.2)">+4 / −1 MARKING</span><h2 style="margin:8px 0 4px">${mood}</h2><p>${s.correct} correct · ${s.wrong} wrong · ${s.skipped} skipped${s.unknown?` · ${s.unknown} unchecked`:''}</p></div></section>
     <div class="tiles">
@@ -1424,7 +1432,7 @@ addEventListener('pagehide',()=>{if(Q)save('runs',Q.run)});
   // auto-resume an unfinished test
   const act=S.runs.filter(r=>r.status==='active'&&(r.kind==='bm'||S.papers.some(p=>p.id===r.paperId))).sort((a,b)=>(b.started||0)-(a.started||0))[0];
   if(act){await sleep(380);const E=makeEngine(act);if(E){const st=E.stats();
-    const ok=await modal({title:'Resume your test?',body:`<b>${act.kind==='paper'?SUBJ[act.subject].name:'Bookmarks practice'}</b> — ${st.attempted} of ${st.mains} answered · ${fmtT(act.time)} elapsed.`,actions:[{label:'Later',value:false,cls:'ghost'},{label:'Resume',value:true,cls:'pri'}],dismiss:false});
+    const ok=await modal({title:'Resume your test?',body:`<b>${act.kind==='paper'?esc(testName(act))+'</b> ('+SUBJ[act.subject].short+')<b>':'Bookmarks practice'}</b> — ${st.attempted} of ${st.mains} answered · ${fmtT(act.time)} elapsed.`,actions:[{label:'Later',value:false,cls:'ghost'},{label:'Resume',value:true,cls:'pri'}],dismiss:false});
     if(ok)openRun(act)}}
 })();
 addEventListener('beforeunload',()=>{try{localStorage.setItem('dt.tab',S.tab)}catch(e){}});

@@ -27,7 +27,7 @@ After every upload a **Verify & Edit Keys** screen shows each crop so a missed k
 - A daily test uses every main question of that day's PDF and tops it up to 60 (Physics) / 30 (Phys. Chem) with random bank questions: per 17 Physics questions 12 come from starred PDFs and 5 from the others; per 10 Chemistry questions 7 + 3. A daily PDF with 60 / 30 questions needs nothing from the bank.
 - Unseen questions are picked first (starred first), so every bank PDF gets covered before anything repeats. If one group runs out of new questions, the other group's new ones fill in.
 - Daily, bank and revision questions are shuffled together.
-- A main question answered wrongly comes back **3, 7 and 25 days** later (up to 5 extra Physics / 3 extra Chemistry per test); getting it wrong again restarts the schedule.
+- A main question answered wrongly comes back **3, 7 and 25 days** later (up to 10 extra per test); getting it wrong again restarts the schedule.
 
 ## How the adaptive test works
 
