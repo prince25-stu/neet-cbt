@@ -634,7 +634,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.9.6',APP_DATE='2026-12-16';
+const APP_VERSION='1.9.7',APP_DATE='2026-12-16';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -949,7 +949,7 @@ function paperRow(p,act,best){
     <div class="acts">
       <button class="ibtn" data-act="${isAct?'resume':'start'}" data-id="${isAct?act.id:p.id}" title="${isAct?'Resume':'Start'}" aria-label="${isAct?'Resume':'Start'} test" style="color:var(--brand)">${ic('play','f')}</button>
       <button class="ibtn" data-act="keys" data-id="${p.id}" title="Verify &amp; edit keys" aria-label="Verify and edit keys">${ic('key')}</button>
-      <button class="ibtn" data-act="delpaper" data-id="${p.id}" title="Delete" aria-label="Delete PDF">${ic('trash')}</button>
+      ${p.builtin?`<button class="ibtn" data-act="builtin-locked" data-id="${p.id}" title="Built-in — can't be deleted" aria-label="Built-in" style="opacity:.55">🔒</button>`:`<button class="ibtn" data-act="delpaper" data-id="${p.id}" title="Delete" aria-label="Delete PDF">${ic('trash')}</button>`}
     </div></div>`;
 }
 function resultRow(r){const s=r.summary||{},p=S.papers.find(x=>x.id===r.paperId);const d=new Date(r.ended);
@@ -964,6 +964,23 @@ function resultRow(r){const s=r.summary||{},p=S.papers.find(x=>x.id===r.paperId)
 let uploadSubject='phy';
 let uploadKind='daily';
 function pickFile(kind){uploadKind=kind||'daily';uploadSubject=uploadKind==='bank'?S.bankSub:uploadKind==='sched'?'neet':(S.tab==='chem'?'chem':'phy');$('#fileIn').value='';$('#fileIn').click()}
+/* Built-in PDFs: shipped with the app, added on first launch (and again after a reset),
+   and they cannot be deleted. */
+const BUILTINS=[{id:'builtin-mole',name:'Mole Concept',subject:'chem',kind:'daily',file:'builtin/mole-concept.pdf'}];
+let builtinBusy=false;
+async function ensureBuiltins(){
+  if(builtinBusy)return;builtinBusy=true;
+  try{for(const b of BUILTINS){if(S.papers.some(p=>p.id===b.id))continue;
+    let blob;try{const r=await fetch(b.file);if(!r.ok)continue;blob=await r.blob()}catch(e){continue}
+    const file=new File([blob],b.name+'.pdf',{type:'application/pdf'});
+    const res=await parsePdf(file,()=>{});if(!res.questions.length)continue;
+    const p={id:b.id,builtin:true,kind:b.kind,starred:false,subject:b.subject,date:dayStr(),name:b.name,created:Date.now(),pages:res.pages,questions:sortQs(res.questions),fileId:'f-'+b.id};
+    if(S.papers.some(x=>x.id===b.id))continue;
+    await save('files',{id:p.fileId,paperId:p.id,name:file.name,blob:file,date:p.date,added:Date.now()});
+    await save('papers',p);upsert(S.papers,p);
+    if(!$('#verify')||$('#verify').hidden)render();toast(`📘 ${b.name} added to ${SUBJ[b.subject].short}`)}}
+  catch(e){console.error(e)}finally{builtinBusy=false}
+}
 async function handleFile(file){
   if(!file)return;
   if(!/pdf$/i.test(file.type)&&!/\.pdf$/i.test(file.name)){toast('Please choose a PDF file');return}
@@ -1027,7 +1044,8 @@ async function verifySave(start,skip){
       if(!(du>=10&&du<=600)){toast('Duration must be 10–600 minutes');$('#vDur').focus();return}
       const ok=await modal({title:'Lock this test?',body:`It opens on <b>${fmtWhen(w)}</b> (${du} min).<br><br>After saving you <b>cannot edit</b> it — not the time, the keys or the name — and you can <b>delete it only after</b> the scheduled time.`,actions:[{label:'Check again',value:false,cls:'ghost'},{label:'Save &amp; lock',value:true,cls:'pri'}],dismiss:false});if(!ok)return;
       p.questions=sortQs(V.qs);p.schedAt=w;p.duration=du;p.date=dayStr(new Date(w));p.name=($('#vName').value||'').trim()||V.name}
-    else{p.questions=sortQs(V.qs);p.subject=V.subject;p.starred=V.bank&&V.starred;p.date=$('#vDate').value||V.date;p.name=($('#vName').value||'').trim()||V.name}
+    else{p.questions=sortQs(V.qs);p.subject=V.subject;p.starred=V.bank&&V.starred;p.date=$('#vDate').value||V.date;p.name=($('#vName').value||'').trim()||V.name;
+      const bi=p.builtin&&BUILTINS.find(b=>b.id===p.id);if(bi){p.name=bi.name;p.subject=bi.subject}}
   }
   if(!p.questions.length){toast('No questions left to save');return}
   if(V.isNew&&V.file)save('files',{id:p.fileId,paperId:p.id,name:V.file.name,blob:V.file,date:p.date,added:Date.now()});
@@ -1870,7 +1888,8 @@ document.addEventListener('click',async e=>{
     case 'resume':{const r=S.runs.find(x=>x.id===id);if(r)openRun(r);break}
     case 'keys':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.kind==='sched'){toast('Scheduled tests cannot be edited');break}openVerify(p,false);break}
     case 'sched-locked':{const p=S.papers.find(x=>x.id===id);if(p)toast(`🔒 Can be deleted after ${fmtWhen(p.schedAt)}`,3000);break}
-    case 'delpaper':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.kind==='sched'&&Date.now()<p.schedAt){toast(`🔒 Can be deleted after ${fmtWhen(p.schedAt)}`,3000);break}
+    case 'builtin-locked':toast('🔒 Built-in PDF — it stays in the app',2500);break;
+    case 'delpaper':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.builtin){toast('🔒 Built-in PDF — it stays in the app',2500);break}if(p.kind==='sched'&&Date.now()<p.schedAt){toast(`🔒 Can be deleted after ${fmtWhen(p.schedAt)}`,3000);break}
       const ok=await modal({title:'Delete this PDF?',body:`<b>${esc(p.name)}</b>${p.kind==='bank'?' will be removed from the Question Bank':' and its unfinished test will be removed'}. Past results and bookmarks are kept.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Delete',value:true,cls:'danger'}],dismiss:false});if(!ok)break;
       S.papers=S.papers.filter(x=>x!==p);DB.del('papers',p.id);if(p.fileId)DB.del('files',p.fileId);
       for(const r of S.srs.filter(r=>r.id.startsWith(p.id+':'))){S.srs=S.srs.filter(x=>x!==r);DB.del('srs',r.id)}
@@ -1963,7 +1982,7 @@ $('#verChip').textContent='v'+APP_VERSION;
   const t0=performance.now();
   await loadAll();
   const last=localStorage.getItem('dt.tab');if(last&&/^(phy|chem|sched|bank|bm|log)$/.test(last))S.tab=last;
-  render();
+  render();ensureBuiltins();
   const wait=reduced?250:1800-(performance.now()-t0);
   await sleep(Math.max(0,wait-350));
   const sp=$('#splash');sp.classList.add('out');setTimeout(()=>sp.remove(),360);
