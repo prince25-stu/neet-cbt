@@ -1,4 +1,4 @@
-# Daily Test
+# Be Phaedra
 
 Adaptive daily practice for **Physics (60 a day)** and **Physical Chemistry (30 a day)**, built from your own two-column question PDFs. Everything runs in the browser and works offline; nothing is uploaded anywhere.
 

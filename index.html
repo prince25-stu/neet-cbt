@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f3f5fb">
-<meta name="application-name" content="Daily Test">
-<meta name="apple-mobile-web-app-title" content="Daily Test">
+<meta name="application-name" content="Be Phaedra">
+<meta name="apple-mobile-web-app-title" content="Be Phaedra">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="Daily Test: adaptive daily practice for Physics and Physical Chemistry from your own question PDFs. Works offline.">
+<meta name="description" content="Be Phaedra: adaptive daily practice for Physics and Physical Chemistry from your own question PDFs. Works offline.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Daily Test</title>
+<title>Be Phaedra</title>
 <script>
 /* Apply the saved theme before first paint so there is no flash. */
 (function(){try{var t=localStorage.getItem('dt.theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;if(localStorage.getItem('dt.orig')==='1')document.documentElement.classList.add('orig')}catch(e){}})();
@@ -497,7 +497,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
       <path class="chk" d="M19.5 33.5l8 8 16.5-18.5" fill="none" stroke="#fff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
       <path class="spk" d="M47 9.5l1.9 5.6 5.6 1.9-5.6 1.9-1.9 5.6-1.9-5.6-5.6-1.9 5.6-1.9z" fill="#fde68a"/>
     </svg>
-    <div class="sp-word">Daily <span>Test</span></div>
+    <div class="sp-word">Be <span>Phaedra</span></div>
     <div class="sp-tag">Physics &amp; Physical Chemistry · Adaptive practice</div>
     <div class="sp-by">— Prince Meher</div>
   </div>
@@ -506,7 +506,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <!-- ============ App ============ -->
 <div id="app">
   <header class="topbar glass">
-    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg><span class="bt"><span>Daily Test<span class="ver" id="verChip"></span></span><span class="by">— Prince Meher</span></span></div>
+    <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg><span class="bt"><span>Be Phaedra<span class="ver" id="verChip"></span></span><span class="by">— Prince Meher</span></span></div>
     <span class="sp"></span>
     <button class="theme-tg" id="themeBtn" aria-label="Toggle light or dark mode" title="Light / Dark">
       <span class="stars"><i style="left:12px;top:9px"></i><i style="left:20px;top:20px;width:2px;height:2px"></i><i style="left:9px;top:21px;width:2px;height:2px"></i></span>
@@ -630,9 +630,9 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.8.2',APP_DATE='2026-12-16';
+const APP_VERSION='1.9.0',APP_DATE='2026-12-16';
 /* =====================================================================
-   Daily Test — adaptive daily practice from question PDFs.
+   Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
    upload & verify · quiz engine · summary & review · bookmarks · zoom · boot
    ===================================================================== */
@@ -869,7 +869,7 @@ function render(){
   for(const [sk,tb] of [['phy','phy'],['chem','chem'],['neet','sched']]){const b=$(`#nav [data-tab=${tb}]`);let d=b.querySelector('.dot');const show=!!activeRun(sk);if(show&&!d){d=document.createElement('i');d.className='dot';b.appendChild(d)}if(!show&&d)d.remove()}
   v.innerHTML=S.tab==='bm'?bookmarksView():S.tab==='log'?logView():S.tab==='bank'?bankView():S.tab==='sched'?schedView():subjectView(S.tab);
   const canUpd='serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!document.getElementById('pdfjs-worker');
-  v.insertAdjacentHTML('beforeend',`<div class="appfoot"><span>Daily Test v${APP_VERSION} · updated ${fmtDay(APP_DATE)}</span>${canUpd?`<button class="btn sm ghost" data-act="check-update">${ic('refresh')}Check for update</button>`:''}<button class="btn sm ghost" data-act="reset-app" style="color:var(--bad)">${ic('trash')}Reset app</button></div>`);
+  v.insertAdjacentHTML('beforeend',`<div class="appfoot"><span>Be Phaedra v${APP_VERSION} · updated ${fmtDay(APP_DATE)}</span>${canUpd?`<button class="btn sm ghost" data-act="check-update">${ic('refresh')}Check for update</button>`:''}<button class="btn sm ghost" data-act="reset-app" style="color:var(--bad)">${ic('trash')}Reset app</button></div>`);
   v.classList.remove('view-enter');void v.offsetWidth;v.classList.add('view-enter');
   animateRings(v);
 }
@@ -1248,7 +1248,7 @@ function omrSvg(size,info={}){
   let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 297" width="210mm" height="297mm" font-family="Arial,Helvetica,sans-serif"><rect width="210" height="297" fill="#fff"/>`;
   for(const [x,y] of OMR_FID)s+=`<rect x="${x-5}" y="${y-5}" width="10" height="10" fill="#000"/>`;
   s+=`<rect x="${B.x}" y="${B.y}" width="${B.w}" height="${B.h}" rx="1.2" fill="#000"/>`+t(B.x+B.w/2,B.y+B.h/2+1.6,'OMR SHEET','font-size="4.4" font-weight="700" fill="#fff" text-anchor="middle" letter-spacing=".5"');
-  s+=t(80,15.5,'DAILY TEST','font-size="7.2" font-weight="800" fill="#111" letter-spacing=".3"')+t(80,21,`ANSWER SHEET · NEET PATTERN · ${size} QUESTIONS`,`font-size="3.1" font-weight="700" fill="${P}" letter-spacing=".25"`)+t(185,15.5,'— Prince Meher','font-size="3.2" font-style="italic" fill="#555" text-anchor="end"');
+  s+=t(80,15.5,'BE PHAEDRA','font-size="7.2" font-weight="800" fill="#111" letter-spacing=".3"')+t(80,21,`ANSWER SHEET · NEET PATTERN · ${size} QUESTIONS`,`font-size="3.1" font-weight="700" fill="${P}" letter-spacing=".25"`)+t(185,15.5,'— Prince Meher','font-size="3.2" font-style="italic" fill="#555" text-anchor="end"');
   const ex=(x,cy,lab,kind)=>{let g=`<circle cx="${x}" cy="${cy}" r="2.2" fill="${kind==='ok'?'#111':'none'}" stroke="${P}" stroke-width=".3"/>`;
     if(kind==='tick')g+=`<path d="M${x-1.3} ${cy}l1 1.2 1.8-2.4" fill="none" stroke="#111" stroke-width=".5"/>`;if(kind==='x')g+=`<path d="M${x-1.2} ${cy-1.2}l2.4 2.4M${x+1.2} ${cy-1.2}l-2.4 2.4" stroke="#111" stroke-width=".5"/>`;if(kind==='half')g+=`<path d="M${x} ${cy-2.2}a2.2 2.2 0 0 1 0 4.4z" fill="#111"/>`;
     return g+t(x,cy+5.5,lab,`font-size="2.4" fill="${kind==='ok'?'#0a7a3d':'#b4233c'}" text-anchor="middle" font-weight="700"`)};
@@ -1276,7 +1276,7 @@ function omrSvg(size,info={}){
   for(const r of L.rows){const on=used.has(r.q)&&r.q<=n;
     s+=t(r.nx,r.y+L.fs.num*.36,r.q,`font-size="${L.fs.num}" font-weight="700" fill="${on?'#222':'#c8c8c8'}" text-anchor="middle"`);
     r.bx.forEach((x,o)=>{s+=`<circle cx="${x}" cy="${r.y}" r="${L.R}" fill="#fff" stroke="${on?P:'#dedede'}" stroke-width=".3"/>`+t(x,r.y+L.fs.dig*.36,o+1,`font-size="${L.fs.dig}" fill="${on?P2:'#ececec'}" text-anchor="middle"`)})}
-  s+=t(105,284.2,`Daily Test · ${size}-question OMR · scan it in the app: open the test → Scan`,'font-size="2.6" fill="#888" text-anchor="middle"');
+  s+=t(105,284.2,`Be Phaedra · ${size}-question OMR · scan it in the app: open the test → Scan`,'font-size="2.6" fill="#888" text-anchor="middle"');
   return s+'</svg>';
 }
 function omrSvgFor(run){const I=omrInfo(run),p=S.papers.find(x=>x.id===run.paperId);
@@ -1323,7 +1323,7 @@ async function pdfQuestions(run,extraOnly){
     let c,g,col,y;
     const newPage=()=>{c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';
       g.font='bold 24px Arial, sans-serif';g.fillText(title.length>70?title.slice(0,69)+'…':title,M,M+10);g.font='19px Arial, sans-serif';g.fillStyle='#555';g.fillText(sub,M,M+40);
-      g.textAlign='right';g.fillText('Daily Test — Prince Meher',W-M,M+10);g.textAlign='left';g.fillStyle='#999';g.fillRect(M,M+54,W-2*M,1.5);col=0;y=TOP};
+      g.textAlign='right';g.fillText('Be Phaedra — Prince Meher',W-M,M+10);g.textAlign='left';g.fillStyle='#999';g.fillRect(M,M+54,W-2*M,1.5);col=0;y=TOP};
     const flush=async()=>{g.fillStyle='#888';g.font='17px Arial, sans-serif';g.textAlign='center';g.fillText(`Page ${pages.length+1}`,W/2,H-M+20);g.textAlign='left';pages.push(await canvasPage(c))};
     newPage();
     for(let i=0;i<ms.length;i++){const m=ms[i];busy(true,'Making PDF…',`Question ${i+1} of ${ms.length}`,(i+1)/ms.length);
@@ -1340,7 +1340,7 @@ async function pngOmr(run){try{const c=await omrCanvas(run);downloadBlob(await n
 function printQuestions(run,extraOnly){
   const I=omrInfo(run),ms=extraOnly?I.ext:I.ms;if(!ms.length){toast('No extra questions in this test');return}
   const src=m=>m.src==='daily'?'':`<span>${srcName(m)} · ${esc(m.paper.name)} · Q${esc(m.orig)}</span>`;
-  printHtml(`<div class="pr-qs"><div class="pr-h"><div><b>${esc(testName(run))}</b> · ${SUBJ[run.subject].name}<br>${extraOnly?`Extra questions ${I.xRange} — mark them on the OMR sheet at these numbers`:`Question paper · ${ms.length} questions`}</div><div>Daily Test<br>— Prince Meher</div></div>
+  printHtml(`<div class="pr-qs"><div class="pr-h"><div><b>${esc(testName(run))}</b> · ${SUBJ[run.subject].name}<br>${extraOnly?`Extra questions ${I.xRange} — mark them on the OMR sheet at these numbers`:`Question paper · ${ms.length} questions`}</div><div>Be Phaedra<br>— Prince Meher</div></div>
     <div class="pr-grid">${ms.map(m=>`<div class="pr-q"><div class="pr-l"><b>Q${m.pos}</b>${src(m)}</div><img src="${urlFor(m.blob)}" alt=""></div>`).join('')}</div></div>`);
 }
 /* ---------- scanner ---------- */
