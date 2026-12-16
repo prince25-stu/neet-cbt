@@ -1,31 +1,16 @@
 {
- "name": "NEET Practice",
- "short_name": "NEET Practice",
- "description": "PDF se questions crop karke NEET-style adaptive mock test.",
+ "name": "Daily Test",
+ "short_name": "Daily Test",
+ "description": "Adaptive daily Physics and Physical Chemistry practice from your own question PDFs.",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#ffa62b",
- "theme_color": "#1d4d84",
+ "background_color": "#f3f5fb",
+ "theme_color": "#5b5ff2",
  "icons": [
-  {
-   "src": "icon-192.png",
-   "sizes": "192x192",
-   "type": "image/png",
-   "purpose": "any"
-  },
-  {
-   "src": "icon-512.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "any"
-  },
-  {
-   "src": "icon-maskable-512.png",
-   "sizes": "512x512",
-   "type": "image/png",
-   "purpose": "maskable"
-  }
+  {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+  {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+  {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
  ]
 }
