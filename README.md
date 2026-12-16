@@ -41,6 +41,6 @@ Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` 
 `index.html` is the source. After changing it:
 
 1. `node tools/build-standalone.js` to rebuild `daily-test.html`.
-2. Bump `VERSION` in `sw.js` so installed PWAs pick up the update.
+2. Bump `APP_VERSION` in `index.html` and `VERSION` in `sw.js` (the version shows in the app header; "Check for update" at the bottom of each page pulls a new release).
 
 PDF reading: pdf.js 3.11.174 (Apache-2.0, `LICENSE-pdfjs.txt`). Font: Plus Jakarta Sans (SIL OFL), embedded.
