@@ -220,6 +220,8 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 .trow{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600}
 .trow svg{width:16px;height:16px;color:var(--mut)}
 .trow .tn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xtra{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.xtra .fchip{min-width:58px}
 /* ============ Bookmarks ============ */
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .fchip{border:1px solid var(--line2);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13.5px;color:var(--ink2);transition:all .2s}
@@ -1029,7 +1031,7 @@ const bankPapers=sk=>S.papers.filter(p=>p.kind==='bank'&&p.subject===sk);
 function lastAnsweredMap(){const m=new Map();for(const r of S.runs){if(r.kind!=='paper')continue;for(const [k,a] of Object.entries(r.ans||{}))if(a&&a.at&&a.at>(m.get(k)||0))m.set(k,a.at)}return m}
 function activeItemKeys(except){const s=new Set();for(const r of S.runs)if(r.kind==='paper'&&r.status==='active'&&r!==except)for(const it of r.items||[])s.add(it.k);return s}
 function dueReviews(sk,exclude){const td=dayStr();return S.srs.filter(r=>r.subject===sk&&r.due<=td&&!exclude.has(r.id)&&resolveKey(r.id)).sort((a,b)=>a.due.localeCompare(b.due)||a.base.localeCompare(b.base))}
-function composeTest(p){
+function composeTest(p,extra=0){
   const sk=p.subject,cfg=BANK[sk],target=SUBJ[sk].target;
   const daily=mainsOf(p).sort((a,b)=>a.num-b.num).map(q=>({k:p.id+':'+q.uid,src:'daily'}));
   const taken=new Set(daily.map(i=>i.k)),busy=activeItemKeys();
@@ -1038,7 +1040,7 @@ function composeTest(p){
   const fresh=ks=>ks.filter(k=>!last.has(k)),old=ks=>ks.filter(k=>last.has(k)).sort((a,b)=>last.get(a)-last.get(b));
   const bp=bankPapers(sk),star=keys(bp.filter(b=>b.starred)),rest=keys(bp.filter(b=>!b.starred));
   const sU=fresh(star),rU=fresh(rest);
-  const need=Math.max(0,target-daily.length),starN=Math.round(need*cfg.star/cfg.total),restN=need-starN;
+  const need=Math.max(0,target-daily.length)+Math.max(0,extra|0),starN=Math.round(need*cfg.star/cfg.total),restN=need-starN;
   let picks=[...sU.splice(0,starN),...rU.splice(0,restN)];
   // short on new questions: other group's new ones first, then repeats (least recently seen, starred first)
   picks=picks.concat([...sU,...rU,...old(star),...old(rest)].slice(0,need-picks.length));
@@ -1051,6 +1053,33 @@ function srsOnAnswer(q,ok){
   if(ok===false){r={id:q.uid,subject:run.subject,base:td,stage:0,due:addDays(td,SRS_DAYS[0])};upsert(S.srs,r);save('srs',r)}
   else if(r&&q.src==='review'){r.stage++;if(r.stage>=SRS_DAYS.length){S.srs=S.srs.filter(x=>x!==r);DB.del('srs',r.id)}else{r.due=addDays(r.base,SRS_DAYS[r.stage]);save('srs',r)}}
 }
+/* Before a test starts: pick how many EXTRA bank questions to add on top of the daily target. */
+function bankAvailable(sk){const last=lastAnsweredMap(),inSrs=new Set(S.srs.map(r=>r.id));let all=0,fresh=0;for(const b of bankPapers(sk))for(const q of mainsOf(b)){const k=b.id+':'+q.uid;if(inSrs.has(k))continue;all++;if(!last.has(k))fresh++}return{all,fresh}}
+function chooseExtra(p){
+  const sk=p.subject,sub=SUBJ[sk],av=bankAvailable(sk);
+  if(!av.all)return Promise.resolve(0);
+  const m=mainsOf(p).length,fill=Math.max(0,sub.target-m),due=Math.min(BANK[sk].extra,dueReviews(sk,new Set()).length);
+  let val=+(localStorage.getItem('dt.extra.'+sk)||0);
+  return new Promise(res=>{const el=$('#modal');
+    const paint=()=>{const custom=![0,5,10,15].includes(val);
+      el.innerHTML=`<div class="scrim" style="background:rgba(5,8,18,.5)" data-x="cancel"></div><div class="mbox" role="dialog" aria-modal="true">
+        <h3>${esc(p.name)}</h3>
+        <div class="mb sm">${m} from today's PDF${fill?` + ${fill} from Question Bank to reach ${sub.target}`:''}${due?` + ${due} revision`:''}</div>
+        <div style="margin-top:16px;font-weight:800">Add extra questions from Question Bank</div>
+        <div class="xtra">${[0,5,10,15].map(n=>`<button class="fchip ${val===n&&!custom?'on':''}" data-x="${n}">${n?'+'+n:'None'}</button>`).join('')}<button class="fchip ${custom?'on':''}" data-x="custom">Custom</button></div>
+        ${custom?`<label class="sm mut" style="display:flex;align-items:center;gap:10px;margin-top:10px">How many? <input type="number" id="xNum" min="1" max="200" inputmode="numeric" value="${val||''}" style="width:90px;height:40px;border-radius:11px;border:1px solid var(--line2);background:var(--card);padding:0 10px;font-weight:800;font-size:16px"></label>`:''}
+        <div class="mut xs" style="margin-top:10px;font-weight:600">Bank has ${av.fresh} new ${sub.short} question${av.fresh===1?'':'s'} (${av.all} in total). Extras keep the ⭐ ratio (${BANK[sk].star} of every ${BANK[sk].total} from starred PDFs).</div>
+        <div class="ma"><button class="btn ghost" data-x="cancel">Cancel</button><button class="btn pri" data-x="go">${ic('play','f')}Start · ${m+fill+val+due} Qs</button></div></div>`;
+      el.hidden=false;const n=$('#xNum');if(n){n.oninput=()=>{val=Math.max(0,Math.min(200,parseInt(n.value)||0));el.querySelector('[data-x=go]').innerHTML=`${ic('play','f')}Start · ${m+fill+val+due} Qs`};if(!val)n.focus()}};
+    const done=v=>{el.hidden=true;el.innerHTML='';el.onclick=null;document.removeEventListener('keydown',kd,true);res(v)};
+    const kd=e=>{if(e.key==='Escape'){e.stopPropagation();done(null)}else if(e.key==='Enter'){e.preventDefault();el.querySelector('[data-x=go]').click()}};document.addEventListener('keydown',kd,true);
+    el.onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x;
+      if(x==='cancel')return done(null);
+      if(x==='go'){try{localStorage.setItem('dt.extra.'+sk,String(val))}catch(_){}return done(val)}
+      if(x==='custom'){val=[0,5,10,15].includes(val)?20:val;paint();return}
+      val=+x;paint()};
+    paint()});
+}
 async function startPaper(pid){
   const p=S.papers.find(x=>x.id===pid);if(!p)return;
   const ex=S.runs.find(r=>r.kind==='paper'&&r.paperId===pid&&r.status==='active');
@@ -1059,7 +1088,8 @@ async function startPaper(pid){
   if(others.length){const op=S.papers.find(x=>x.id===others[0].paperId);
     const ok=await modal({title:'Another test is in progress',body:`Your ${op?fmtDay(op.date,{day:'numeric',month:'short'}):''} ${SUBJ[p.subject].short} test is unfinished. Starting this one keeps that progress saved so you can resume it later.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start anyway',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
   if(p.kind==='bank'){toast('Question Bank PDFs are mixed into the daily tests');return}
-  const c=composeTest(p),sub=SUBJ[p.subject];if(!c.items.length){toast('This PDF has no main questions');return}
+  const extra=await chooseExtra(p);if(extra==null)return;
+  const c=composeTest(p,extra),sub=SUBJ[p.subject];if(!c.items.length){toast('This PDF has no main questions');return}
   if(c.got<c.need){const ok=await modal({title:'Question Bank is short',body:`This PDF has <b>${c.daily}</b> questions, so <b>${c.need}</b> should come from the ${sub.short} Question Bank, but only <b>${c.got}</b> ${c.got===1?'is':'are'} available. Today's test will have <b>${c.daily+c.got}</b> questions${c.rev?` + ${c.rev} revision`:''}.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
   const run={id:newId('r'),kind:'paper',paperId:pid,subject:p.subject,title:p.name,started:Date.now(),status:'active',items:c.items,cur:c.items[0].k,ans:{},qt:{},seen:{},time:0};
   S.runs.push(run);save('runs',run);openRun(run);
