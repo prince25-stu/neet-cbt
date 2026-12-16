@@ -130,6 +130,8 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 .nav button.on{color:var(--brand);background:var(--brand-soft)}
 .nav button[data-tab=phy].on{color:var(--phy);background:color-mix(in srgb,var(--phy) 13%,transparent)}
 .nav button[data-tab=chem].on{color:var(--chem);background:color-mix(in srgb,var(--chem) 14%,transparent)}
+.nav button[data-tab=log].on{color:var(--ok);background:var(--ok-soft)}
+@media (max-width:420px){.nav button{min-width:74px;padding:8px 6px;font-size:11px}}
 .nav button[data-tab=bm].on{color:var(--bmc);background:color-mix(in srgb,var(--bmc) 14%,transparent)}
 .nav .dot{position:absolute;top:6px;right:24px;width:8px;height:8px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--card)}
 @media (min-width:900px){
@@ -192,6 +194,27 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 .empty{padding:28px 18px;text-align:center;color:var(--mut)}
 .empty svg{width:42px;height:42px;opacity:.5;margin-bottom:6px}
 
+/* ============ Progress (date-wise log) ============ */
+.wk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:8px}
+.wk .card{padding:16px}
+.wk .k{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--mut)}
+.wk b{display:block;font-size:24px;font-weight:800;letter-spacing:-.03em;margin-top:2px}
+.dots{display:flex;gap:5px;margin-top:10px}
+.dots i{flex:1;height:8px;border-radius:999px;background:var(--card2);border:1px solid var(--line)}
+.dots i.part{background:color-mix(in srgb,var(--warn) 55%,transparent);border-color:transparent}
+.dots i.full{background:var(--ok);border-color:transparent}
+.day{padding:14px 16px}
+.day .dh{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.day .dh b{font-size:15px}
+.srow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0}
+.srow .sn{display:flex;align-items:center;gap:7px;font-weight:700;font-size:13.5px;white-space:nowrap;min-width:104px}
+.srow .sn svg{width:17px;height:17px}
+.srow .mt{height:10px;border-radius:999px;background:var(--card2);overflow:hidden;border:1px solid var(--line)}
+.srow .mt i{display:block;height:100%;border-radius:999px}
+.srow .cnt{font-weight:800;font-variant-numeric:tabular-nums;font-size:15px;text-align:right;min-width:64px}
+.srow .cnt.zero{color:var(--bad)}
+.srow .ex{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap;margin-top:-1px}
+@media (max-width:420px){.srow .sn{min-width:96px;font-size:13px}}
 /* ============ Bookmarks ============ */
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .fchip{border:1px solid var(--line2);background:var(--card);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13.5px;color:var(--ink2);transition:all .2s}
@@ -421,6 +444,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
       <button data-act="tab" data-tab="phy"><svg class="i" viewBox="0 0 24 24"><use href="#i-atom"/></svg><span>Physics</span></button>
       <button data-act="tab" data-tab="chem"><svg class="i" viewBox="0 0 24 24"><use href="#i-flask"/></svg><span>Phys. Chem</span></button>
       <button data-act="tab" data-tab="bm"><svg class="i" viewBox="0 0 24 24"><use href="#i-bm"/></svg><span>Bookmarks</span></button>
+      <button data-act="tab" data-tab="log"><svg class="i" viewBox="0 0 24 24"><use href="#i-cal"/></svg><span>Progress</span></button>
     </nav>
     <main class="view" id="view"></main>
   </div>
@@ -490,6 +514,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
     <linearGradient id="lgLogo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b5ff2"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
   </defs>
   <symbol id="logo" viewBox="0 0 64 64"><rect x="3" y="3" width="58" height="58" rx="17" fill="url(#lgLogo)"/><ellipse cx="32" cy="32" rx="23" ry="9.5" transform="rotate(-32 32 32)" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2.2"/><circle cx="13.5" cy="43.3" r="2.6" fill="#fff"/><path d="M19.5 33.5l8 8 16.5-18.5" fill="none" stroke="#fff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M47 9.5l1.9 5.6 5.6 1.9-5.6 1.9-1.9 5.6-1.9-5.6-5.6-1.9 5.6-1.9z" fill="#fde68a"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3.5 10h17M8 14h2M14 14h2M8 17.5h2"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-bm" viewBox="0 0 24 24"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
@@ -789,7 +814,7 @@ function render(){
   const v=$('#view');
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
   for(const sk of ['phy','chem']){const b=$(`#nav [data-tab=${sk}]`);let d=b.querySelector('.dot');const show=!!activeRun(sk);if(show&&!d){d=document.createElement('i');d.className='dot';b.appendChild(d)}if(!show&&d)d.remove()}
-  v.innerHTML=S.tab==='bm'?bookmarksView():subjectView(S.tab);
+  v.innerHTML=S.tab==='bm'?bookmarksView():S.tab==='log'?logView():subjectView(S.tab);
   v.classList.remove('view-enter');void v.offsetWidth;v.classList.add('view-enter');
   animateRings(v);
 }
@@ -800,9 +825,7 @@ function subjectView(sk){
   const tp=papers.find(p=>p.date===td);
   const tpDone=tp&&done.find(r=>r.paperId===tp.id);
   // today's progress ring
-  let prog=0;
-  if(act&&S.papers.find(p=>p.id===act.paperId)?.date===td)prog=quickProgress(act).done;
-  else if(tpDone)prog=tpDone.summary?.attempted||0;
+  const prog=(dailyLog().find(d=>d.day===td)||{})[sk]?.n||0;
   const ringP=prog/sub.target;
   let tag='TODAY',title,desc,cta;
   if(act){const ap=S.papers.find(p=>p.id===act.paperId),q=quickProgress(act);
@@ -1038,7 +1061,7 @@ function qSelect(o){const {run}=Q;if(run.ans[run.cur])return;Q.sel=Q.sel===o?nul
 function qLock(){
   const {run,E}=Q,q=E.byId.get(run.cur);if(run.ans[q.uid]||Q.sel==null)return;
   const ok=q.ans?Q.sel===q.ans:null;
-  run.ans[q.uid]={c:Q.sel,ok,t:run.qt[q.uid]||0,at:Date.now()};
+  run.ans[q.uid]={c:Q.sel,ok,t:run.qt[q.uid]||0,at:Date.now(),s:q.sub?1:0};
   vibrate(ok===false?[25,50,25]:15);save('runs',run);qPaint();
 }
 function qSelf(v){const {run}=Q,a=run.ans[run.cur];if(!a)return;a.ok=v==='1';save('runs',run);qPaint()}
@@ -1062,6 +1085,41 @@ function renderPalette(){
   $('#palStats').innerHTML=`<div><b class="num">${st.correct}</b>Correct</div><div><b class="num">${st.wrong}</b>Incorrect</div><div><b class="num">${st.rem.attempted}/${st.rem.triggered}</b>Remedial</div>`;
 }
 function openPalette(){renderPalette();$('#pal').hidden=false;const c=$('#palGrid .cur');c&&c.scrollIntoView({block:'center'})}
+
+/* ---------- date-wise progress log ----------
+   Counts questions by the day they were actually answered (not the PDF's date),
+   across every test of each subject, and fills days with no work as 0. */
+function dailyLog(){
+  const blank=()=>({n:0,c:0,w:0,rem:0,t:0});const by=new Map();
+  const get=d=>{if(!by.has(d))by.set(d,{day:d,phy:blank(),chem:blank()});return by.get(d)};
+  let first=Date.now();
+  for(const p of S.papers)first=Math.min(first,p.created||first);
+  for(const r of S.runs){if(r.kind!=='paper'||!SUBJ[r.subject])continue;first=Math.min(first,r.started||first);
+    const p=S.papers.find(x=>x.id===r.paperId),subs=new Set(p?p.questions.filter(q=>q.sub).map(q=>q.uid):[]);
+    for(const [uid,a] of Object.entries(r.ans||{})){if(!a||!a.at)continue;const g=get(dayStr(new Date(a.at)))[r.subject];
+      if(a.s??subs.has(uid)){g.rem++;continue}
+      g.n++;if(a.ok===true)g.c++;else if(a.ok===false)g.w++;g.t+=a.t||0}}
+  const out=[],d=new Date(first);d.setHours(0,0,0,0);const end=dayStr();
+  for(let k=0;k<400;k++){const s=dayStr(d);out.push(by.get(s)||{day:s,phy:blank(),chem:blank()});if(s===end)break;d.setDate(d.getDate()+1)}
+  return out.reverse();
+}
+function dayName(s){const t=dayStr(),y=new Date();y.setDate(y.getDate()-1);return s===t?'Today':s===dayStr(y)?'Yesterday':parseDay(s).toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
+function logView(){
+  const log=dailyLog(),week=log.slice(0,7);
+  const sumW=k=>week.reduce((a,d)=>a+d[k].n,0);
+  const wkCard=k=>{const sub=SUBJ[k];const met=week.filter(d=>d[k].n>=sub.target).length;
+    return `<div class="card"><div class="k">${ic(sub.icon)}${sub.short} · last 7 days</div><b class="num">${sumW(k)} <span class="mut sm">/ ${sub.target*7}</span></b><div class="mut xs" style="font-weight:700">Target met on ${met} of 7 days</div>
+      <div class="dots">${week.slice().reverse().map(d=>`<i class="${d[k].n>=sub.target?'full':d[k].n?'part':''}" title="${d.day}: ${d[k].n}/${sub.target}"></i>`).join('')}</div></div>`};
+  const row=(d,k)=>{const sub=SUBJ[k],g=d[k],w=Math.min(100,pct(g.n,sub.target));const col=k==='phy'?'linear-gradient(90deg,var(--phy),var(--phy2))':'linear-gradient(90deg,var(--chem),var(--chem2))';
+    return `<div class="srow"><span class="sn" style="color:var(--${k})">${ic(sub.icon)}<span style="color:var(--ink)">${sub.short}</span></span><div class="mt"><i style="width:${w}%;background:${col}"></i></div><span class="cnt ${g.n?'':'zero'}">${g.n} / ${sub.target}</span>
+      ${g.n||g.rem?`<div class="ex">${g.n>=sub.target?'<span class="chip ok">Target met ✓</span>':''}${g.c+g.w?`<span class="chip">${pct(g.c,g.c+g.w)}% accuracy</span>`:''}${g.rem?`<span class="chip warn">+${g.rem} remedial</span>`:''}${g.t?`<span class="chip">${fmtT(g.t)}</span>`:''}</div>`:''}</div>`};
+  return `
+  <div class="vhead"><div><p class="eyebrow">Date-wise record</p><h1>Progress</h1></div></div>
+  <div class="wk">${wkCard('phy')}${wkCard('chem')}</div>
+  <p class="mut sm" style="margin:6px 2px 4px">Main questions answered each day (remedial follow-ups shown separately). Days with no practice count as 0.</p>
+  <div class="list" style="margin-top:10px">${log.map(d=>{const full=d.phy.n>=SUBJ.phy.target&&d.chem.n>=SUBJ.chem.target,none=!d.phy.n&&!d.chem.n;
+    return `<div class="card day"><div class="dh"><b>${dayName(d.day)}</b>${d.day!==dayStr()&&!/day$/.test(dayName(d.day))?'':`<span class="mut xs">${fmtDay(d.day)}</span>`}<span class="sp"></span>${full?'<span class="chip ok">All done</span>':none?'<span class="chip bad">No practice</span>':''}</div>${row(d,'phy')}${row(d,'chem')}</div>`}).join('')}</div>`;
+}
 
 /* ---------- bookmarks ---------- */
 function bmIdFor(q){return Q.run.kind==='bm'?q.uid:Q.run.paperId+':'+q.uid}
@@ -1241,7 +1299,7 @@ $('#themeBtn').addEventListener('click',e=>setTheme(isDark()?'light':'dark',e.cu
 $('#fileIn').addEventListener('change',e=>{uploadSubject=S.tab==='chem'?'chem':'phy';handleFile(e.target.files[0])});
 ['dragenter','dragover'].forEach(ev=>document.addEventListener(ev,e=>{if(!e.dataTransfer||![...e.dataTransfer.types].includes('Files'))return;e.preventDefault();const d=$('#drop');d&&d.classList.add('on')}));
 ['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{const d=$('#drop');d&&d.classList.remove('on')}));
-document.addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();if(S.tab==='bm')S.tab='phy';uploadSubject=S.tab;handleFile(e.dataTransfer.files[0])});
+document.addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();if(S.tab!=='chem')S.tab='phy';uploadSubject=S.tab;handleFile(e.dataTransfer.files[0])});
 document.addEventListener('keydown',e=>{
   if(!Q||$('#quiz').hidden||!$('#modal').hidden||!$('#zoom').hidden||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
   if(e.key==='Escape'&&!$('#pal').hidden){$('#pal').hidden=true;return}
@@ -1261,7 +1319,7 @@ addEventListener('pagehide',()=>{if(Q)save('runs',Q.run)});
 (async function boot(){
   const t0=performance.now();
   await loadAll();
-  const last=localStorage.getItem('dt.tab');if(last&&/^(phy|chem|bm)$/.test(last))S.tab=last;
+  const last=localStorage.getItem('dt.tab');if(last&&/^(phy|chem|bm|log)$/.test(last))S.tab=last;
   render();
   const wait=reduced?250:1800-(performance.now()-t0);
   await sleep(Math.max(0,wait-350));
