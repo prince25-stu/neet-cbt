@@ -634,7 +634,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.9.2',APP_DATE='2026-12-16';
+const APP_VERSION='1.9.3',APP_DATE='2026-12-16';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1554,7 +1554,7 @@ function openRun(run){
 }
 function tick(){if(!Q||document.hidden)return;const r=Q.run;if(r.mode==='exam'&&Date.now()>=r.deadline){qFinish(true,true);return}r.time++;if(!r.ans[r.cur]||r.mode==='exam')r.qt[r.cur]=(r.qt[r.cur]||0)+1;paintTimers();if(r.time%5===0)save('runs',r)}
 function paintTimers(){const r=Q.run,ex=r.mode==='exam',left=ex?(r.deadline-Date.now())/1000:0;$('#tTotal').textContent=ex?fmtT(left)+' left':fmtT(r.time);$('#tTotal').parentElement.classList.toggle('low',ex&&left<300);$('#tQ').textContent=fmtT(r.ans[r.cur]&&!ex?r.ans[r.cur].t:r.qt[r.cur]||0)}
-const QSIZES=[{n:'Small',f:1.7},{n:'Medium',f:2.2},{n:'Large',f:2.8},{n:'Full width',f:0}];
+const QSIZES=[{n:'Small',f:1.5},{n:'Medium',f:1.84},{n:'Large',f:2.4},{n:'Full width',f:0}];
 const qSizeIdx=()=>{const v=localStorage.getItem('dt.qsz');return v!=null&&+v>=0&&+v<QSIZES.length?+v:1};
 const qMax=q=>{const f=QSIZES[qSizeIdx()].f;return f?Math.round(q.w/RS*f)+'px':'100%'};
 function qSize(){const i=(qSizeIdx()+1)%QSIZES.length;try{localStorage.setItem('dt.qsz',String(i))}catch(_){}
