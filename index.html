@@ -634,7 +634,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.9.5',APP_DATE='2026-12-16';
+const APP_VERSION='1.9.6',APP_DATE='2026-12-16';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -742,6 +742,27 @@ function colorClass(r,g,b){
   if(r>150&&g>80&&r-b>90)return 'orange';
   return (r+g+b)/3<150?'black':'grey';
 }
+// Edited PDFs can carry text that is clipped away (left over from other pages) right on
+// top of the visible text. Render once more with every glyph in its own colour: a glyph
+// whose colour never reaches the page is hidden. Returns seen(x,y) for a text item's
+// origin: false only when glyphs start there and none of them is visible.
+async function visibleText(page,vp,W,H){
+  const P=CanvasRenderingContext2D.prototype,fT=P.fillText,sT=P.strokeText,G=[];
+  const tag=function(orig,prop){return function(t,x,y,...r){const id=G.length+1,m=this.getTransform();G.push({x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f,top:this.canvas===cv2});
+    const old=this[prop];this[prop]='#'+(0x400000+id).toString(16).padStart(6,'0');try{orig.call(this,t,x,y,...r)}finally{this[prop]=old}}};
+  const cv2=document.createElement('canvas');cv2.width=W;cv2.height=H;const c2=cv2.getContext('2d',{willReadFrequently:true});c2.fillStyle='#fff';c2.fillRect(0,0,W,H);
+  P.fillText=tag(fT,'fillStyle');P.strokeText=tag(sT,'strokeStyle');
+  try{await page.render({canvasContext:c2,viewport:vp}).promise}catch(e){return null}finally{P.fillText=fT;P.strokeText=sT}
+  if(!G.length||G.length>0x3fffff)return null;
+  const d=c2.getImageData(0,0,W,H).data,hits=new Uint8Array(G.length+1);
+  for(let j=0;j<d.length;j+=4){const v=(d[j]<<16|d[j+1]<<8|d[j+2])-0x400000;if(v>0&&v<=G.length&&hits[v]<255)hits[v]++}
+  cv2.width=cv2.height=1;
+  const grid=new Map(),key=(x,y)=>Math.round(x/4)+','+Math.round(y/4);
+  G.forEach((g,i)=>{if(!g.top)return;const k=key(g.x,g.y);let e=grid.get(k);if(!e)grid.set(k,e=[]);e.push({x:g.x,y:g.y,vis:hits[i+1]>=2})});
+  return (x,y)=>{let any=false;const gx=Math.round(x/4),gy=Math.round(y/4);
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)for(const g of grid.get((gx+a)+','+(gy+b))||[]){if(Math.abs(g.x-x)>1.5||Math.abs(g.y-y)>1.5)continue;if(g.vis)return true;any=true}
+    return !any};
+}
 async function parsePdf(file,prog){
   const lib=await getPdfjs();
   const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),isEvalSupported:false}).promise;
@@ -754,7 +775,8 @@ async function parsePdf(file,prog){
     const ctx=cv.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
     await page.render({canvasContext:ctx,viewport:vp}).promise;
     const tc=await page.getTextContent();
-    const boxes=await analysePage(lib,cv,ctx,vp,tc.items,p);
+    const seen=await visibleText(page,vp,W,H);
+    const boxes=await analysePage(lib,cv,ctx,vp,tc.items,p,seen);
     found.push(...boxes);
     page.cleanup();cv.width=cv.height=1;
     await sleep(0);
@@ -764,7 +786,7 @@ async function parsePdf(file,prog){
   found.sort((a,b)=>a.page-b.page||a.col-b.col||a.y-b.y);
   return {pages,questions:found.map((f,i)=>({uid:'q'+(i+1),num:f.num,sub:f.sub,level:f.color==='red'?'H':'EM',color:f.color,ans:f.ans,blob:f.blob,w:f.w,h:f.h,page:f.page}))};
 }
-async function analysePage(lib,cv,ctx,vp,rawItems,pageNo){
+async function analysePage(lib,cv,ctx,vp,rawItems,pageNo,seen){
   const pt=RS,W=cv.width,H=cv.height,N=W*H;
   const data=ctx.getImageData(0,0,W,H).data;
   // 1) ink mask: dark or clearly coloured pixels
@@ -772,7 +794,7 @@ async function analysePage(lib,cv,ctx,vp,rawItems,pageNo){
   for(let i=0,j=0;i<N;i++,j+=4){const r=data[j],g=data[j+1],b=data[j+2];const l=(r*299+g*587+b*114)/1000;if(l<200||(Math.max(r,g,b)-Math.min(r,g,b)>60&&l<235))mask[i]=1}
   // 2) text items in canvas coordinates, grouped into lines
   const T=[];
-  for(const it of rawItems){if(!it.str||!it.str.trim())continue;const t=lib.Util.transform(vp.transform,it.transform);const h=Math.hypot(t[2],t[3])||8*pt;T.push({s:it.str,x:t[4],y:t[5],h,w:Math.max((it.width||0)*pt,.3*h*it.str.length*.5)})}
+  for(const it of rawItems){if(!it.str||!it.str.trim())continue;const t=lib.Util.transform(vp.transform,it.transform);const h=Math.hypot(t[2],t[3])||8*pt;if(seen&&!seen(t[4],t[5]))continue;T.push({s:it.str,x:t[4],y:t[5],h,w:Math.max((it.width||0)*pt,.3*h*it.str.length*.5)})}
   T.sort((a,b)=>a.y-b.y||a.x-b.x);
   const lines=[];
   for(const t of T){let L=null;for(let k=lines.length-1;k>=0&&k>=lines.length-6;k--){if(Math.abs(lines[k].y-t.y)<Math.max(1.5*pt,.3*t.h)){L=lines[k];break}}if(!L){L={y:t.y,items:[]};lines.push(L)}L.items.push(t)}
