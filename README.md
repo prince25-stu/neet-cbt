@@ -30,6 +30,23 @@ After every upload a **Verify & Edit Keys** screen shows each crop so a missed k
 - When a test starts you can add **extra** bank questions on top of the target: None, +5, +10, +15 or a custom number (same ⭐ ratio). The last choice is remembered per subject.
 - A main question answered wrongly comes back **3, 7 and 25 days** later (up to 10 extra per test); getting it wrong again restarts the schedule.
 
+## OMR mode (pen and paper, then scan)
+
+In the box that opens before a test, tap **Scan OMR** instead of **Start**.
+
+1. **Print** the NEET-style OMR sheet. It has 60 rows, or 80 rows when the test has more than 60 questions. You can also save it as an image.
+2. **Fill the bubbles.**
+   - Questions from today's PDF keep their PDF numbers.
+   - Extra Question Bank and revision questions take the rows after them. For example, 60 + 10 extra uses rows 61–70 of the 80-row sheet.
+   - Print the extra questions (or all of them) from the same screen.
+3. **Scan** the filled sheet with the phone camera.
+   - The four black corner squares line the photo up, even when it is tilted or upside down.
+   - Every row is shown for checking. Green rows were read; orange rows had two bubbles filled or a faint mark.
+   - You can type the answers in instead of scanning.
+4. **Submit.**
+   - Answers are checked against the keys.
+   - Remedial sub-questions are never on the sheet. They open in the app afterwards, only for the questions you got wrong.
+
 ## How the adaptive test works
 
 Main questions are shown in order. Answer a parent question **correctly** and its sub-questions (`55i`, `55ii` …) are skipped; answer it **wrongly** and they are unlocked as a remedial drill straight away. Scoring is +4 / −1 on main questions; remedial questions are reported separately.
