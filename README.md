@@ -100,3 +100,7 @@ Difficulty follows the box colour: green = **Easy**, black = **Medium**, red = *
 ## Chapterwise Practice
 
 Built-in chapter sets (Vectors in Physics, Mole Concept in Phys. Chem) are listed under **Chapterwise Practice**, separate from the Daily PDFs. They never count as "today's PDF", get no Question Bank top-up (optional extras still work), and run in the PDF's own order. After finishing, the summary has **Download Mistakes**: a PDF of every question answered wrong (remedials included) with your answer, the correct one and the difficulty.
+
+## Mistake log
+
+In practice (Daily PDFs and Chapterwise Practice, not the scheduled exam), a wrong answer asks **why** it went wrong — Conceptual knowledge, Formula yaad nahi, Formula apply karna nahi pata, Language samajh nahi aaya, Calculation error, Time zyada laga — and then **Type** a note, write a **Note** with the stylus (palm rejection once a pen is used), or **Skip**. The next question opens only after that. Reasons and notes show in Review Mistakes, as a "Galti kyun hui" breakdown on the summary, and in the Download Mistakes PDF.

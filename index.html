@@ -328,6 +328,24 @@ body.lock{overflow:hidden}
 .fb{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;font-weight:700;font-size:14px;animation:banIn .35s var(--ease)}
 .fb.ok{background:var(--ok-soft);color:var(--ok)}.fb.bad{background:var(--bad-soft);color:var(--bad)}.fb.unk{background:var(--warn-soft);color:var(--warn)}
 .fb .sp{flex:1}
+.mlog{margin-top:8px;padding:12px;border-radius:14px;background:var(--card);border:1px solid var(--line);animation:banIn .35s var(--ease)}
+#qFb.still .fb,#qFb.still .mlog{animation:none}
+.mlog h4{margin:0 0 8px;font-size:14px}
+.mlog .why{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mlog .why button,.mlog .how button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:11px;padding:9px 8px;font-weight:700;font-size:13px;text-align:left;cursor:pointer}
+.mlog .why button.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.mlog .how{display:flex;gap:6px;margin-top:10px}.mlog .how button{flex:1;text-align:center}
+.mlog textarea{width:100%;min-height:70px;margin-top:10px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:14px;resize:vertical}
+@media (max-width:620px){.mlog .why{grid-template-columns:repeat(2,1fr)}}
+#ink{position:fixed;inset:0;z-index:80;background:rgba(5,8,18,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+#ink[hidden]{display:none}
+#ink .ibox{background:var(--card);border-radius:18px;padding:12px;width:min(980px,100%);height:min(720px,100%);display:flex;flex-direction:column;gap:10px}
+#ink .itools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#ink .itools .sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent;cursor:pointer}
+#ink .itools .sw.on{border-color:var(--ink)}
+#ink canvas{flex:1;min-height:0;width:100%;background:#fff;border-radius:12px;border:1px solid var(--line);touch-action:none;cursor:crosshair}
+.rv-log{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bad-soft);font-size:14px}
+.rv-log b{color:var(--bad)}.rv-log img{display:block;max-width:100%;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:#fff}
 .fb button{border:0;border-radius:10px;padding:6px 10px;font-weight:700;font-size:13px;background:var(--card);color:var(--ink)}
 .fb button.on{background:var(--ink);color:var(--bg)}
 /* palette drawer */
@@ -576,6 +594,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
   </footer>
 </section>
 
+<div id="ink" hidden></div>
 <div class="drawer" id="pal" hidden>
   <div class="scrim" data-act="pal-close"></div>
   <aside class="dpanel" role="dialog" aria-label="Question palette">
@@ -636,7 +655,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.12.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.13.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1379,7 +1398,7 @@ async function pdfQuestions(run,extraOnly){
 /* The questions answered wrong (remedials included), with your answer and the right one under each. */
 async function pdfMistakes(run){
   const it=reviewItems(run,'wrong');if(!it.length){toast('No mistakes in this practice 🎉');return}
-  const E=it[0].E,ms=it.map(({q,a})=>Object.assign(Object.create(q),{lbl:E.label(q),note:`Your answer (${a.c}) · Correct (${q.ans??'?'}) · ${levelName(q.level,q.color)}${q.sub?' · Remedial':''}`}));
+  const E=it[0].E,ms=it.map(({q,a})=>Object.assign(Object.create(q),{lbl:E.label(q),note:`Your answer (${a.c}) · Correct (${q.ans??'?'}) · ${levelName(q.level,q.color)}${q.sub?' · Remedial':''}`,why:whyName(a.why),text:a.note||'',ink:a.ink||null}));
   return pdfQuestionList(run,ms,`Mistakes · ${ms.length} question${ms.length>1?'s':''} answered wrong`,`Mistakes ${testName(run)}.pdf`);
 }
 async function pdfQuestionList(run,ms,sub,fname){
@@ -1394,12 +1413,23 @@ async function pdfQuestionList(run,ms,sub,fname){
     const flush=async()=>{g.fillStyle='#888';g.font='17px Arial, sans-serif';g.textAlign='center';g.fillText(`Page ${pages.length+1}`,W/2,H-M+20);g.textAlign='left';pages.push(await canvasPage(c))};
     newPage();
     for(let i=0;i<ms.length;i++){const m=ms[i];busy(true,'Making PDF…',`Question ${i+1} of ${ms.length}`,(i+1)/ms.length);
-      const bmp=await createImageBitmap(m.blob);let iw=CW,ih=bmp.height*CW/bmp.width;const maxH=BOT-TOP-34;if(ih>maxH){iw*=maxH/ih;ih=maxH}
-      if(y+34+ih>BOT){if(col===0){col=1;y=TOP}else{await flush();newPage()}}
+      const bmp=await createImageBitmap(m.blob);
+      // mistake log under the question: reason + typed note (wrapped) + handwritten note
+      g.font='18px Arial, sans-serif';const lines=[];
+      if(m.why)lines.push('Galti: '+m.why);
+      for(const para of (m.text||'').split(/\n/))if(m.text){let ln='';for(const w of para.split(/\s+/)){const t=ln?ln+' '+w:w;if(g.measureText(t).width>CW-24&&ln){lines.push(ln);ln=w}else ln=t}lines.push(ln)}
+      const ink=m.ink?await createImageBitmap(m.ink):null;let kw=0,kh=0;if(ink){kw=CW-20;kh=ink.height*kw/ink.width;if(kh>300){kw*=300/kh;kh=300}}
+      const logH=lines.length||ink?16+lines.length*24+(ink?kh+10:0)+8:0;
+      let iw=CW,ih=bmp.height*CW/bmp.width;const maxH=BOT-TOP-34-logH;if(ih>maxH){iw*=maxH/ih;ih=maxH}
+      if(y+34+ih+logH>BOT){if(col===0){col=1;y=TOP}else{await flush();newPage()}}
       const x=M+col*(CW+GAP),qn='Q'+(m.lbl??m.pos);g.fillStyle='#000';g.font='bold 23px Arial, sans-serif';g.fillText(qn,x,y+22);
       if(m.note){const w=g.measureText(qn).width;g.font='17px Arial, sans-serif';g.fillStyle='#b42318';g.fillText(m.note,x+w+12,y+22)}
       else if(m.src!=='daily'){const w=g.measureText('Q'+m.pos).width;g.font='17px Arial, sans-serif';g.fillStyle='#666';let s=`${srcName(m)} · ${m.paper.name} · Q${m.orig}`;while(g.measureText(s).width>CW-w-16&&s.length>8)s=s.slice(0,-2);g.fillText(s,x+w+12,y+22)}
-      g.drawImage(bmp,x,y+32,iw,ih);bmp.close&&bmp.close();y+=32+ih+28}
+      g.drawImage(bmp,x,y+32,iw,ih);bmp.close&&bmp.close();y+=32+ih+12;
+      if(logH){g.fillStyle='#fdecec';g.fillRect(x,y,CW,logH-8);let ly=y+8;g.font='18px Arial, sans-serif';
+        lines.forEach((l,k)=>{g.fillStyle=k===0&&m.why?'#b42318':'#222';g.font=(k===0&&m.why?'bold ':'')+'18px Arial, sans-serif';g.fillText(l,x+12,ly+18);ly+=24});
+        if(ink){g.drawImage(ink,x+10,ly+4,kw,kh);ink.close&&ink.close()}y+=logH}
+      y+=16}
     await flush();
     downloadBlob(makePdf(pages),fname);busy(false);toast(`PDF saved · ${pages.length} page${pages.length>1?'s':''}`)
   }catch(e){busy(false);toast('Could not create the PDF')}
@@ -1626,7 +1656,7 @@ function qSize(){const i=(qSizeIdx()+1)%QSIZES.length;try{localStorage.setItem('
   document.querySelectorAll('.rv-card .qimg[data-w]').forEach(im=>im.style.setProperty('--qmax',QSIZES[i].f?Math.round(im.dataset.w/RS*QSIZES[i].f)+'px':'100%'));
   toast('Question size: '+QSIZES[i].n)}
 function qShow(uid,first){
-  const {run,E}=Q;run.cur=uid;run.seen[uid]=1;Q.sel=null;
+  const {run,E}=Q;run.cur=uid;run.seen[uid]=1;Q.sel=null;$('#qFb').classList.remove('still');
   const q=E.byId.get(uid);const img=$('#qImg');
   img.src=urlFor(q.blob);img.width=q.w;img.height=q.h;img.style.setProperty('--qmax',qMax(q));img.alt='Question '+E.label(q);
   const card=$('#qCard');card.classList.remove('enter');void card.offsetWidth;card.classList.add('enter');
@@ -1658,11 +1688,12 @@ function qPaint(){
   const fb=$('#qFb');
   if(!a)fb.innerHTML='';
   else if(a.ok===true)fb.innerHTML=`<div class="fb ok">${ic('check')}<span>Correct! +4</span><span class="sp"></span><span class="xs num">${fmtT(a.t)}</span></div>`;
-  else if(a.ok===false){const ch=!q.sub?E.children(q):[];fb.innerHTML=`<div class="fb bad">${ic('x')}<span>${q.ans?`Incorrect — correct answer is (${q.ans})`:'Marked incorrect'}${ch.length?` · ${ch.length} remedial unlocked`:''}</span><span class="sp"></span><span class="xs num">${fmtT(a.t)}</span></div>`}
+  else if(a.ok===false){const ch=!q.sub?E.children(q):[];fb.innerHTML=`<div class="fb bad">${ic('x')}<span>${q.ans?`Incorrect — correct answer is (${q.ans})`:'Marked incorrect'}${ch.length?` · ${ch.length} remedial unlocked`:''}</span><span class="sp"></span><span class="xs num">${fmtT(a.t)}</span></div>${logPending(run,a)?mlogHtml(a):''}`}
   else fb.innerHTML=`<div class="fb unk">${ic('alert')}<span>No answer key. How did you do?</span><span class="sp"></span><button data-act="q-self" data-v="1">I was right</button><button data-act="q-self" data-v="0">I was wrong</button></div>`;
   // actions
   const mb=$('#qMainBtn'),sk=$('#qSkip');sk.hidden=!!a;
   if(!a){mb.innerHTML='Lock Answer';mb.disabled=Q.sel==null}
+  else if(logPending(run,a)){mb.disabled=true;mb.innerHTML=a.why?'Type, Note ya Skip chuno':'Pehle galti ka reason chuno'}
   else{mb.disabled=false;const n=E.next(q.uid),nq=n&&E.byId.get(n);
     mb.innerHTML=!n?`${ic('flag')}Finish Practice`:(nq.sub&&!q.sub?`${ic('spark','f')}Start Remedial Drill`:`Next ${ic('chev')}`)}
   paintTimers();
@@ -1677,8 +1708,52 @@ function qLock(){
   run.ans[q.uid]={c:Q.sel,ok,t:run.qt[q.uid]||0,at:Date.now(),s:q.sub?1:0};
   srsOnAnswer(q,ok);vibrate(ok===false?[25,50,25]:15);save('runs',run);qPaint();
 }
+/* Mistake log: after a wrong answer in a practice, pick why it went wrong, then type a
+   note, write one with the stylus, or skip. The next question opens only after that. */
+const WHY=[['concept','Conceptual knowledge'],['formula','Formula yaad nahi'],['apply','Formula apply karna nahi pata'],['lang','Language samajh nahi aaya'],['calc','Calculation error'],['time','Time zyada laga']];
+const whyName=k=>(WHY.find(w=>w[0]===k)||[])[1]||'';
+const logOn=run=>run.kind==='paper'&&run.mode==='app'&&!run.exam;
+const logPending=(run,a)=>logOn(run)&&a&&a.ok===false&&!a.logged;
+function mlogHtml(a){
+  return `<div class="mlog"><h4>Galti kyun hui?</h4><div class="why">${WHY.map(([k,n],i)=>`<button data-act="ml-why" data-k="${k}" class="${a.why===k?'on':''}">(${'i ii iii iv v vi'.split(' ')[i]}) ${n}</button>`).join('')}</div>
+    ${a.why?(Q.typing?`<textarea id="mlText" placeholder="Apna note likho…">${esc(a.note||'')}</textarea><div class="how"><button data-act="ml-cancel">Back</button><button data-act="ml-save" style="background:var(--brand);color:#fff;border-color:var(--brand)">Save &amp; Next</button></div>`
+      :`<div class="how"><button data-act="ml-type">⌨️ Type</button><button data-act="ml-ink">✍️ Note</button><button data-act="ml-skip">Skip</button></div>`):''}</div>`}
+function mlDone(){const {run}=Q,a=run.ans[run.cur];a.logged=true;Q.typing=false;save('runs',run);qNext()}
+function mlAct(act,t){const {run}=Q,a=run.ans[run.cur];if(!a)return;$('#qFb').classList.add('still');
+  if(act==='ml-why'){a.why=t.dataset.k;save('runs',run);qPaint();return}
+  if(!a.why)return;
+  if(act==='ml-type'){Q.typing=true;qPaint();setTimeout(()=>{const x=$('#mlText');x&&x.focus()},30)}
+  else if(act==='ml-cancel'){Q.typing=false;qPaint()}
+  else if(act==='ml-save'){const v=($('#mlText').value||'').trim();if(!v){toast('Pehle note likho — ya Back dabake Skip karo');return}a.note=v;mlDone()}
+  else if(act==='ml-skip')mlDone();
+  else if(act==='ml-ink')openInk(blob=>{a.ink=blob;mlDone()});
+}
+function openInk(onSave){
+  const el=$('#ink');let color='#111',size=3,erase=false;const strokes=[];let cur=null,penSeen=false;
+  el.innerHTML=`<div class="ibox"><div class="itools"><b style="margin-right:6px">✍️ Note</b>${['#111','#1d4ed8','#dc2626','#059669'].map((c,i)=>`<span class="sw ${i?'':'on'}" data-c="${c}" style="background:${c}"></span>`).join('')}
+    <button class="btn sm ghost" data-i="erase">Eraser</button><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><span style="flex:1"></span>
+    <button class="btn sm ghost" data-i="cancel">Cancel</button><button class="btn sm pri" data-i="save">Save &amp; Next</button></div><canvas></canvas></div>`;
+  el.hidden=false;const cv=el.querySelector('canvas'),g=cv.getContext('2d');
+  const fit=()=>{const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);g.setTransform(d,0,0,d,0,0);redraw()};
+  const seg=s=>{g.strokeStyle=s.erase?'#fff':s.color;g.lineCap=g.lineJoin='round';const P=s.pts;for(let i=1;i<P.length;i++){g.lineWidth=s.size*(s.erase?6:1)*(.6+.8*(P[i][2]||.5));g.beginPath();g.moveTo(P[i-1][0],P[i-1][1]);g.lineTo(P[i][0],P[i][1]);g.stroke()}if(P.length===1){g.fillStyle=g.strokeStyle;g.beginPath();g.arc(P[0][0],P[0][1],s.size/1.5,0,7);g.fill()}};
+  const redraw=()=>{const r=cv.getBoundingClientRect();g.fillStyle='#fff';g.fillRect(0,0,r.width,r.height);strokes.forEach(seg)};
+  const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,e.pressure||.5]};
+  cv.onpointerdown=e=>{if(e.pointerType==='pen')penSeen=true;else if(penSeen&&e.pointerType==='touch')return; // palm rejection once a stylus is used
+    cv.setPointerCapture(e.pointerId);cur={color,size,erase,pts:[pt(e)]};strokes.push(cur);seg(cur)};
+  cv.onpointermove=e=>{if(!cur)return;const ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const x of ev){cur.pts.push(pt(x))}const P=cur.pts;seg({...cur,pts:P.slice(-ev.length-1)})};
+  cv.onpointerup=cv.onpointercancel=()=>{cur=null};
+  const close=()=>{el.hidden=true;el.innerHTML='';removeEventListener('resize',fit)};
+  el.onclick=async e=>{const sw=e.target.closest('.sw');if(sw){color=sw.dataset.c;erase=false;el.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===sw));el.querySelector('[data-i=erase]').classList.remove('pri');return}
+    const b=e.target.closest('[data-i]');if(!b)return;const k=b.dataset.i;
+    if(k==='erase'){erase=!erase;b.classList.toggle('pri',erase)}
+    else if(k==='undo'){strokes.pop();redraw()}else if(k==='clear'){strokes.length=0;redraw()}
+    else if(k==='cancel')close();
+    else if(k==='save'){if(!strokes.some(s=>!s.erase)){toast('Pehle kuch likho — ya Cancel karke Skip karo');return}
+      const blob=await new Promise(r=>cv.toBlob(r,'image/png'));close();onSave(blob)}};
+  addEventListener('resize',fit);requestAnimationFrame(fit);
+}
 function qSelf(v){const {run,E}=Q,a=run.ans[run.cur];if(!a)return;a.ok=v==='1';srsOnAnswer(E.byId.get(run.cur),a.ok);save('runs',run);qPaint()}
-function qNext(){const {run,E}=Q;const n=E.next(run.cur);if(n==null){qFinish(true);return}qShow(n)}
+function qNext(){const {run,E}=Q;if(logPending(run,run.ans[run.cur])){toast('Pehle galti ka reason chuno');return}Q.typing=false;const n=E.next(run.cur);if(n==null){qFinish(true);return}qShow(n)}
 function qMain(){const {run,E}=Q;if(run.mode==='exam'){const i=E.mains.findIndex(m=>m.uid===run.cur);if(i<E.mains.length-1)qShow(E.mains[i+1].uid);else qFinish(false);return}if(run.ans[run.cur])qNext();else qLock()}
 function qPrev(){const {run,E}=Q;const i=E.mains.findIndex(m=>m.uid===run.cur);if(i>0)qShow(E.mains[i-1].uid)}
 function examPaint(q,a,st){
@@ -1836,6 +1911,8 @@ function showSummary(run){
       <div class="card panel"><h3>${ic('spark','f')}Remedial drills</h3><div class="rem-grid"><div><b class="num">${s.rem.triggered}</b><span>Triggered</span></div><div><b class="num">${s.rem.attempted}</b><span>Attempted</span></div><div><b class="num" style="color:var(--ok)">${s.rem.correct}</b><span>Solved</span></div></div>
         <p class="mut sm" style="margin-top:10px">${s.rem.triggered?`Follow-ups unlock only for parent questions you missed.`:`No remedial drills were needed${run.kind==='paper'?' — nice!':'.'}`}</p></div>
     </div>
+    ${(()=>{const wr=reviewItems(run,'wrong').filter(x=>x.a.why);if(!wr.length)return'';const n=k=>wr.filter(x=>x.a.why===k).length;
+      return `<div class="card panel" style="margin-top:14px"><h3>${ic('alert')}Galti kyun hui</h3>${WHY.filter(([k])=>n(k)).sort((a,b)=>n(b[0])-n(a[0])).map(([k,l])=>`<div class="meter"><div class="mh"><span>${l}</span><span class="num">${n(k)}</span></div><div class="mt"><i style="background:linear-gradient(90deg,#ef4444,#f97316)" data-w="${pct(n(k),wr.length)}"></i></div></div>`).join('')}</div>`})()}
     <div class="sum-acts">
       <button class="btn pri" data-act="review" ${mist?'':'disabled'}>${ic('eye')}Review Mistakes (${mist})</button>
       ${p&&p.kind==='chapter'?`<button class="btn" data-act="dl-mistakes" ${mist?'':'disabled'}>${ic('download')}Download Mistakes (${mist})</button>`:''}
@@ -1865,7 +1942,7 @@ function showReview(run,mode){
       <div class="bh"><span class="qlabel ${q.sub?'sub':''}">${run.kind==='bm'?'':'Q'}${esc(E.label(q))}</span><span class="chip ${levelCls(q.level,q.color)}">${levelName(q.level,q.color)}</span>${q.sub?'<span class="chip warn">Remedial</span>':''}${q.src==='bank'?'<span class="chip">Bank</span>':q.src==='review'?'<span class="chip">Revision</span>':''}<span class="sp"></span>
         ${a?`<span class="chip ${a.ok?'ok':'bad'}">You: (${a.c})</span>`:'<span class="chip">Skipped</span>'}${q.ans?`<span class="chip ok">Answer: (${q.ans})</span>`:''}
         <button class="ibtn sm ${bm?'on':''}" data-act="rv-bm" data-uid="${q.uid}" aria-label="Bookmark">${ic('bm',bm?'f':'')}</button></div>
-      <div class="qimg-wrap" data-act="zoom-src" data-src="${urlFor(q.blob)}" style="cursor:zoom-in"><img class="qimg" loading="lazy" src="${urlFor(q.blob)}" width="${q.w}" height="${q.h}" data-w="${q.w}" style="--qmax:${qMax(q)}" alt="Question"></div></div>`}).join(''):`<div class="card empty">${ic('check')}<div>Nothing here.</div></div>`}
+      <div class="qimg-wrap" data-act="zoom-src" data-src="${urlFor(q.blob)}" style="cursor:zoom-in"><img class="qimg" loading="lazy" src="${urlFor(q.blob)}" width="${q.w}" height="${q.h}" data-w="${q.w}" style="--qmax:${qMax(q)}" alt="Question"></div>${a&&(a.why||a.note||a.ink)?`<div class="rv-log">${a.why?`<b>Galti: ${esc(whyName(a.why))}</b>`:''}${a.note?`<div style="margin-top:4px;white-space:pre-wrap">${esc(a.note)}</div>`:''}${a.ink?`<img src="${urlFor(a.ink)}" alt="Note">`:''}</div>`:''}</div>`}).join(''):`<div class="card empty">${ic('check')}<div>Nothing here.</div></div>`}
   </div>`;
   el.hidden=false;el.scrollTop=0;document.body.classList.add('lock');
 }
@@ -1939,6 +2016,7 @@ document.addEventListener('click',async e=>{
     case 'q-main':qMain();break;
     case 'q-skip':if(Q&&Q.run.mode==='exam')qPrev();else qNext();break;
     case 'q-self':qSelf(t.dataset.v);break;
+    case 'ml-why':case 'ml-type':case 'ml-cancel':case 'ml-save':case 'ml-skip':case 'ml-ink':if(Q)mlAct(act,t);break;
     case 'q-bm':toggleBookmark();break;
     case 'q-zoom':openZoom($('#qImg').src);break;
     case 'q-size':qSize();break;
@@ -1989,7 +2067,7 @@ $('#fileIn').addEventListener('change',e=>handleFile(e.target.files[0]));
 ['dragleave','drop'].forEach(ev=>document.addEventListener(ev,e=>{const d=$('#drop');d&&d.classList.remove('on')}));
 document.addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();if(S.tab==='sched'){uploadKind='sched';uploadSubject='neet'}else if(S.tab==='bank'){uploadKind='bank';uploadSubject=S.bankSub}else{if(S.tab!=='chem')S.tab='phy';uploadKind='daily';uploadSubject=S.tab}handleFile(e.dataTransfer.files[0])});
 document.addEventListener('keydown',e=>{
-  if(!Q||$('#quiz').hidden||!$('#modal').hidden||!$('#zoom').hidden||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
+  if(!Q||$('#quiz').hidden||!$('#modal').hidden||!$('#zoom').hidden||!$('#ink').hidden||/INPUT|TEXTAREA/.test(document.activeElement.tagName))return;
   if(e.key==='Escape'&&!$('#pal').hidden){$('#pal').hidden=true;return}
   if(/^[1-4]$/.test(e.key))qSelect(+e.key);
   else if(e.key==='Enter'){e.preventDefault();qMain()}
