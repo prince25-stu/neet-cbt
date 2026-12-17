@@ -84,7 +84,7 @@ Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` 
 
 ## Notes app (`notes/`)
 
-A separate handwritten-notes app, like GoodNotes. Open `<your Pages URL>/notes/` and install it from the browser menu ("Add to Home screen"); it works offline and keeps its notebooks on the device.
+A separate handwritten-notes app, like GoodNotes. Open it with the **Notes** button (pen icon on phones) at the top of the test app, or open `<your Pages URL>/notes/` and install it from the browser menu ("Add to Home screen"); it works offline and keeps its notebooks on the device.
 
 - **Pages**: grid, big grid, dots, ruled, Cornell or plain, in six paper colours, with 10 page borders (simple, double, rounded, dashed, dotted, corners, washi tape, frame, scallop) in any colour. Pages scroll one below another; pinch to zoom.
 - **Pen**: fineliner, fountain (pressure) or ballpoint, any colour, thickness 0.5–14 with a live preview; three quick colours and three quick thicknesses on the toolbar.
