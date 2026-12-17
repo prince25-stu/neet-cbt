@@ -1,5 +1,5 @@
 // Offline cache for the app shell. Bump VERSION (with APP_VERSION in index.html) on every release.
-const VERSION='daily-test-1.19.0';
+const VERSION='daily-test-1.20.0';
 const FILES=['./','index.html','manifest.webmanifest','pdf.min.js','pdf.worker.min.js','icon-192.png','icon-512.png','icon-maskable-512.png','builtin/mole-concept.pdf','builtin/vectors.pdf','builtin/vectors-questions.pdf'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==VERSION).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
