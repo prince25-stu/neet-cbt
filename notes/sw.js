@@ -1,6 +1,6 @@
 // Offline cache for Phaedra Notes. Bump VERSION (with NOTES_VERSION in index.html) on every release.
-const VERSION='notes-1.0.0';
-const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png'];
+const VERSION='notes-1.1.0';
+const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','fonts/PatrickHand.woff2','fonts/Kalam.woff2','fonts/Caveat.woff2','fonts/DancingScript.woff2','fonts/Pacifico.woff2','fonts/LilitaOne.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('notes-')&&x!==VERSION).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
