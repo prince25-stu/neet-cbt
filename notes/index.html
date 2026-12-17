@@ -10,6 +10,12 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Phaedra Notes</title>
 <style>
+@font-face{font-family:"Patrick Hand";src:url(fonts/PatrickHand.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Kalam";src:url(fonts/Kalam.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Caveat";src:url(fonts/Caveat.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Dancing Script";src:url(fonts/DancingScript.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Pacifico";src:url(fonts/Pacifico.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Lilita One";src:url(fonts/LilitaOne.woff2) format("woff2");font-display:swap}
 :root{--pri:#6c72d9;--pri2:#5157c4;--ink:#25232e;--mut:#7b7a88;--line:#e6e4ee;--bg:#f4f2f8;--card:#fff;--desk:#e9e6ef;--pink:#e0559c}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
@@ -148,7 +154,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
    pens with thickness, bubble & brush heading pens, highlighter, eraser, lasso,
    auto shapes and a handwriting corrector (smoothing + Neat). Everything stays
    on this device (IndexedDB). */
-const NOTES_VERSION='1.0.0';
+const NOTES_VERSION='1.1.0';
 const W=1000,H=1414,GAP=40; // one page in page units (A4 ratio); gap between pages
 const $=s=>document.querySelector(s);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -176,11 +182,11 @@ const IC={
 };
 /* ---------------- settings ---------------- */
 const DEF={tool:'pen',
-  pen:{type:'fine',colors:['#25232e','#2f5fd0','#d62f3c'],ci:0,sizes:[1.6,2.6,4.2],si:1},
-  head:{style:'bubble',colors:['#c2187a','#e0559c','#6a4bd6'],ci:0,sizes:[9,14,22],si:1,o:'#2a2233'},
+  pen:{type:'fine',font:'Patrick Hand',colors:['#25232e','#2f5fd0','#d62f3c'],ci:0,sizes:[1.6,2.6,4.2],si:1},
+  head:{style:'bubble',font:'Pacifico',colors:['#c2187a','#e0559c','#6a4bd6'],ci:0,sizes:[9,14,22],si:1,o:'#2a2233'},
   hl:{colors:['#f6a3cf','#ffe066','#a8e6a1'],ci:0,sizes:[14,22,34],si:1,straight:true},
   eraser:{sizes:[6,14,30],si:1,whole:false},
-  stab:5,holdShape:true,shapeMode:false,stylusOnly:false,penSeen:false,autoNeat:false};
+  stab:5,holdShape:true,shapeMode:false,stylusOnly:false,penSeen:false,autoNeat:false,toText:true};
 let S;try{S=JSON.parse(localStorage.getItem('pn.settings')||'null')}catch(_){}
 S=Object.assign(structuredClone(DEF),S||{});for(const k of ['pen','head','hl','eraser'])S[k]=Object.assign(structuredClone(DEF[k]),S[k]||{});
 const saveS=()=>{try{localStorage.setItem('pn.settings',JSON.stringify(S))}catch(_){}};
@@ -200,7 +206,7 @@ const DB=(()=>{let dbp=null;const open=()=>dbp||(dbp=new Promise((res,rej)=>{con
   const tx=async(st,mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(st,mode);const s=t.objectStore(st);const r=fn(s);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})};
   return{all:st=>tx(st,'readonly',s=>s.getAll()),get:(st,k)=>tx(st,'readonly',s=>s.get(k)),put:(st,v)=>tx(st,'readwrite',s=>s.put(v)),del:(st,k)=>tx(st,'readwrite',s=>s.delete(k))}})();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
-const pageRec=p=>({id:p.id,book:p.book,tpl:p.tpl,strokes:p.strokes.map(s=>{const o={t:s.t,c:s.c,w:s.w,v:s.v,p:s.p};if(s.fx){o.fx=s.fx;o.o=s.o}if(s.sh)o.sh=1;if(s.n)o.n=1;return o})});
+const pageRec=p=>({id:p.id,book:p.book,tpl:p.tpl,strokes:p.strokes.map(s=>{const o={t:s.t,c:s.c,w:s.w,v:s.v,p:s.p};if(s.fx){o.fx=s.fx;o.o=s.o}if(s.sh)o.sh=1;if(s.n)o.n=1;if(s.t==='text'){o.s=s.s;o.f=s.f}return o})});
 
 /* ---------------- stroke geometry ----------------
    A stroke: {t:'pen'|'head'|'hl', c:colour, w:size, v:1 when its width varies, fx:'bubble'|'b3d', o:outline,
@@ -240,14 +246,15 @@ function drawBubbles(ctx,list){if(!list.length)return;
   for(const s of list){ctx.fillStyle=s.c;fill2(ctx,sPath(s,0))}
   for(const s of list){if(s.w<6)continue;ctx.save();ctx.clip(sPath(s,0));const d=-s.w*.17;ctx.translate(d,d);ctx.strokeStyle='rgba(255,255,255,.55)';ctx.lineWidth=s.w*.14;ctx.lineCap=ctx.lineJoin='round';ctx.stroke(cacheGet(s,'l',()=>linePath(s.p)));ctx.restore()}}
 function drawStroke(ctx,s){
+  if(s.t==='text')return drawText(ctx,s);
   if(s.t==='hl'){ctx.save();ctx.globalAlpha=.6;ctx.globalCompositeOperation='multiply';ctx.strokeStyle=s.c;ctx.lineWidth=s.w;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke(sPath(s));ctx.restore();return}
   if(s.v){ctx.fillStyle=s.c;fill2(ctx,sPath(s));return}
   ctx.strokeStyle=s.c;ctx.lineWidth=s.w;ctx.lineCap=ctx.lineJoin='round';ctx.stroke(sPath(s))}
 // highlighter first (under the ink), then bubble headings, then everything else in order
 function drawStrokes(ctx,list,skip){
   for(const s of list)if(s.t==='hl'&&!(skip&&skip.has(s)))drawStroke(ctx,s);
-  drawBubbles(ctx,list.filter(s=>s.fx&&!(skip&&skip.has(s))));
-  for(const s of list)if(s.t!=='hl'&&!s.fx&&!(skip&&skip.has(s)))drawStroke(ctx,s)}
+  drawBubbles(ctx,list.filter(s=>s.fx&&s.t!=='text'&&!(skip&&skip.has(s))));
+  for(const s of list)if(s.t!=='hl'&&(!s.fx||s.t==='text')&&!(skip&&skip.has(s)))drawStroke(ctx,s)}
 
 /* ---------------- paper: ruling + border ---------------- */
 function drawPaper(c,tpl,z){
@@ -295,6 +302,7 @@ const dirty=new Set();let saveT=null;
 function markDirty(pg){dirty.add(pg);book.updated=Date.now();clearTimeout(saveT);saveT=setTimeout(flush,500)}
 async function flush(){clearTimeout(saveT);const L=[...dirty];dirty.clear();for(const p of L)await DB.put('pages',pageRec(p)).catch(e=>toast('Could not save: '+e.message));if(book)await DB.put('books',book).catch(()=>{})}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&book){flush();saveThumb()}});
+window.addEventListener('pagehide',()=>{if(book)flush()});
 function snap(pg){undo.push({pg,st:pg.strokes});redo.length=0;if(undo.length>300)undo.shift();updUndo()}
 function doUndo(){const u=undo.pop();if(!u)return;redo.push({pg:u.pg,st:u.pg.strokes});u.pg.strokes=u.st;markDirty(u.pg);clearSel();render();updUndo()}
 function doRedo(){const u=redo.pop();if(!u)return;undo.push({pg:u.pg,st:u.pg.strokes});u.pg.strokes=u.st;markDirty(u.pg);clearSel();render();updUndo()}
@@ -505,15 +513,76 @@ function neatList(pg,list){if(!list.length)return null;INK_G=neatG(pg);
     for(let j=0;j<n;j++){const f=n>1?j/(n-1):0,w=s.p[Math.min(m-1,Math.round(f*(m-1)))*3+2];p.push(o.pts[j][0],o.pts[j][1],w)}
     res.set(s,{...s,p:new Float32Array(p),n:1})});
   return res}
+/* ---------------- Neat → typed handwriting font ----------------
+   Each written line is read by a handwriting recogniser and replaced by text in a neat
+   handwriting font, sitting on the grid / ruled lines. A text item is {t:'text', s:string,
+   f:font, c, w, p:[box corners]} — its box (p) carries its place and size, so the lasso,
+   eraser, undo and export treat it like ink. Headings keep their bubble style. */
+const TEXT_FONTS=[['Patrick Hand','Neat print'],['Kalam','Handwriting'],['Caveat','Casual'],['Dancing Script','Cursive']];
+const HEAD_FONTS=[['Pacifico','Bubbly script'],['Dancing Script','Cursive'],['Lilita One','Bold'],['Caveat','Brush']];
+const ASC=.82,DESC=.26; // text box = font size × (ASC + DESC); baseline at ASC
+const fontCss=(f,size)=>`${f==='Dancing Script'?'700 ':f==='Caveat'?'500 ':''}${size}px "${f}"`;
+const tBox=s=>({x0:s.p[0],y0:s.p[1],x1:s.p[3],y1:s.p[4]});
+function drawText(ctx,s){const b=tBox(s),size=(b.y1-b.y0)/(ASC+DESC);if(size<=0)return;ctx.save();ctx.font=fontCss(s.f,size);ctx.textBaseline='alphabetic';
+  const tw=ctx.measureText(s.s).width,bw=b.x1-b.x0;ctx.translate(b.x0,b.y0+size*ASC);if(tw>0&&Math.abs(tw-bw)>.5)ctx.scale(bw/tw,1);
+  if(s.fx){ctx.lineJoin='round';ctx.miterLimit=2;const o1=size*.2,o2=size*.11;
+    if(s.fx==='b3d'){ctx.save();ctx.translate(size*.07,size*.07);ctx.lineWidth=o1;ctx.strokeStyle=s.o;ctx.strokeText(s.s,0,0);ctx.fillStyle=s.o;ctx.fillText(s.s,0,0);ctx.restore()}
+    ctx.lineWidth=o1;ctx.strokeStyle=s.o;ctx.strokeText(s.s,0,0);ctx.lineWidth=o2;ctx.strokeStyle='#fff';ctx.strokeText(s.s,0,0)}
+  ctx.fillStyle=s.c;ctx.fillText(s.s,0,0);ctx.restore()}
+const mctx2=document.createElement('canvas').getContext('2d');
+function makeText(str,font,size,x0,base,st){mctx2.font=fontCss(font,size);const w=Math.max(4,mctx2.measureText(str).width);
+  const y0=base-size*ASC,y1=base+size*DESC;const o={t:'text',s:str,f:font,c:st.c,w:size*.5,v:0,p:new Float32Array([x0,y0,0,x0+w,y1,0])};if(st.fx){o.fx=st.fx;o.o=st.o}return o}
+// written lines: strokes whose heights overlap, split where the gap is wider than a few letters
+function inkBox(s){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const p=s.p;for(let i=0;i<p.length;i+=3){if(p[i]<x0)x0=p[i];if(p[i]>x1)x1=p[i];if(p[i+1]<y0)y0=p[i+1];if(p[i+1]>y1)y1=p[i+1]}return{x0,y0,x1,y1,cy:(y0+y1)/2,h:y1-y0}}
+function lineGroups(list){const it=list.map(s=>({s,b:inkBox(s)}));if(!it.length)return[];
+  const hs=it.map(t=>t.b.h).sort((a,b)=>a-b),mh=Math.max(8,hs[hs.length>>1]);
+  const lines=[];for(const t of it.sort((a,b)=>a.b.cy-b.b.cy)){
+    const L=lines.find(L=>{const ov=Math.min(L.y1,t.b.y1)-Math.max(L.y0,t.b.y0);return ov>.4*Math.min(L.y1-L.y0||1,t.b.h||1)||Math.abs(t.b.cy-L.cy)<mh*.55});
+    if(L){L.m.push(t);L.y0=Math.min(L.y0,t.b.y0);L.y1=Math.max(L.y1,t.b.y1);L.cy=(L.y0+L.y1)/2}else lines.push({m:[t],y0:t.b.y0,y1:t.b.y1,cy:t.b.cy})}
+  const out=[];for(const L of lines){L.m.sort((a,b)=>a.b.x0-b.b.x0);let g=[L.m[0]],x1=L.m[0].b.x1;const lh=Math.max(mh,(L.y1-L.y0)*.6);
+    for(const t of L.m.slice(1)){if(t.b.x0-x1>lh*3){out.push(g);g=[]}g.push(t);x1=Math.max(x1,t.b.x1)}out.push(g)}
+  return out.map(g=>g.map(t=>t.s))}
+// recogniser: the browser's own (offline, where it exists), else Google's handwriting service (needs internet; only the pen lines are sent)
+let hwr=null;
+async function recognize(strokes){const B=strokes.map(inkBox),x0=Math.min(...B.map(b=>b.x0)),y0=Math.min(...B.map(b=>b.y0)),x1=Math.max(...B.map(b=>b.x1)),y1=Math.max(...B.map(b=>b.y1));
+  let t=0;const ink=strokes.map(s=>{const xs=[],ys=[],ts=[],p=s.p,n=p.length/3,st=Math.max(1,Math.floor(n/80));for(let k=0;k<n;k+=st){xs.push(Math.round(p[k*3]-x0));ys.push(Math.round(p[k*3+1]-y0));ts.push(t+=8)}t+=120;return[xs,ys,ts]});
+  if(navigator.createHandwritingRecognizer){try{hwr=hwr||await navigator.createHandwritingRecognizer({languages:['en']});const d=hwr.startDrawing({recognitionType:'text'});
+    for(const [xs,ys,ts] of ink){const k=new HandwritingStroke();xs.forEach((x,i)=>k.addPoint({x,y:ys[i],t:ts[i]}));d.addStroke(k)}const r=await d.getPrediction();d.clear&&d.clear();if(r&&r[0]&&r[0].text)return r[0].text.trim()}catch(_){hwr=null}}
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),7000);
+  try{const r=await fetch('https://inputtools.google.com/request?ime=handwriting&app=mobilesearch&cs=1&oe=UTF-8',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({options:'enable_pre_space',requests:[{writing_guide:{writing_area_width:Math.round(x1-x0+20),writing_area_height:Math.round(y1-y0+20)},ink,language:'en'}]})});
+    const j=await r.json();if(j[0]!=='SUCCESS')throw new Error('no result');const c=j[1]&&j[1][0]&&j[1][0][1];return c&&c[0]?String(c[0]).trim():''}
+  finally{clearTimeout(tm)}}
+// where the text sits: its baseline on the nearest grid / ruled line, size rounded so lines look even
+function placeLine(pg,strokes,head){const P=[];for(const s of strokes)for(let k=0;k<s.p.length;k+=6)P.push(s.p[k+1]);P.sort((a,b)=>a-b);const q=f=>P[Math.min(P.length-1,Math.floor(f*P.length))];
+  const B=strokes.map(inkBox),x0=Math.min(...B.map(b=>b.x0)),top=Math.min(...B.map(b=>b.y0)),bot=Math.max(...B.map(b=>b.y1));
+  let base=head?bot-(bot-top)*.12:q(.86),size=head?(bot-top)*.95:Math.max(10,(base-q(.04))*1.3);
+  const T=pg.tpl.paper;let step=0,off=0;if(T==='grid'||T==='dots'){step=25;off=18}else if(T==='grid-lg'){step=50;off=43}else if(T==='lines'||T==='cornell'){step=34;off=T==='cornell'?150:130}
+  if(step){if(!head){const rows=Math.max(1,Math.round(size/(step*.95)));size=Math.min(size,rows*step*.95);if(size<step*.7)size=step*.8}base=off+Math.round((base-off)/step)*step}
+  size=Math.round(size/2)*2;return{x0,base,size}}
+const tried=new WeakSet();let busy=false,warned=false;
+// convert these strokes of a page (null = not possible, e.g. offline)
+async function convertStrokes(pg,list){const groups=lineGroups(list);let done=0,failed=false;
+  for(const g of groups){g.forEach(s=>tried.add(s));const head=g[0].t==='head';let str='';
+    try{str=await recognize(g)}catch(e){failed=true;break}
+    if(!str||g.some(s=>!pg.strokes.includes(s)))continue; // written over / erased meanwhile
+    const {x0,base,size}=placeLine(pg,g,head),st={c:g[0].c};if(head&&g[0].fx){st.fx=g[0].fx;st.o=g[0].o}
+    await document.fonts.load(fontCss(head?S.head.font:S.pen.font,size)).catch(()=>{});
+    const txt=makeText(str,head?S.head.font:S.pen.font,size,x0,base,st);const set=new Set(g);
+    snap(pg);let put=false;pg.strokes=pg.strokes.flatMap(s=>set.has(s)?(put?[]:(put=true,[txt])):[s]);markDirty(pg);done++;render()}
+  return failed?null:done}
 let neatT=null;
-function autoNeat(){clearTimeout(neatT);if(!S.autoNeat)return;neatT=setTimeout(()=>{if(cur)return autoNeat();
-  for(const pg of pages){const L=pg.strokes.filter(s=>s.t==='pen'&&!s.n&&!s.sh);if(!L.length)continue;const r=neatList(pg,L);if(!r||!r.size)continue;snap(pg);pg.strokes=pg.strokes.map(s=>r.get(s)||s);markDirty(pg)}
-  render()},1100)}
+function autoNeat(){clearTimeout(neatT);if(!S.autoNeat)return;neatT=setTimeout(async()=>{if(cur||busy)return autoNeat();busy=true;
+  try{for(const pg of pages){const L=pg.strokes.filter(s=>(s.t==='pen'||(s.t==='head'&&S.toText))&&!s.n&&!s.sh&&!tried.has(s));if(!L.length)continue;
+    if(S.toText){const r=await convertStrokes(pg,L);if(r!==null)continue;if(!warned){warned=true;toast('No internet — writing tidied instead of typed font',3000)}}
+    const P=L.filter(s=>s.t==='pen'&&pg.strokes.includes(s));const r=neatList(pg,P);if(!r||!r.size)continue;snap(pg);pg.strokes=pg.strokes.map(s=>r.get(s)||s);markDirty(pg)}}
+  finally{busy=false}render()},1100)}
 
 /* ---------------- eraser ---------------- */
 function eraseAt(pg,x0,y0,x1,y1,r){let ch=false;const out=[];
   for(const s of pg.strokes){const b=sBox(s),pad=r;
     if(Math.max(x0,x1)<b.x0-pad||Math.min(x0,x1)>b.x1+pad||Math.max(y0,y1)<b.y0-pad||Math.min(y0,y1)>b.y1+pad){out.push(s);continue}
+    if(s.t==='text'){const b=tBox(s),n=Math.max(1,Math.ceil(Math.hypot(x1-x0,y1-y0)/Math.max(1,r/2)));let hit=false;for(let k=0;k<=n&&!hit;k++){const x=x0+(x1-x0)*k/n,y=y0+(y1-y0)*k/n;hit=x>b.x0-r&&x<b.x1+r&&y>b.y0-r&&y<b.y1+r}if(hit)ch=true;else out.push(s);continue}
     const p=s.p,n=p.length/3,hit=new Uint8Array(n);let any=false;
     const dx=x1-x0,dy=y1-y0,ll=dx*dx+dy*dy;
     for(let k=0;k<n;k++){const px=p[k*3],py=p[k*3+1],rr=r+p[k*3+2]/2*(s.fx?1.3:1);let t=ll?((px-x0)*dx+(py-y0)*dy)/ll:0;t=clamp(t,0,1);const ex=x0+dx*t-px,ey=y0+dy*t-py;if(ex*ex+ey*ey<=rr*rr){hit[k]=1;any=true}}
@@ -546,6 +615,8 @@ function placeSelBar(){const e=$('#selBar');if(!sel){return}if(sel.drag){e.style
 $('#selBar').addEventListener('click',e=>{const a=e.target.closest('button')?.dataset.a;if(!a||!sel)return;const pg=pages[sel.i];
   if(a==='del'){snap(pg);pg.strokes=pg.strokes.filter(s=>!sel.set.has(s));markDirty(pg);clearSel()}
   else if(a==='dup'){snap(pg);const L=[...sel.set].map(s=>{const p=s.p.slice();for(let j=0;j<p.length;j+=3){p[j]+=24;p[j+1]+=24}return{...s,p}});pg.strokes=pg.strokes.concat(L);markDirty(pg);setSel(sel.i,new Set(L))}
+  else if(a==='neat'&&S.toText){const L=[...sel.set].filter(s=>(s.t==='pen'||s.t==='head')&&!s.sh);if(!L.length)return toast('Select some writing first');const i=sel.i;clearSel();toast('Converting to neat font…');
+    convertStrokes(pg,L).then(r=>{if(r===null){const P=L.filter(s=>s.t==='pen'&&pg.strokes.includes(s));const m=neatList(pg,P);if(m&&m.size){snap(pg);pg.strokes=pg.strokes.map(s=>m.get(s)||s);markDirty(pg);render()}toast('No internet — writing tidied instead',3000)}else toast(r?'Converted ✨':'Could not read that writing')})}
   else if(a==='neat'){const L=[...sel.set].filter(s=>s.t!=='hl'&&!s.fx&&!s.sh).map(s=>({...s,n:0}));const orig=[...sel.set].filter(s=>s.t!=='hl'&&!s.fx&&!s.sh);
     if(!L.length)return toast('Neat works on pen writing');const r=neatList(pg,L);const m=new Map();orig.forEach((s,k)=>m.set(s,r&&r.get(L[k])||{...s,p:smoothP(s.p),n:1}));
     replaceSel(s=>m.get(s)||s);toast('Writing tidied ✨')}
@@ -617,7 +688,7 @@ function moveTool(e){const ce=e.getCoalescedEvents&&e.getCoalescedEvents(),evs=c
     else{const b=sel.b,w=b.x1-b.x0,h=b.y1-b.y0;sel.k=clamp(((r.x-b.x0-sel.dx)+(r.y-b.y0-sel.dy))/(w+h),.2,6)}
     drawLive()}}
 function endTool(cancel){clearTimeout(holdT);const a=act;act=null;mode=null;
-  if(cur){if(!cancel){const s=finishStroke();const pg=pages[cur.i];snap(pg);pg.strokes=pg.strokes.concat([s]);markDirty(pg);if(s.t==='pen')autoNeat()}cur=null;cL.classList.remove('hl');render();return}
+  if(cur){if(!cancel){const s=finishStroke();const pg=pages[cur.i];snap(pg);pg.strokes=pg.strokes.concat([s]);markDirty(pg);if(s.t==='pen'||s.t==='head')autoNeat()}cur=null;cL.classList.remove('hl');render();return}
   if(erase){const pg=pages[erase.i];if(cancel)pg.strokes=erase.before;else if(erase.changed){undo.push({pg,st:erase.before});redo.length=0;updUndo();markDirty(pg)}erase=null;render();return}
   if(lasso){if(cancel){lasso=null;drawLive()}else finishLasso();return}
   if(sel&&sel.drag){commitSel();return}}
@@ -638,7 +709,7 @@ function buildTbar(){const t=S.tool,o=S[t];let h='';
 $('#tbar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=S.tool;
   if(b.dataset.t){const k=b.dataset.t;if(k===t&&k!=='lasso'){openToolPop(b);return}S.tool=k;if(k!=='lasso')clearSel();saveS();buildTbar();if(k==='lasso')toast('Draw a loop around writing to select it');return}
   if(b.dataset.x==='shape'){S.shapeMode=!S.shapeMode;saveS();buildTbar();toast(S.shapeMode?'Shape mode on: lines, circles, boxes come out clean':'Shape mode off (tip: hold the pen still at the end of a stroke to snap one shape)');return}
-  if(b.dataset.x==='neat'){S.autoNeat=!S.autoNeat;saveS();buildTbar();toast(S.autoNeat?'Neat handwriting on ✨ — writing is tidied after a pause':'Neat handwriting off');if(S.autoNeat)autoNeat();return}
+  if(b.dataset.x==='neat'){S.autoNeat=!S.autoNeat;saveS();buildTbar();toast(S.autoNeat?(S.toText?'Neat on ✨ — after a pause your writing turns into neat font text':'Neat on ✨ — writing is tidied after a pause'):'Neat handwriting off');if(S.autoNeat)autoNeat();return}
   if(b.dataset.c!=null){const i=+b.dataset.c;if(S[t].ci===i){openColorPop(b,t==='hl'?HL_COLORS:PEN_COLORS,S[t].colors[i],c=>{S[t].colors[i]=c;saveS();buildTbar()})}else{S[t].ci=i;saveS();buildTbar()}return}
   if(b.dataset.w!=null){const i=+b.dataset.w;if(S[t].si===i&&t!=='eraser')openToolPop($(`#tbar [data-t=${t}]`));else{S[t].si=i;saveS();buildTbar()}}});
 
@@ -666,7 +737,7 @@ function openToolPop(anchor){const t=S.tool,o=S[t];let h='';
   if(t==='head'&&(o.style==='bubble'||o.style==='b3d'))h+=`<h3>Outline colour</h3><div data-o>${swHtml(OUTLINE_COLORS,o.o)}</div>`;
   if(t==='hl')h+=tg('straight',o.straight,'Straight highlighter','Straightens a roughly straight swipe');
   if(t==='pen'||t==='head')h+=`<h3>Handwriting corrector</h3><div class="row"><span style="font-size:13px">Smoothing</span><input type="range" min="0" max="10" step="1" value="${S.stab}" data-r="stab"><span class="v">${S.stab}</span></div>
-    ${t==='pen'?tg('autoNeat',S.autoNeat,'✨ Neat handwriting','After a pause: smooth strokes, even letter size, straight lines, even spacing'):''}${tg('holdShape',S.holdShape,'Hold to snap shape','Draw, then keep the pen still → clean line / circle / box')}`;
+    ${tg('autoNeat',S.autoNeat,'✨ Neat handwriting','After a pause your writing is tidied')}${tg('toText',S.toText,'Neat → typed font','Neat turns each written line into text in a neat handwriting font (reads your writing online; offline it is only tidied)')}${S.toText?`<h3>${t==='pen'?'Text font':'Heading font'}</h3><div class="chips">${(t==='pen'?TEXT_FONTS:HEAD_FONTS).map(([f,n])=>chip('font',f,o.font)+`<span style='font:${fontCss(f,f==='Pacifico'||f==='Lilita One'?14:18).replace(/\d+px/,m=>m)}'>${n}</span></button>`).join('')}</div>`:''}${tg('holdShape',S.holdShape,'Hold to snap shape','Draw, then keep the pen still → clean line / circle / box')}`;
   const p=openPop(anchor,h);const prev=p.querySelector('canvas.prev');
   const redrawPrev=()=>{if(!prev)return;const r=prev.getBoundingClientRect(),d=devicePixelRatio||1;prev.width=r.width*d;prev.height=r.height*d;const c=prev.getContext('2d');c.setTransform(d,0,0,d,0,0);
     const sc=t==='pen'?2.2:t==='head'?.9:.9;c.scale(sc,sc);const Wd=r.width/sc,Hd=r.height/sc;
@@ -676,7 +747,7 @@ function openToolPop(anchor){const t=S.tool,o=S[t];let h='';
   requestAnimationFrame(redrawPrev);
   p.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;o[k]=k==='si'?+v:v;saveS();buildTbar();openToolPop(anchor)});
   p.querySelectorAll('[data-r]').forEach(r=>r.oninput=()=>{const v=+r.value;r.nextElementSibling.textContent=v;if(r.dataset.r==='size')o.sizes[o.si]=v;else S.stab=v;saveS();buildTbar();redrawPrev()});
-  p.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const k=b.dataset.tg;if(k in o)o[k]=!o[k];else S[k]=!S[k];b.classList.toggle('on');saveS();buildTbar();if(k==='autoNeat'&&S.autoNeat)autoNeat()});
+  p.querySelectorAll('[data-tg]').forEach(b=>b.onclick=()=>{const k=b.dataset.tg;if(k in o)o[k]=!o[k];else S[k]=!S[k];b.classList.toggle('on');saveS();buildTbar();if(k==='autoNeat'&&S.autoNeat)autoNeat();if(k==='toText')openToolPop(anchor)});
   const oWrap=p.querySelector('[data-o]');
   p.querySelectorAll('.sws').forEach(g=>{if(oWrap&&oWrap.contains(g))wireSw(g,c=>{o.o=c;saveS();buildTbar();redrawPrev()});else wireSw(g,c=>{o.colors[o.ci]=c;saveS();buildTbar();redrawPrev()})});
   const cl=p.querySelector('[data-act=clear]');if(cl)cl.onclick=()=>{const pg=pages[curPage()];if(!pg.strokes.length)return closePop();snap(pg);pg.strokes=[];markDirty(pg);closePop();render();toast('Page cleared — Undo brings it back')}}
@@ -770,6 +841,7 @@ function helpSheet(){openPop(null,`<h2>How to use ✍️</h2><div style="font-si
   <p>Everything is saved on this device automatically.</p></div><div class="btns"><button class="btn pri" onclick="closePop()">Got it</button></div>`,'sheet')}
 
 /* ---------------- boot ---------------- */
+document.fonts&&document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{if(book)render()});
 loadLib();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
