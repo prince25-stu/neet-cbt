@@ -695,7 +695,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.25.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.25.1',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1032,9 +1032,10 @@ let uploadKind='daily';
 function pickFile(kind){uploadKind=kind||'daily';uploadSubject=uploadKind==='bank'?S.bankSub:uploadKind==='sched'?'neet':(S.tab==='chem'?'chem':'phy');$('#fileIn').value='';$('#fileIn').click()}
 /* Built-in PDFs: shipped with the app, added on first launch (and again after a reset),
    and they cannot be deleted. */
-const BUILTINS=[{id:'builtin-mole',name:'Mole Concept',subject:'chem',kind:'chapter',file:'builtin/mole-concept.pdf'},
-  {id:'builtin-sbc',name:'Some Basic Concepts of Chemistry',subject:'chem',kind:'chapter',file:'builtin/some-basic-concepts.pdf'},
+const BUILTINS=[{id:'builtin-sbc',name:'Some Basic Concepts of Chemistry',subject:'chem',kind:'chapter',file:'builtin/some-basic-concepts.pdf'},
   {id:'builtin-vectors',name:'Vectors',subject:'phy',kind:'chapter',file:'builtin/vectors.pdf',download:'builtin/vectors-questions.pdf'}];
+// built-ins taken out of the app: removed from every device like a deleted PDF (past results and bookmarks stay)
+const RETIRED_BUILTINS=['builtin-mole'];
 let builtinBusy=false;
 const builtinDl=p=>p.builtin&&(BUILTINS.find(b=>b.id===p.id)||{}).download;
 async function downloadBuiltin(id){const b=BUILTINS.find(x=>x.id===id);if(!b||!b.download)return;
@@ -1042,7 +1043,12 @@ async function downloadBuiltin(id){const b=BUILTINS.find(x=>x.id===id);if(!b||!b
   catch(e){toast('Could not download — connect to the internet once and try again',3000)}}
 async function ensureBuiltins(){
   if(builtinBusy)return;builtinBusy=true;
-  try{for(const b of BUILTINS){const ex=S.papers.find(p=>p.id===b.id);
+  try{for(const id of RETIRED_BUILTINS){const p=S.papers.find(x=>x.id===id);if(!p)continue;
+      S.papers=S.papers.filter(x=>x!==p);await DB.del('papers',p.id);if(p.fileId)await DB.del('files',p.fileId);
+      for(const r of S.srs.filter(r=>r.id.startsWith(p.id+':'))){S.srs=S.srs.filter(x=>x!==r);DB.del('srs',r.id)}
+      for(const r of S.runs.filter(r=>r.paperId===p.id&&r.status==='active')){S.runs=S.runs.filter(x=>x!==r);DB.del('runs',r.id)}
+      if(!$('#verify')||$('#verify').hidden)render()}
+    for(const b of BUILTINS){const ex=S.papers.find(p=>p.id===b.id);
     if(ex){if(ex.kind!==b.kind){ex.kind=b.kind;await save('papers',ex);render()}continue}
     let blob;try{const r=await fetch(b.file);if(!r.ok)continue;blob=await r.blob()}catch(e){continue}
     const file=new File([blob],b.name+'.pdf',{type:'application/pdf'});
