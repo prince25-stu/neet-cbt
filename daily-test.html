@@ -698,7 +698,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.19.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.20.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1799,24 +1799,31 @@ const INK_G=46,INK_TOP=46,INK_MARGIN=56; // ruled page: line gap, first line, re
 function alignInk(strokes,start=0,st=null){const live=!!st; // start>0: only strokes from there on (live align), each line to its nearest rule
   const G=INK_G,pts=s=>s.pts;const box=s=>{let y0=1e9,y1=-1e9,x0=1e9,x1=-1e9;for(const [x,y] of s.pts){if(y<y0)y0=y;if(y>y1)y1=y;if(x<x0)x0=x;if(x>x1)x1=x}return{x0,x1,y0,y1,cy:(y0+y1)/2}};
   // snapped shapes and tall drawings (figures, diagrams) stay where they are
-  const ink=strokes.map((s,i)=>({s,i,b:box(s)})).filter(x=>x.i>=start&&!x.s.erase&&!x.s.shape&&x.b.y1-x.b.y0<G*1.6).sort((a,b)=>a.b.cy-b.b.cy);
-  const lines=[];
-  for(const it of ink){const L=lines.find(L=>{const ov=Math.min(L.y1,it.b.y1)-Math.max(L.y0,it.b.y0);return ov>.35*Math.min(L.y1-L.y0||1,it.b.y1-it.b.y0||1)||Math.abs(it.b.cy-L.cy)<G*.45});
+  const ink=strokes.map((s,i)=>({s,i,b:box(s)})).filter(x=>x.i>=start&&!x.s.erase&&!x.s.shape&&!x.s.stay&&x.b.y1-x.b.y0<G*1.6);
+  // a fraction moves as one piece, placed by its bar
+  const units=inkFracs(ink,G),inU=new Set(units.flatMap(u=>u.m.map(t=>t.i)));
+  const els=[...ink.filter(t=>!inU.has(t.i)),...units.map(u=>({u,b:{y0:u.by-6,y1:u.by+6,cy:u.by}}))].sort((a,b)=>a.b.cy-b.b.cy);
+  const lines=[],tiny=it=>!it.u&&it.b.y1-it.b.y0<G*.25&&it.b.x1-it.b.x0<G*.8; // dots, arrow heads, small powers/subscripts…
+  for(const it of els.filter(it=>!tiny(it)).concat(els.filter(tiny))){
+    if(tiny(it)&&lines.length){let best=null,d=1e9;for(const L of lines){const dd=it.b.cy<L.y0?L.y0-it.b.cy:it.b.cy>L.y1?it.b.cy-L.y1:0;if(dd<d){d=dd;best=L}}if(d<G*.6){best.items.push(it);continue}} // …belong to the writing next to them
+    const L=lines.find(L=>{const ov=Math.min(L.y1,it.b.y1)-Math.max(L.y0,it.b.y0);return ov>.35*Math.min(L.y1-L.y0||1,it.b.y1-it.b.y0||1)||Math.abs(it.b.cy-L.cy)<G*.45});
     if(L){L.items.push(it);L.y0=Math.min(L.y0,it.b.y0);L.y1=Math.max(L.y1,it.b.y1);L.cy=(L.cy*(L.items.length-1)+it.b.cy)/L.items.length}else lines.push({items:[it],y0:it.b.y0,y1:it.b.y1,cy:it.b.cy})}
   // eraser strokes follow the line they touch
   strokes.forEach((s,i)=>{if(!s.erase||i<start)return;const b=box(s);let best=null,d=1e9;for(const L of lines){const dd=Math.abs(L.cy-b.cy);if(dd<d){d=dd;best=L}}if(best)best.items.push({s,i,b,er:1})});
   lines.sort((a,b)=>a.cy-b.cy);let lastK=0;const out=strokes.slice();
-  for(const L of lines){const P=[];for(const it of L.items)if(!it.er)for(const p of it.s.pts)P.push(p);if(!P.length)continue;
-    const x0=Math.min(...P.map(p=>p[0])),mx=P.reduce((a,p)=>a+p[0],0)/P.length,my=P.reduce((a,p)=>a+p[1],0)/P.length;
-    let sxx=0,sxy=0;for(const [x,y] of P){sxx+=(x-mx)**2;sxy+=(x-mx)*(y-my)}let k=sxx>0?sxy/sxx:0;k=Math.max(-.35,Math.min(.35,k));
-    if(live&&Math.max(...P.map(p=>p[0]))-x0<G*3)k=0; // a few letters: too short to judge the slope
-    const ys=P.map(([x,y])=>y-k*(x-mx)).sort((a,b)=>a-b),q=f=>ys[Math.min(ys.length-1,Math.floor(f*ys.length))];
-    const base=q(.86),top=q(.04),h=Math.max(1,base-top),sc=h>G*.78?G*.72/h:1;
+  for(const L of lines){const U=L.items.filter(it=>it.u).map(it=>it.u);L.items=L.items.filter(it=>!it.u);
+    const P=[];for(const it of L.items)if(!it.er)for(const p of it.s.pts)P.push(p);const PU=U.flatMap(u=>u.m.flatMap(t=>t.s.pts));if(!P.length&&!PU.length)continue;
+    const PA=P.length?P:PU,x0=Math.min(...P.concat(PU).map(p=>p[0])),mx=PA.reduce((a,p)=>a+p[0],0)/PA.length,my=PA.reduce((a,p)=>a+p[1],0)/PA.length;
+    let sxx=0,sxy=0;for(const [x,y] of (P.length?P:[])){sxx+=(x-mx)**2;sxy+=(x-mx)*(y-my)}let k=sxx>0?sxy/sxx:0;k=Math.max(-.35,Math.min(.35,k));
+    if(live&&Math.max(...PA.map(p=>p[0]))-x0<G*3)k=0; // a few letters: too short to judge the slope
+    const ys=PA.map(([x,y])=>y-k*(x-mx)).sort((a,b)=>a-b),q=f=>ys[Math.min(ys.length-1,Math.floor(f*ys.length))];
+    const base=P.length?q(.86):Math.max(...U.map(u=>u.by))+G*.17,top=P.length?q(.04):base,h=Math.max(1,base-top),sc=h>G*.78?G*.72/h:1;
     let line=Math.max(1,Math.round((base-INK_TOP)/G));if(!live){if(line<=lastK)line=lastK+1;lastK=line}
-    else{const xe=Math.max(...P.map(p=>p[0]));// carrying on to the right of the last bit written → same line
+    else{const xe=Math.max(...P.concat(PU).map(p=>p[0]));// carrying on to the right of the last bit written → same line
       if(st.k&&x0>st.x1-G&&x0<st.x1+G*6&&Math.abs(line-st.k)<=1)line=st.k;st.k=line;st.x1=xe}
     const T=INK_TOP+line*G-6;
     for(const it of L.items)out[it.i]={...it.s,pts:it.s.pts.map(([x,y,pr])=>{const yy=y-k*(x-mx);return[x0+(x-x0)*sc,T+(yy-base)*sc,pr]})};
+    for(const u of U){const cx=x0+(u.cx-x0)*sc,cy=T+(u.by-k*(u.cx-mx)-base)*sc;for(const t of u.m)out[t.i]={...t.s,pts:t.s.pts.map(([x,y,pr])=>[cx+(x-u.cx),cy+(y-u.by),pr])}} // not squeezed, not tilted
   }
   return out;
 }
@@ -1855,39 +1862,60 @@ function inkShape(P){
 /* Neat (handwriting corrector): smooths the shake out of each stroke, evens the pen
    pressure, stands slanted writing up straighter and brings every line of writing to the
    same letter size. Only strokes not yet tidied are touched (shapes and erasing never). */
+/* Maths in handwriting: a fraction = a flat bar with writing just above and just below it.
+   items: [{i,b:{x0,x1,y0,y1}}] → [{by,cx,m:[items]}]; these are moved as one rigid piece. */
+function inkFracs(items,G){const used=new Set(),units=[];
+  const bars=items.filter(t=>{const w=t.b.x1-t.b.x0,h=t.b.y1-t.b.y0;return w>=G*.3&&w>2.2*h+4&&h<G*.3}).sort((a,b)=>(b.b.x1-b.b.x0)-(a.b.x1-a.b.x0)); // widest bar first
+  for(const bar of bars){if(used.has(bar.i))continue;const by=(bar.b.y0+bar.b.y1)/2,xa=bar.b.x0-4,xb=bar.b.x1+4,up=[],dn=[];
+    for(const t of items){if(t===bar||used.has(t.i))continue;const cx=(t.b.x0+t.b.x1)/2;if(cx<xa||cx>xb)continue;
+      if(t.b.y1-t.b.y0<G*.2)continue; // arrow heads, dots: not a numerator
+      if(t.b.y1<=by+3&&by-t.b.y1<G*.45&&by-t.b.y0<G*1.3)up.push(t);else if(t.b.y0>=by-3&&t.b.y0-by<G*.45&&t.b.y1-by<G*1.3)dn.push(t)}
+    if(up.length&&dn.length){const m=[bar,...up,...dn];m.forEach(t=>used.add(t.i));units.push({by,cx:(bar.b.x0+bar.b.x1)/2,m})}}
+  return units}
 const NEAT_LEAN=-.2; // dx/dy: tops lean about 11° to the right
 function neatInk(strokes,st={}){ // st remembers the writer's size between calls (per page)
   const G=INK_G,todo=strokes.map((s,i)=>({s,i})).filter(x=>!x.s.neat&&!x.s.erase&&!x.s.shape);if(!todo.length)return strokes;
   const out=strokes.slice();
-  const smooth=P=>{if(P.length<4)return P;let Q=[P[0]];for(let i=1;i<P.length;i++){const a=Q[Q.length-1],b=P[i];if(Math.hypot(b[0]-a[0],b[1]-a[1])>=1.5)Q.push(b)}if(Q.length<4)return P;
+  const smooth=P=>{if(P.length<2)return P;let Q=[P[0]];for(let i=1;i<P.length;i++){const a=Q[Q.length-1],b=P[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<1.5)continue;const n=Math.ceil(d/2);for(let j=1;j<=n;j++)Q.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n,b[2]])}if(Q.length<4)return P;
     for(let pass=0;pass<3;pass++)Q=Q.map((p,i)=>i===0||i===Q.length-1?p:[(Q[i-1][0]+2*p[0]+Q[i+1][0])/4,(Q[i-1][1]+2*p[1]+Q[i+1][1])/4,p[2]]);return Q};
   const box=P=>{let y0=1e9,y1=-1e9,x0=1e9,x1=-1e9;for(const [x,y] of P){if(y<y0)y0=y;if(y>y1)y1=y;if(x<x0)x0=x;if(x>x1)x1=x}return{x0,x1,y0,y1,cy:(y0+y1)/2,h:y1-y0}};
   const items=todo.map(t=>({...t,P:smooth(t.s.pts).map(([x,y])=>[x,y,.55])})).map(t=>({...t,b:box(t.P)})).filter(t=>t.b.h<G*1.6);
-  // group into written lines
-  const lines=[];for(const it of items.sort((a,b)=>a.b.cy-b.b.cy)){const L=lines.find(L=>Math.abs(L.cy-it.b.cy)<G*.5);if(L){L.items.push(it);L.cy=(L.cy*(L.items.length-1)+it.b.cy)/L.items.length}else lines.push({cy:it.b.cy,items:[it]})}
-  for(const L of lines){const P=L.items.flatMap(t=>t.P);
+  // a bar (and what is under it) written below something already on the page — e.g. the line and the 2 of ½
+  // after a pause — is part of that, so it is only smoothed, never moved
+  const old=strokes.map((s,i)=>({s,i})).filter(x=>x.s.neat&&!x.s.erase).map(x=>box(x.s.pts));
+  for(const t of items){const w=t.b.x1-t.b.x0;if(!(w>=G*.3&&w>2.2*t.b.h+4&&t.b.h<G*.3))continue;const by=t.b.cy;
+    if(old.some(o=>{const cx=(o.x0+o.x1)/2;return cx>t.b.x0-4&&cx<t.b.x1+4&&o.y1<=by+3&&by-o.y1<G*.45})){for(const x of todo){const it=items.find(y=>y.i===x.i);out[x.i]={...x.s,neat:true,stay:true,pts:it?it.P:x.s.pts}}return out}}
+  // fractions become one rigid piece; group the rest into written lines
+  const units=inkFracs(items,G),inU=new Set(units.flatMap(u=>u.m.map(t=>t.i)));
+  const els=[...items.filter(t=>!inU.has(t.i)),...units.map(u=>({u,b:{cy:u.by}}))];
+  const lines=[];for(const it of els.sort((a,b)=>a.b.cy-b.b.cy)){const L=lines.find(L=>Math.abs(L.cy-it.b.cy)<G*.5);if(L){L.items.push(it);L.cy=(L.cy*(L.items.length-1)+it.b.cy)/L.items.length}else lines.push({cy:it.b.cy,items:[it]})}
+  for(const L of lines){const U=L.items.filter(t=>t.u).map(t=>t.u);L.items=L.items.filter(t=>!t.u);const P=L.items.flatMap(t=>t.P);
+    const all=[...L.items,...U.flatMap(u=>u.m)];
     // slant from the near-vertical pieces of the strokes
     let sw=0,sl=0;for(const t of L.items)for(let i=1;i<t.P.length;i++){const dx=t.P[i][0]-t.P[i-1][0],dy=t.P[i][1]-t.P[i-1][1];if(Math.abs(dy)>2*Math.abs(dx)&&Math.abs(dy)>.5){const w=Math.abs(dy);sw+=w;sl+=w*(dx/dy)}}
     const slant=sw?Math.max(-.5,Math.min(.5,sl/sw)):0;
-    const ys=P.map(p=>p[1]).sort((a,b)=>a-b),q=f=>ys[Math.min(ys.length-1,Math.floor(f*ys.length))],base=q(.86);
+    const ys=P.map(p=>p[1]).sort((a,b)=>a-b),q=f=>ys[Math.min(ys.length-1,Math.floor(f*ys.length))],base=ys.length?q(.86):Math.max(...U.map(u=>u.by))+G*.17/(st.sc||1); // only a fraction: its bar sits half a letter above the line
     // letter size = the band where most of the ink lies (sampled evenly along the strokes, so tall l / g tails count little)
     const ev=[];for(const t of L.items)for(let i=1;i<t.P.length;i++){const a=t.P[i-1],b=t.P[i],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/2));for(let j=0;j<n;j++)ev.push(a[1]+(b[1]-a[1])*j/n)}
     ev.sort((a,b)=>a-b);const eq=f=>ev[Math.min(ev.length-1,Math.floor(f*ev.length))],core=ev.length>8?eq(.8)-eq(.2):0;
     // separate letters: the small ones (o, n, a…) form the biggest group of similar heights — that is the letter size
-    const hs=L.items.map(t=>t.b.h).filter(h=>h>3);let xh=0;if(hs.length>=3){hs.sort((a,b)=>a-b);const lo=hs[Math.floor(hs.length*.25)],C=hs.filter(h=>h>=lo*.6&&h<=lo*1.4);xh=C[C.length>>1]}
+    const hs=L.items.filter(t=>t.b.h>Math.max(3,G*.12)&&Math.abs(t.b.y1-base)<t.b.h*.35+3).map(t=>t.b.h); // powers, subscripts and marks don't count
+    let xh=0;if(hs.length>=3){hs.sort((a,b)=>a-b);const lo=hs[Math.floor(hs.length*.25)],C=hs.filter(h=>h>=lo*.6&&h<=lo*1.4);xh=C[C.length>>1]}
     const own=xh>4?Math.max(.55,Math.min(1.8,G*.34/xh)):core>=4&&ev.length>=24?Math.max(.55,Math.min(1.8,G*.27/core)):0;
     // a tiny bit (a dot, a dash, one short stroke) takes the size used so far instead of guessing its own
     const sc=own||st.sc||1;if(own)st.sc=own;
-    const x0=Math.min(...P.map(p=>p[0]));
+    const x0=Math.min(...all.flatMap(t=>t.P.map(p=>p[0])));
+    const F=(x,y)=>{const xs=x-(slant-NEAT_LEAN)*(y-base);return[x0+(xs-x0)*sc,base+(y-base)*sc]};
     for(const t of L.items){
       // a small letter much smaller or bigger than its neighbours is evened out a little (around its own foot)
-      const h=t.b.h,f=xh&&h>3&&h<xh*1.4?Math.max(.7,Math.min(1.5,Math.pow(xh/h,.85))):1,fx=(t.b.x0+t.b.x1)/2,fy=t.b.y1;
+      const h=t.b.h,f=xh&&h>xh*.5&&h<xh*1.4&&Math.abs(t.b.y1-base)<xh*.35&&t.b.y0<=base-xh*.55?Math.max(.7,Math.min(1.5,Math.pow(xh/h,.85))):1,fx=(t.b.x0+t.b.x1)/2,fy=t.b.y1;
       // every line gets the same gentle forward lean, like neat cursive
-      t.N=t.P.map(([x,y,pr])=>{x=fx+(x-fx)*f;y=fy+(y-fy)*f;const xs=x-(slant-NEAT_LEAN)*(y-base);return[x0+(xs-x0)*sc,base+(y-base)*sc,pr]})}
+      t.N=t.P.map(([x,y,pr])=>{x=fx+(x-fx)*f;y=fy+(y-fy)*f;return[...F(x,y),pr]})}
+    for(const u of U){const [cx,cy]=F(u.cx,u.by);for(const t of u.m)t.N=t.P.map(([x,y,pr])=>[cx+(x-u.cx)*sc,cy+(y-u.by)*sc,pr])} // a fraction keeps its shape
     // even spacing: letters close together, one fixed space between words
-    const tx=G*.34,cl=[];for(const t of L.items.map(t=>({t,b:box(t.N)})).sort((a,b)=>a.b.x0-b.b.x0)){const c=cl[cl.length-1];if(c&&t.b.x0<c.x1+1){c.m.push(t.t);c.x1=Math.max(c.x1,t.b.x1)}else cl.push({m:[t.t],x0:t.b.x0,x1:t.b.x1})}
+    const tx=G*.34,cl=[];for(const t of all.map(t=>({t,b:box(t.N)})).sort((a,b)=>a.b.x0-b.b.x0)){const c=cl[cl.length-1];if(c&&t.b.x0<c.x1+1){c.m.push(t.t);c.x1=Math.max(c.x1,t.b.x1)}else cl.push({m:[t.t],x0:t.b.x0,x1:t.b.x1})}
     const gaps=cl.slice(1).map((c,k)=>c.x0-cl[k].x1),mg=gaps.slice().sort((a,b)=>a-b)[gaps.length>>1]||0,wordGap=Math.max(tx*.75,mg*2.5);
-    let shift=0;cl.forEach((c,k)=>{if(k){const gap=gaps[k-1],want=gap>wordGap?tx*1.1:tx*.25;shift+=want-gap}c.dx=shift});
+    let shift=0;cl.forEach((c,k)=>{if(k){const gap=gaps[k-1],want=gap>wordGap?tx*1.1:Math.max(tx*.15,Math.min(tx*.6,gap));shift+=want-gap}c.dx=shift}); // only too-wide or touching letters are fixed
     for(const c of cl)for(const t of c.m)out[t.i]={...t.s,neat:true,pts:t.N.map(([x,y,pr])=>[x+c.dx,y,pr])};
   }
   for(const t of todo)if(!out[t.i].neat)out[t.i]={...out[t.i],neat:true};
