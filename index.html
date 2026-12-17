@@ -384,6 +384,10 @@ body.lock{overflow:hidden}
 #ink .ipage{isolation:isolate}#ink .ipage .hlc{pointer-events:none;mix-blend-mode:multiply}#ink.dk .ipage .hlc{mix-blend-mode:screen} /* highlights sit under the question and the pen: multiply keeps dark letters dark (screen does the same on the dark page) */
 #ink .ipage .pen{cursor:crosshair}
 #ink .ipage .tail{pointer-events:none}
+.bnote{margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--brand) 9%,var(--card));border:1px solid var(--line);font-size:14px}
+.bnote h4{margin:0 0 4px;font-size:13px;color:var(--brand)}.bnote .bn-t{white-space:pre-wrap}.bnote img{display:block;max-width:100%;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:#fff}
+.bnote textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit;background:var(--card);color:var(--ink);box-sizing:border-box}
+[data-theme=dark] .bnote img{filter:invert(.92) hue-rotate(180deg)}[data-theme=dark].orig .bnote img{filter:none}
 .rv-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rv-acts button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px;cursor:pointer}.rv-acts button.pri{background:var(--brand);border-color:var(--brand);color:#fff}
 .rv-ed .why{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.rv-ed .why button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 8px;font-weight:700;font-size:12.5px;text-align:left;cursor:pointer}.rv-ed .why button.on{background:var(--bad);border-color:var(--bad);color:#fff}
 .rv-ed textarea{width:100%;min-height:90px;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit;background:var(--card);color:var(--ink);box-sizing:border-box}
@@ -628,6 +632,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
         </div>
         <div class="qsrc" id="qSrc"></div>
         <div class="qimg-wrap q" data-act="q-zoom"><img class="qimg" id="qImg" alt="Question" draggable="false"></div>
+        <div id="qBn"></div>
       </article>
     </div>
   </div>
@@ -703,7 +708,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.28.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.29.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1748,7 +1753,10 @@ function qPaint(){
   const {run,E}=Q,q=E.byId.get(run.cur),a=run.ans[q.uid];
   const lab=$('#qLabel');lab.textContent=(run.kind==='bm'?'':'Q')+E.label(q);lab.classList.toggle('sub',!!q.sub);$('#qSrc').innerHTML=srcText(q);
   const lv=$('#qLevel');lv.textContent=levelName(q.level,q.color);lv.className='chip '+levelCls(q.level,q.color);
-  const hb=$('#qHint'),pn=run.mode==='exam'||run.exam?[]:pastNotes(q.uid,run);hb.hidden=!pn.length;hb.title=pn.length?`Mera note (${pn.length}) — jab ye question pehle galat hua tha`:'';
+  const ex0=run.mode==='exam'||run.exam,bk=ex0?null:S.bookmarks.find(x=>x.id===bmIdFor(q)),bkN=!!(bk&&(bk.note||bk.ink));
+  const hb=$('#qHint'),pn=ex0?[]:pastNotes(q.uid,run),nh=pn.length+(bkN?1:0);hb.hidden=!nh;hb.title=nh?`Mera note (${nh})`:'';
+  // a bookmarked question gets its own note; a note already written stays hidden until you answer (💡 shows it as a hint)
+  if(!Q.openAt)Q.openAt=Date.now();$('#qBn').innerHTML=bk&&(a||!bkN||(bk.noteAt||0)>=Q.openAt)?bnHtml(bk):''; // written in this practice → stays visible
   const bm=isBookmarked(q);const bb=$('#qBm');bb.classList.toggle('on',bm);bb.innerHTML=ic('bm',bm?'f':'');
   syncOrigBtn();
   // progress
@@ -1769,7 +1777,7 @@ function qPaint(){
   else if(a.ok===false){const ch=!q.sub?E.children(q):[];fb.innerHTML=`<div class="fb bad">${ic('x')}<span>${q.ans?`Incorrect — correct answer is (${q.ans})`:'Marked incorrect'}${ch.length?` · ${ch.length} remedial unlocked`:''}</span><span class="sp"></span><span class="xs num">${fmtT(a.t)}</span></div>${logPending(run,a)?mlogHtml(a):''}`}
   else fb.innerHTML=`<div class="fb unk">${ic('alert')}<span>No answer key. How did you do?</span><span class="sp"></span><button data-act="q-self" data-v="1">I was right</button><button data-act="q-self" data-v="0">I was wrong</button></div>`;
   // actions
-  const mb=$('#qMainBtn'),sk=$('#qSkip');sk.hidden=!!a;const bk=$('#qBack');bk.hidden=false;bk.disabled=!prevUid();
+  const mb=$('#qMainBtn'),sk=$('#qSkip');sk.hidden=!!a;const pbk=$('#qBack');pbk.hidden=false;pbk.disabled=!prevUid();
   if(!a){mb.innerHTML='Lock Answer';mb.disabled=Q.sel==null}
   else if(logPending(run,a)){mb.disabled=true;mb.innerHTML=a.why?'Type, Note ya Skip chuno':'Pehle galti ka reason chuno'}
   else{mb.disabled=false;const n=E.next(q.uid),nq=n&&E.byId.get(n);
@@ -1793,8 +1801,8 @@ function qLock(){
 const noteAt=(r,a)=>a.at||r.created||r.started||0;
 function pastNotes(key,skip){const out=[];for(const r of S.runs){if(r===skip||!r.ans)continue;const a=r.ans[key];if(a&&(a.note||a.ink||a.why))out.push({r,a})}
   return out.filter(x=>x.a.note||x.a.ink).sort((x,y)=>noteAt(y.r,y.a)-noteAt(x.r,x.a))}
-function showHint(){const {run,E}=Q,q=E.byId.get(run.cur);const L=pastNotes(q.uid,run);if(!L.length)return;
-  modal({title:'💡 Mera note',body:`<div class="hintl">${L.map(({r,a})=>`<div class="rv-log"><div class="xs" style="opacity:.7">${noteAt(r,a)?esc(new Date(noteAt(r,a)).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})):''}${a.c?` · aapka answer tha (${a.c})`:''}</div>${a.why?`<b>Galti: ${esc(whyName(a.why))}</b>`:''}${a.note?`<div style="margin-top:4px;white-space:pre-wrap">${esc(a.note)}</div>`:''}${a.ink?`<img src="${urlFor(a.ink)}" alt="Note">`:''}</div>`).join('')}</div><div class="xs" style="margin-top:8px;opacity:.7">Badalna ho to: us test ka Result → Review Mistakes → ⌨️ Edit text / ✍️ Edit note</div>`,actions:[{label:'OK',value:true,cls:'pri'}],dismiss:true})}
+function showHint(){const {run,E}=Q,q=E.byId.get(run.cur);const L=pastNotes(q.uid,run);const bk=S.bookmarks.find(x=>x.id===bmIdFor(q));if(bk&&(bk.note||bk.ink))L.unshift({r:{},a:{note:bk.note,ink:bk.ink,bm:1,at:bk.noteAt||bk.added}});if(!L.length)return;
+  modal({title:'💡 Mera note',body:`<div class="hintl">${L.map(({r,a})=>`<div class="rv-log"><div class="xs" style="opacity:.7">${noteAt(r,a)?esc(new Date(noteAt(r,a)).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})):''}${a.bm?' · ★ Bookmark note':''}${a.c?` · aapka answer tha (${a.c})`:''}</div>${a.why?`<b>Galti: ${esc(whyName(a.why))}</b>`:''}${a.note?`<div style="margin-top:4px;white-space:pre-wrap">${esc(a.note)}</div>`:''}${a.ink?`<img src="${urlFor(a.ink)}" alt="Note">`:''}</div>`).join('')}</div><div class="xs" style="margin-top:8px;opacity:.7">Badalna ho to: us test ka Result → Review Mistakes → ⌨️ Edit text / ✍️ Edit note</div>`,actions:[{label:'OK',value:true,cls:'pri'}],dismiss:true})}
 const WHY=[['concept','Conceptual knowledge'],['formula','Formula yaad nahi'],['apply','Formula apply karna nahi pata'],['lang','Language samajh nahi aaya'],['calc','Calculation error'],['time','Time zyada laga']];
 const whyName=k=>(WHY.find(w=>w[0]===k)||[])[1]||'';
 const logOn=run=>run.kind==='paper'&&run.mode==='app'&&!run.exam;
@@ -2356,11 +2364,28 @@ function isBookmarked(q){const id=bmIdFor(q);return S.bookmarks.some(b=>b.id===i
 async function toggleBookmark(){
   const {run,E}=Q,q=E.byId.get(run.cur),id=bmIdFor(q);
   const ex=S.bookmarks.find(b=>b.id===id);
-  if(ex){S.bookmarks=S.bookmarks.filter(b=>b!==ex);await DB.del('bookmarks',id);toast('Removed from bookmarks')}
+  if(ex){if((ex.note||ex.ink)&&!await modal({title:'Remove bookmark?',body:'Iska bookmark note bhi hat jayega.',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Remove',value:true,cls:'danger'}],dismiss:false}))return;
+    S.bookmarks=S.bookmarks.filter(b=>b!==ex);await DB.del('bookmarks',id);toast('Removed from bookmarks')}
   else{const b=bmRecord(q,run.subject);
     S.bookmarks.push(b);await save('bookmarks',b);toast('Saved to bookmarks ★');vibrate(10)}
   qPaint();
 }
+/* Bookmark notes: like the mistake notes — type, write, or write on the question — kept on the bookmark itself */
+let bnEdit=null;
+function bnHtml(b){const id=esc(b.id);
+  if(bnEdit===b.id)return `<div class="bnote"><h4>★ Bookmark note</h4><textarea id="bnText" placeholder="Is question ke baare mein note…">${esc(b.note||'')}</textarea><div class="rv-acts"><button data-act="bn-cancel">Cancel</button><button data-act="bn-save" data-id="${id}" class="pri">Save</button></div></div>`;
+  return `<div class="bnote"><h4>★ Bookmark note</h4>${b.note?`<div class="bn-t">${esc(b.note)}</div>`:''}${b.ink?`<img src="${urlFor(b.ink)}" alt="Bookmark note">`:''}
+    <div class="rv-acts"><button data-act="bn-type" data-id="${id}">⌨️ ${b.note?'Edit text':'Type'}</button><button data-act="bn-ink" data-id="${id}">✍️ ${b.ink?'Edit note':'Note'}</button>${b.ink?`<button data-act="bn-del" data-id="${id}">🗑 Note</button>`:`<button data-act="bn-inkq" data-id="${id}">🖼️ Note with Question</button>`}</div></div>`}
+async function bnAct(act,t){const id=t.dataset.id||bnEdit,b=S.bookmarks.find(x=>x.id===id);
+  const rf=()=>{if(Q&&!$('#quiz').hidden)qPaint();else{const y=scrollY;render();scrollTo(0,y)}};
+  if(act==='bn-cancel'){bnEdit=null;return rf()}
+  if(!b)return;
+  if(act==='bn-type'){bnEdit=id;rf();setTimeout(()=>{const x=$('#bnText');x&&x.focus()},30)}
+  else if(act==='bn-save'){const v=($('#bnText').value||'').trim();if(v)b.note=v;else delete b.note;b.noteAt=Date.now();bnEdit=null;await save('bookmarks',b);rf();toast('Note saved ✓')}
+  else if(act==='bn-del'){if(!await modal({title:'Delete this handwritten note?',body:'The typed note stays.',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Delete',value:true,cls:'danger'}],dismiss:false}))return;
+    delete b.ink;delete b.inkPen;delete b.inkData;delete b.inkQ;await save('bookmarks',b);rf();toast('Note deleted')}
+  else{const wq=act==='bn-inkq'||(b.ink&&b.inkQ);
+    openInk(async(blob,pen,data)=>{b.ink=blob;b.inkPen=pen;b.inkData=data;if(wq)b.inkQ=true;else delete b.inkQ;b.noteAt=Date.now();await save('bookmarks',b);rf();toast('Note saved ✓')},{...(wq?{q:b.blob}:{}),...(b.inkData?{init:b.inkData}:{})})}}
 function bmList(){return S.bookmarks.filter(b=>S.bmFilter==='all'||b.subject===S.bmFilter).sort((a,b)=>b.added-a.added)}
 function bookmarksView(){
   const all=S.bookmarks,list=bmList(),act=S.runs.find(r=>r.kind==='bm'&&r.status==='active');
@@ -2373,6 +2398,7 @@ function bookmarksView(){
   ${list.length?`<div class="bgrid">${list.map((b,i)=>`<div class="card bcard" style="animation-delay:${Math.min(i,12)*30}ms">
     <div class="bh"><b>Q${esc(b.label)}</b><span class="chip ${b.subject}">${SUBJ[b.subject]?.short||''}</span><span class="chip ${levelCls(b.level,b.color)}">${levelName(b.level,b.color)}</span><span class="sp"></span><span class="xs mut">${fmtDay(b.date,{day:'numeric',month:'short'})}</span></div>
     <div class="qimg-wrap thumb" data-act="zoom-bm" data-id="${esc(b.id)}"><img class="qimg" loading="lazy" src="${urlFor(b.blob)}" width="${b.w}" height="${b.h}" alt="Bookmarked question ${esc(b.label)}"></div>
+    ${bnHtml(b)}
     <div class="bf"><button class="btn sm soft" data-act="bm-reveal" data-id="${esc(b.id)}">${ic('eye')}<span>Show answer</span></button><span class="sp"></span><button class="ibtn sm" data-act="bm-remove" data-id="${esc(b.id)}" title="Remove bookmark" aria-label="Remove bookmark">${ic('trash')}</button></div>
   </div>`).join('')}</div>`:`<div class="card empty">${ic('bm')}<div>No bookmarks yet. Tap the ribbon on any question during a test to save it here.</div></div>`}`;
 }
@@ -2464,7 +2490,8 @@ function showReview(run,mode){
 async function reviewBookmark(uid){
   const run=lastSummaryRun,E=makeEngine(run),q=E&&E.byId.get(uid);if(!q)return;
   const id=uid,ex=S.bookmarks.find(b=>b.id===id);
-  if(ex){S.bookmarks=S.bookmarks.filter(b=>b!==ex);await DB.del('bookmarks',id);toast('Removed from bookmarks')}
+  if(ex){if((ex.note||ex.ink)&&!await modal({title:'Remove bookmark?',body:'Iska bookmark note bhi hat jayega.',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Remove',value:true,cls:'danger'}],dismiss:false}))return;
+    S.bookmarks=S.bookmarks.filter(b=>b!==ex);await DB.del('bookmarks',id);toast('Removed from bookmarks')}
   else{const b=bmRecord(q,run.subject);S.bookmarks.push(b);await save('bookmarks',b);toast('Saved to bookmarks ★')}
   const y=$('#review').scrollTop;showReview(run);$('#review').scrollTop=y;
 }
@@ -2535,6 +2562,7 @@ document.addEventListener('click',async e=>{
     case 'ml-why':case 'ml-type':case 'ml-cancel':case 'ml-save':case 'ml-skip':case 'ml-ink':case 'ml-inkq':if(Q)mlAct(act,t);break;
     case 'q-bm':toggleBookmark();break;
     case 'q-hint':showHint();break;
+    case 'bn-type':case 'bn-save':case 'bn-cancel':case 'bn-del':case 'bn-ink':case 'bn-inkq':bnAct(act,t);break;
     case 'full':toggleFull();break;
     case 'q-zoom':openZoom($('#qImg').src);break;
     case 'q-size':qSize();break;
@@ -2569,7 +2597,7 @@ document.addEventListener('click',async e=>{
     case 'bank-sub':S.bankSub=t.dataset.f;render();break;
     case 'bank-star':{const p=S.papers.find(x=>x.id===id);if(!p)break;p.starred=!p.starred;save('papers',p);render();toast(p.starred?'Starred ⭐':'Unstarred');break}
     case 'bm-practice':startBookmarks();break;
-    case 'bm-remove':{const ok=await modal({title:'Remove bookmark?',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Remove',value:true,cls:'danger'}],dismiss:false});if(!ok)break;S.bookmarks=S.bookmarks.filter(b=>b.id!==id);DB.del('bookmarks',id);render();toast('Bookmark removed');break}
+    case 'bm-remove':{const bb=S.bookmarks.find(x=>x.id===id);const ok=await modal({title:'Remove bookmark?',body:bb&&(bb.note||bb.ink)?'Iska bookmark note bhi hat jayega.':'',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Remove',value:true,cls:'danger'}],dismiss:false});if(!ok)break;S.bookmarks=S.bookmarks.filter(b=>b.id!==id);DB.del('bookmarks',id);render();toast('Bookmark removed');break}
     case 'bm-reveal':{const b=S.bookmarks.find(x=>x.id===id);t.querySelector('span').textContent=b.ans?`Answer: (${b.ans})`:'No key saved';t.classList.remove('soft');t.classList.add('chip','ok');break}
   }
 });
