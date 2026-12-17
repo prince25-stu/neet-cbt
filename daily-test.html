@@ -699,7 +699,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.22.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.22.1',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1795,6 +1795,7 @@ function mlAct(act,t){const {run}=Q,a=run.ans[run.cur];if(!a)return;$('#qFb').cl
     openInk((blob,pen)=>{a.ink=blob;a.inkPen=pen;if(q)a.inkQ=true;else delete a.inkQ;mlDone()},q?{q:q.blob}:{})}
 }
 const INK_DARK={'#111':'#eef0f6','#1d4ed8':'#86a8ff','#dc2626':'#ff8a8a','#059669':'#45d6a3'}; // how each pen shows on the dark page
+const INK_ZMAX=2.7; // note page zoom: 100%–270%
 const INK_G=46,INK_TOP=46,INK_MARGIN=56; // ruled page: line gap, first line, red margin (CSS px)
 /* Align: group strokes into written lines, straighten each line, make its size fit
    the ruling and sit it on the nearest ruled line. */
@@ -1937,8 +1938,8 @@ function openInk(onSave,opt={}){
     setView(z,ox,oy)};
   // zoom & pan: strokes stay in page units; the view maps them to the screen
   const V=c=>c.setTransform(d*z,0,0,d*z,-ox*d*z,-oy*d*z);
-  const setView=(nz,nx,ny)=>{z=Math.max(1,Math.min(4,nz));ox=Math.max(0,Math.min(Wc-Wc/z,nx));oy=Math.max(0,Math.min(Hc-Hc/z,ny));drawBg();redraw();const l=el.querySelector('[data-i=z1]');if(l)l.textContent=Math.round(z*100)+'%'};
-  const zoomAt=(nz,sx,sy)=>{const px=sx/z+ox,py=sy/z+oy,k=Math.max(1,Math.min(4,nz));setView(k,px-sx/k,py-sy/k)}; // the point under (sx,sy) stays put
+  const setView=(nz,nx,ny)=>{z=Math.max(1,Math.min(INK_ZMAX,nz));ox=Math.max(0,Math.min(Wc-Wc/z,nx));oy=Math.max(0,Math.min(Hc-Hc/z,ny));drawBg();redraw();const l=el.querySelector('[data-i=z1]');if(l)l.textContent=Math.round(z*100)+'%'};
+  const zoomAt=(nz,sx,sy)=>{const px=sx/z+ox,py=sy/z+oy,k=Math.max(1,Math.min(INK_ZMAX,nz));setView(k,px-sx/k,py-sy/k)}; // the point under (sx,sy) stays put
   // "Note with Question": the question sits at the top of page 1
   let qb=null,qr=null;
   const qRect=()=>{if(!qb)return null;let w=Wc-INK_MARGIN-24,h=qb.height*w/qb.width;if(h>Hc*.55){w*=Hc*.55/h;h=Hc*.55}return{x:INK_MARGIN+12,y:8,w,h}};
@@ -1989,7 +1990,7 @@ function openInk(onSave,opt={}){
   const sxy=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
   const gestStart=()=>{const T=[...touches.values()];gest={z0:z,x0:ox,y0:oy,a:T[0],b:T[1]||null}};
   const gestMove=()=>{const T=[...touches.values()];if(!gest||!T.length)return;const {z0,x0,y0,a,b}=gest;
-    if(b&&T[1]){const m0=[(a[0]+b[0])/2,(a[1]+b[1])/2],m=[(T[0][0]+T[1][0])/2,(T[0][1]+T[1][1])/2],k=Math.max(1,Math.min(4,z0*Math.hypot(T[0][0]-T[1][0],T[0][1]-T[1][1])/Math.max(10,Math.hypot(a[0]-b[0],a[1]-b[1]))));
+    if(b&&T[1]){const m0=[(a[0]+b[0])/2,(a[1]+b[1])/2],m=[(T[0][0]+T[1][0])/2,(T[0][1]+T[1][1])/2],k=Math.max(1,Math.min(INK_ZMAX,z0*Math.hypot(T[0][0]-T[1][0],T[0][1]-T[1][1])/Math.max(10,Math.hypot(a[0]-b[0],a[1]-b[1]))));
       setView(k,m0[0]/z0+x0-m[0]/k,m0[1]/z0+y0-m[1]/k)}
     else setView(z0,x0-(T[0][0]-a[0])/z0,y0-(T[0][1]-a[1])/z0)};
   cv.onwheel=e=>{if(!e.ctrlKey&&z===1)return;e.preventDefault();const [x,y]=sxy(e);if(e.ctrlKey)zoomAt(z*Math.exp(-e.deltaY*.01),x,y);else setView(z,ox+e.deltaX/z,oy+e.deltaY/z)};
