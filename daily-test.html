@@ -749,7 +749,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.29.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.30.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1497,15 +1497,29 @@ async function pdfQuestions(run,extraOnly){
   return pdfQuestionList(run,ms,extraOnly?`Extra questions ${I.xRange} — mark them on the OMR sheet at these numbers`:`Question paper · ${ms.length} questions`,`${extraOnly?'Extra questions':'Questions'} ${testName(run)}.pdf`);
 }
 /* The questions answered wrong (remedials included), with your answer and the right one under each. */
-async function pdfMistakes(run){
-  const it=reviewItems(run,'wrong');if(!it.length){toast('No mistakes in this practice 🎉');return}
+function mistakeItems(run){
+  const it=reviewItems(run,'wrong');if(!it.length)return[];
   const E=it[0].E,ms=it.map(({q,a})=>Object.assign(Object.create(q),{lbl:E.label(q),note:`Your answer (${a.c}) · Correct (${q.ans??'?'}) · ${levelName(q.level,q.color)}${q.sub?' · Remedial':''}`,why:whyName(a.why),text:a.note||'',ink:a.inkPen||a.ink||null,inkQ:!!(a.inkQ&&a.inkPen),
     wi:(i=>i<0?WHY.length:i)(WHY.findIndex(w=>w[0]===a.why))}));
   // grouped by reason in the list's order: (i) Conceptual knowledge first … then any without a reason
   const R='i ii iii iv v vi'.split(' ');ms.forEach((m,i)=>m.ord=i);ms.sort((a,b)=>a.wi-b.wi||a.ord-b.ord);
   ms.forEach(m=>{const n=ms.filter(x=>x.wi===m.wi).length;m.grp=m.wi<WHY.length?`(${R[m.wi]}) ${WHY[m.wi][1]} · ${n}`:`Reason not marked · ${n}`});
-  return pdfQuestionList(run,ms,`Mistakes · ${ms.length} question${ms.length>1?'s':''} answered wrong`,`Mistakes ${testName(run)}.pdf`);
-}
+  return ms}
+async function pdfMistakes(run){const ms=mistakeItems(run);if(!ms.length){toast('No mistakes in this practice 🎉');return}
+  return pdfQuestionList(run,ms,`Mistakes · ${ms.length} question${ms.length>1?'s':''} answered wrong`,`Mistakes ${testName(run)}.pdf`)}
+// bookmarked questions of this chapter (the PDF's order), each with its bookmark note
+function chapterBookmarks(run){const p=S.papers.find(x=>x.id===run.paperId);if(!p)return[];const num=b=>{const q=p.questions.find(q=>q.uid===b.uid);return q?q.num*100+(q.sub||0):1e9};
+  return S.bookmarks.filter(b=>b.paperId===p.id).sort((a,b)=>num(a)-num(b))}
+function bookmarkItems(run,skip=new Set()){const L=chapterBookmarks(run).filter(b=>!skip.has(b.id));
+  return L.map(b=>({blob:b.blob,w:b.w,h:b.h,lbl:b.label,src:'daily',note:`★ Bookmarked · Answer (${b.ans??'?'}) · ${levelName(b.level,b.color)}`,text:b.note||'',ink:b.inkPen||b.ink||null,inkQ:!!(b.inkQ&&b.inkPen),grp:`★ Bookmarked · ${L.length}`,gc:'#4f46e5',bc:'#c7c9fb'}))}
+async function pdfBookmarks(run,withMistakes){
+  let ms=withMistakes?mistakeItems(run):[];const keys=new Set(ms.map(m=>m.uid));
+  // a bookmarked question that was also answered wrong comes once, with the mistakes (its bookmark note added)
+  if(withMistakes)for(const m of ms){const b=S.bookmarks.find(x=>x.id===m.uid);if(!b)continue;m.note+=' · ★ Bookmarked';if(b.note)m.text=(m.text?m.text+'\n':'')+'★ '+b.note;if(!m.ink&&(b.inkPen||b.ink)){m.ink=b.inkPen||b.ink;m.inkQ=!!(b.inkQ&&b.inkPen)}}
+  const bs=bookmarkItems(run,keys);ms=ms.concat(bs);
+  if(!ms.length){toast(withMistakes?'Is chapter mein na galti hai na bookmark':'Is chapter ka koi question bookmarked nahi hai');return}
+  const nm=ms.length-bs.length;
+  return pdfQuestionList(run,ms,withMistakes?`Mistakes ${nm} · Bookmarked ${bs.length}`:`Bookmarked · ${bs.length} question${bs.length>1?'s':''}`,`${withMistakes?'Mistakes + Bookmarks':'Bookmarks'} ${testName(run)}.pdf`)}
 /* Just the handwriting from a saved note: the paper, ruling and margin turn transparent and the
    picture is cropped to the ink. k = how much to scale it so it matches the page size. */
 async function inkOnly(blob,raw){ // raw: keep every pixel (a note with the question on it), only crop
@@ -1541,14 +1555,14 @@ async function pdfQuestionList(run,ms,sub,fname){
       let iw=CW,ih=m.inkQ?0:bmp.height*CW/bmp.width;const maxH=BOT-TOP-34-logH;if(ih>maxH){iw*=maxH/ih;ih=maxH}
       const head=m.grp&&m.grp!==lastGrp?44:0;lastGrp=m.grp||lastGrp;
       if(y+head+34+ih+logH>BOT){if(col===0){col=1;y=TOP}else{await flush();newPage()}}
-      if(head){const hx=M+col*(CW+GAP);g.fillStyle='#b42318';g.fillRect(hx,y,CW,32);g.fillStyle='#fff';g.font='bold 19px Arial, sans-serif';g.fillText(m.grp,hx+12,y+22);y+=head}
+      if(head){const hx=M+col*(CW+GAP);g.fillStyle=m.gc||'#b42318';g.fillRect(hx,y,CW,32);g.fillStyle='#fff';g.font='bold 19px Arial, sans-serif';g.fillText(m.grp,hx+12,y+22);y+=head}
       const x=M+col*(CW+GAP),qn='Q'+(m.lbl??m.pos);g.fillStyle='#000';g.font='bold 23px Arial, sans-serif';g.fillText(qn,x,y+22);
-      if(m.note){const w=g.measureText(qn).width;g.font='17px Arial, sans-serif';g.fillStyle='#b42318';g.fillText(m.note,x+w+12,y+22)}
+      if(m.note){const w=g.measureText(qn).width;g.font='17px Arial, sans-serif';g.fillStyle=m.gc||'#b42318';g.fillText(m.note,x+w+12,y+22)}
       else if(m.src!=='daily'){const w=g.measureText('Q'+m.pos).width;g.font='17px Arial, sans-serif';g.fillStyle='#666';let s=`${srcName(m)} · ${m.paper.name} · Q${m.orig}`;while(g.measureText(s).width>CW-w-16&&s.length>8)s=s.slice(0,-2);g.fillText(s,x+w+12,y+22)}
       if(ih)g.drawImage(bmp,x,y+32,iw,ih);bmp.close&&bmp.close();y+=ih?32+ih+12:36;
       if(logH){ // a box just around the text and the handwriting
         const fnt=k=>(k===0&&m.why?'bold ':'')+'18px Arial, sans-serif';let bw=ink?kw:0;lines.forEach((l,k)=>{g.font=fnt(k);bw=Math.max(bw,g.measureText(l).width)});
-        bw=Math.min(CW,bw+2*PAD);g.fillStyle='#fff';g.strokeStyle='#f3b4b4';g.lineWidth=1.5;g.beginPath();g.roundRect?g.roundRect(x,y,bw,logH-8,10):g.rect(x,y,bw,logH-8);g.fill();g.stroke();
+        bw=Math.min(CW,bw+2*PAD);g.fillStyle='#fff';g.strokeStyle=m.bc||'#f3b4b4';g.lineWidth=1.5;g.beginPath();g.roundRect?g.roundRect(x,y,bw,logH-8,10):g.rect(x,y,bw,logH-8);g.fill();g.stroke();
         let ly=y+PAD;lines.forEach((l,k)=>{g.fillStyle=k===0&&m.why?'#b42318':'#222';g.font=fnt(k);g.fillText(l,x+PAD,ly+17);ly+=24});
         if(ink)g.drawImage(ink.c,x+PAD,ly+(lines.length?6:0),kw,kh);y+=logH}
       y+=16}
@@ -2477,6 +2491,8 @@ function showSummary(run){
     <div class="sum-acts">
       <button class="btn pri" data-act="review" ${mist?'':'disabled'}>${ic('eye')}Review Mistakes (${mist})</button>
       ${p&&p.kind==='chapter'?`<button class="btn" data-act="dl-mistakes" ${mist?'':'disabled'}>${ic('download')}Download Mistakes (${mist})</button>`:''}
+      ${p&&p.kind==='chapter'?(()=>{const nb=chapterBookmarks(run).length,both=nb+mist-reviewItems(run,'wrong').filter(x=>S.bookmarks.some(b=>b.id===x.q.uid)).length;
+        return `<button class="btn" data-act="dl-bms" ${nb?'':'disabled'}>${ic('download')}Download Bookmarks (${nb})</button><button class="btn" data-act="dl-mbms" ${both?'':'disabled'}>${ic('download')}Download Mistakes + Bookmarks (${both})</button>`})():''}
       ${run.kind==='paper'&&p?`<button class="btn" data-act="start" data-id="${p.id}">${ic('refresh')}Retake</button>`:''}
       <button class="btn" data-act="sum-close">Back to dashboard</button>
     </div></div>`;
@@ -2574,6 +2590,8 @@ document.addEventListener('click',async e=>{
     case 'keys':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.kind==='sched'){toast('Scheduled tests cannot be edited');break}openVerify(p,false);break}
     case 'sched-locked':{const p=S.papers.find(x=>x.id===id);if(p)toast(`🔒 Can be deleted after ${fmtWhen(p.schedAt)}`,3000);break}
     case 'dl-mistakes':if(lastSummaryRun)pdfMistakes(lastSummaryRun);break;
+    case 'dl-bms':if(lastSummaryRun)pdfBookmarks(lastSummaryRun,false);break;
+    case 'dl-mbms':if(lastSummaryRun)pdfBookmarks(lastSummaryRun,true);break;
     case 'dl-builtin':downloadBuiltin(id);break;
     case 'builtin-locked':toast('🔒 Built-in PDF — it stays in the app',2500);break;
     case 'delpaper':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.builtin){toast('🔒 Built-in PDF — it stays in the app',2500);break}if(p.kind==='sched'&&Date.now()<p.schedAt){toast(`🔒 Can be deleted after ${fmtWhen(p.schedAt)}`,3000);break}
