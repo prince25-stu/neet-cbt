@@ -698,7 +698,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.13.4',APP_DATE='2026-12-17';
+const APP_VERSION='1.13.5',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1795,30 +1795,33 @@ function mlAct(act,t){const {run}=Q,a=run.ans[run.cur];if(!a)return;$('#qFb').cl
 const INK_G=46,INK_TOP=46,INK_MARGIN=56; // ruled page: line gap, first line, red margin (CSS px)
 /* Align: group strokes into written lines, straighten each line, make its size fit
    the ruling and sit it on the nearest ruled line. */
-function alignInk(strokes){
+function alignInk(strokes,start=0,st=null){const live=!!st; // start>0: only strokes from there on (live align), each line to its nearest rule
   const G=INK_G,pts=s=>s.pts;const box=s=>{let y0=1e9,y1=-1e9,x0=1e9,x1=-1e9;for(const [x,y] of s.pts){if(y<y0)y0=y;if(y>y1)y1=y;if(x<x0)x0=x;if(x>x1)x1=x}return{x0,x1,y0,y1,cy:(y0+y1)/2}};
-  const ink=strokes.filter(s=>!s.erase).map(s=>({s,b:box(s)})).sort((a,b)=>a.b.cy-b.b.cy);
+  const ink=strokes.map((s,i)=>({s,i,b:box(s)})).filter(x=>x.i>=start&&!x.s.erase).sort((a,b)=>a.b.cy-b.b.cy);
   const lines=[];
   for(const it of ink){const L=lines.find(L=>{const ov=Math.min(L.y1,it.b.y1)-Math.max(L.y0,it.b.y0);return ov>.35*Math.min(L.y1-L.y0||1,it.b.y1-it.b.y0||1)||Math.abs(it.b.cy-L.cy)<G*.45});
     if(L){L.items.push(it);L.y0=Math.min(L.y0,it.b.y0);L.y1=Math.max(L.y1,it.b.y1);L.cy=(L.cy*(L.items.length-1)+it.b.cy)/L.items.length}else lines.push({items:[it],y0:it.b.y0,y1:it.b.y1,cy:it.b.cy})}
   // eraser strokes follow the line they touch
-  for(const s of strokes.filter(s=>s.erase)){const b=box(s);let best=null,d=1e9;for(const L of lines){const dd=Math.abs(L.cy-b.cy);if(dd<d){d=dd;best=L}}if(best)best.items.push({s,b,er:1})}
-  lines.sort((a,b)=>a.cy-b.cy);let lastK=0;const out=[];
+  strokes.forEach((s,i)=>{if(!s.erase||i<start)return;const b=box(s);let best=null,d=1e9;for(const L of lines){const dd=Math.abs(L.cy-b.cy);if(dd<d){d=dd;best=L}}if(best)best.items.push({s,i,b,er:1})});
+  lines.sort((a,b)=>a.cy-b.cy);let lastK=0;const out=strokes.slice();
   for(const L of lines){const P=[];for(const it of L.items)if(!it.er)for(const p of it.s.pts)P.push(p);if(!P.length)continue;
     const x0=Math.min(...P.map(p=>p[0])),mx=P.reduce((a,p)=>a+p[0],0)/P.length,my=P.reduce((a,p)=>a+p[1],0)/P.length;
     let sxx=0,sxy=0;for(const [x,y] of P){sxx+=(x-mx)**2;sxy+=(x-mx)*(y-my)}let k=sxx>0?sxy/sxx:0;k=Math.max(-.35,Math.min(.35,k));
+    if(live&&Math.max(...P.map(p=>p[0]))-x0<G*3)k=0; // a few letters: too short to judge the slope
     const ys=P.map(([x,y])=>y-k*(x-mx)).sort((a,b)=>a-b),q=f=>ys[Math.min(ys.length-1,Math.floor(f*ys.length))];
     const base=q(.86),top=q(.04),h=Math.max(1,base-top),sc=h>G*.78?G*.72/h:1;
-    let line=Math.max(1,Math.round((base-INK_TOP)/G));if(line<=lastK)line=lastK+1;lastK=line;
+    let line=Math.max(1,Math.round((base-INK_TOP)/G));if(!live){if(line<=lastK)line=lastK+1;lastK=line}
+    else{const xe=Math.max(...P.map(p=>p[0]));// carrying on to the right of the last bit written → same line
+      if(st.k&&x0>st.x1-G&&x0<st.x1+G*6&&Math.abs(line-st.k)<=1)line=st.k;st.k=line;st.x1=xe}
     const T=INK_TOP+line*G-6;
-    for(const it of L.items)out.push({...it.s,pts:it.s.pts.map(([x,y,pr])=>{const yy=y-k*(x-mx);return[x0+(x-x0)*sc,T+(yy-base)*sc,pr]})});
+    for(const it of L.items)out[it.i]={...it.s,pts:it.s.pts.map(([x,y,pr])=>{const yy=y-k*(x-mx);return[x0+(x-x0)*sc,T+(yy-base)*sc,pr]})};
   }
   return out;
 }
 function openInk(onSave){
-  const el=$('#ink');let color='#111',size=3,erase=false;let strokes=[],orig=null;let cur=null,penSeen=false;
+  const el=$('#ink');let color='#111',size=3,erase=false;let strokes=[],cleared=null,done=0,lst={};let cur=null,penSeen=false,auto=localStorage.getItem('dt.inkAlign')==='1',timer=null;
   el.innerHTML=`<div class="ibox"><div class="itools"><b style="margin-right:6px">✍️ Note</b>${['#111','#1d4ed8','#dc2626','#059669'].map((c,i)=>`<span class="sw ${i?'':'on'}" data-c="${c}" style="background:${c}"></span>`).join('')}
-    <button class="btn sm ghost" data-i="erase">Eraser</button><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><button class="btn sm ghost" data-i="align" title="Straighten the writing onto the lines">📏 Align</button><span style="flex:1"></span>
+    <button class="btn sm ghost" data-i="erase">Eraser</button><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><button class="btn sm ghost" data-i="align" title="While on, the writing straightens onto the lines as you write">📏 Align: Off</button><span style="flex:1"></span>
     <button class="btn sm ghost" data-i="cancel">Cancel</button><button class="btn sm pri" data-i="save">Save &amp; Next</button></div><div class="ipage"><canvas class="rule"></canvas><canvas class="pen"></canvas></div></div>`;
   el.hidden=false;const bg=el.querySelector('.rule'),cv=el.querySelector('.pen'),g=cv.getContext('2d'),ab=el.querySelector('[data-i=align]');
   let d=1,Wc=0,Hc=0;
@@ -1831,27 +1834,29 @@ function openInk(onSave){
     if(P.length===1){g.beginPath();g.arc(P[0][0],P[0][1],s.size*(s.erase?3:.7),0,7);g.fill()}g.globalCompositeOperation='source-over'};
   const redraw=()=>{g.clearRect(0,0,Wc,Hc);strokes.forEach(s=>seg(s))};
   const onBtn=(b,on)=>{b.classList.toggle('pri',on);b.classList.toggle('ghost',!on)};
-  const setAligned=on=>{onBtn(ab,on);ab.innerHTML=on?'↩︎ Unalign':'📏 Align'};
+  const setAuto=on=>{auto=on;onBtn(ab,on);ab.innerHTML=on?'📏 Align: On':'📏 Align: Off';try{localStorage.setItem('dt.inkAlign',on?'1':'0')}catch(_){}};
+  // full=true straightens everything (when Align is switched on); otherwise only what was written since the last align
+  const doAlign=full=>{clearTimeout(timer);timer=null;if(cur)return;if(full){done=0;lst={}}if(done>=strokes.length||!strokes.slice(done).some(s=>!s.erase)){done=strokes.length;return}strokes=full?alignInk(strokes):alignInk(strokes,done,lst);done=strokes.length;redraw()};
   const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,e.pressure||.5]};
   cv.onpointerdown=e=>{if(e.pointerType==='pen')penSeen=true;else if(penSeen&&e.pointerType==='touch')return; // palm rejection once a stylus is used
-    if(orig){orig=null;setAligned(false)} // writing after Align keeps the aligned version
+    clearTimeout(timer);cleared=null;
     cv.setPointerCapture(e.pointerId);cur={color,size,erase,pts:[pt(e)]};strokes.push(cur);seg(cur)};
   cv.onpointermove=e=>{if(!cur)return;const ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const x of ev)cur.pts.push(pt(x));seg(cur,cur.pts.slice(-ev.length-1))};
-  cv.onpointerup=cv.onpointercancel=()=>{cur=null};
-  const close=()=>{el.hidden=true;el.innerHTML='';removeEventListener('resize',fit)};
+  cv.onpointerup=cv.onpointercancel=()=>{if(!cur)return;cur=null;if(auto){clearTimeout(timer);timer=setTimeout(doAlign,650)}}; // a short pause, then the new writing settles onto the lines
+  const close=()=>{clearTimeout(timer);el.hidden=true;el.innerHTML='';removeEventListener('resize',fit)};
   el.onclick=async e=>{const sw=e.target.closest('.sw');if(sw){color=sw.dataset.c;erase=false;el.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===sw));onBtn(el.querySelector('[data-i=erase]'),false);return}
     const b=e.target.closest('[data-i]');if(!b)return;const k=b.dataset.i;
     if(k==='erase'){erase=!erase;onBtn(b,erase)}
-    else if(k==='undo'){if(orig){strokes=orig;orig=null;setAligned(false)}else strokes.pop();redraw()}
-    else if(k==='clear'){strokes=[];orig=null;setAligned(false);redraw()}
-    else if(k==='align'){if(orig){strokes=orig;orig=null;setAligned(false)}else{if(!strokes.some(s=>!s.erase)){toast('Pehle kuch likho');return}orig=strokes;strokes=alignInk(strokes);setAligned(true)}redraw()}
+    else if(k==='undo'){clearTimeout(timer);if(!strokes.length&&cleared){strokes=cleared;cleared=null}else strokes.pop();done=Math.min(done,strokes.length);redraw()}
+    else if(k==='clear'){clearTimeout(timer);if(strokes.length)cleared=strokes;strokes=[];done=0;lst={};redraw()}
+    else if(k==='align'){setAuto(!auto);if(auto)doAlign(true)}
     else if(k==='cancel')close();
-    else if(k==='save'){if(!strokes.some(s=>!s.erase)){toast('Pehle kuch likho — ya Cancel karke Skip karo');return}
+    else if(k==='save'){if(auto&&timer)doAlign();if(!strokes.some(s=>!s.erase)){toast('Pehle kuch likho — ya Cancel karke Skip karo');return}
       // save the page with its ruling, cropped to the written part
       let y1=0;for(const s of strokes)if(!s.erase)for(const p of s.pts)y1=Math.max(y1,p[1]);const h=Math.min(Hc,Math.ceil(y1+INK_G*.6));
       const o=document.createElement('canvas');o.width=Math.round(Wc*d);o.height=Math.round(h*d);const c=o.getContext('2d');c.setTransform(d,0,0,d,0,0);drawRules(c,Wc,h);c.setTransform(1,0,0,1,0,0);c.drawImage(cv,0,0);
       const blob=await new Promise(r=>o.toBlob(r,'image/png'));close();onSave(blob)}};
-  addEventListener('resize',fit);requestAnimationFrame(fit);
+  setAuto(auto);addEventListener('resize',fit);requestAnimationFrame(fit);
 }
 function qSelf(v){const {run,E}=Q,a=run.ans[run.cur];if(!a)return;a.ok=v==='1';srsOnAnswer(E.byId.get(run.cur),a.ok);save('runs',run);qPaint()}
 function qNext(){const {run,E}=Q;if(logPending(run,run.ans[run.cur])){toast('Pehle galti ka reason chuno');return}Q.typing=false;const n=E.next(run.cur);if(n==null){qFinish(true);return}qShow(n)}
