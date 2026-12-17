@@ -698,7 +698,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.13.3',APP_DATE='2026-12-17';
+const APP_VERSION='1.13.4',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1441,7 +1441,11 @@ async function pdfQuestions(run,extraOnly){
 /* The questions answered wrong (remedials included), with your answer and the right one under each. */
 async function pdfMistakes(run){
   const it=reviewItems(run,'wrong');if(!it.length){toast('No mistakes in this practice 🎉');return}
-  const E=it[0].E,ms=it.map(({q,a})=>Object.assign(Object.create(q),{lbl:E.label(q),note:`Your answer (${a.c}) · Correct (${q.ans??'?'}) · ${levelName(q.level,q.color)}${q.sub?' · Remedial':''}`,why:whyName(a.why),text:a.note||'',ink:a.ink||null}));
+  const E=it[0].E,ms=it.map(({q,a})=>Object.assign(Object.create(q),{lbl:E.label(q),note:`Your answer (${a.c}) · Correct (${q.ans??'?'}) · ${levelName(q.level,q.color)}${q.sub?' · Remedial':''}`,why:whyName(a.why),text:a.note||'',ink:a.ink||null,
+    wi:(i=>i<0?WHY.length:i)(WHY.findIndex(w=>w[0]===a.why))}));
+  // grouped by reason in the list's order: (i) Conceptual knowledge first … then any without a reason
+  const R='i ii iii iv v vi'.split(' ');ms.forEach((m,i)=>m.ord=i);ms.sort((a,b)=>a.wi-b.wi||a.ord-b.ord);
+  ms.forEach(m=>{const n=ms.filter(x=>x.wi===m.wi).length;m.grp=m.wi<WHY.length?`(${R[m.wi]}) ${WHY[m.wi][1]} · ${n}`:`Reason not marked · ${n}`});
   return pdfQuestionList(run,ms,`Mistakes · ${ms.length} question${ms.length>1?'s':''} answered wrong`,`Mistakes ${testName(run)}.pdf`);
 }
 /* Just the handwriting from a saved note: the paper, ruling and margin turn transparent and the
@@ -1461,7 +1465,7 @@ async function pdfQuestionList(run,ms,sub,fname){
   try{
     const W=1240,H=1754,M=70,GAP=40,CW=(W-2*M-GAP)/2,TOP=M+70,BOT=H-M-30,pages=[];
     const title=`${testName(run)} · ${SUBJ[run.subject].name}`;
-    let c,g,col,y;
+    let c,g,col,y,lastGrp=null;
     const newPage=()=>{c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';
       g.font='bold 24px Arial, sans-serif';g.fillText(title.length>70?title.slice(0,69)+'…':title,M,M+10);g.font='19px Arial, sans-serif';g.fillStyle='#555';g.fillText(sub,M,M+40);
       g.textAlign='right';g.fillText('Be Phaedra — Prince Meher',W-M,M+10);g.textAlign='left';g.fillStyle='#999';g.fillRect(M,M+54,W-2*M,1.5);col=0;y=TOP};
@@ -1477,7 +1481,9 @@ async function pdfQuestionList(run,ms,sub,fname){
       const PAD=10;if(ink){const f=Math.min(1,(CW-2*PAD)/kw);kw*=f;kh*=f}
       const logH=lines.length||ink?2*PAD+lines.length*24+(ink?kh+(lines.length?6:0):0)+8:0;
       let iw=CW,ih=bmp.height*CW/bmp.width;const maxH=BOT-TOP-34-logH;if(ih>maxH){iw*=maxH/ih;ih=maxH}
-      if(y+34+ih+logH>BOT){if(col===0){col=1;y=TOP}else{await flush();newPage()}}
+      const head=m.grp&&m.grp!==lastGrp?44:0;lastGrp=m.grp||lastGrp;
+      if(y+head+34+ih+logH>BOT){if(col===0){col=1;y=TOP}else{await flush();newPage()}}
+      if(head){const hx=M+col*(CW+GAP);g.fillStyle='#b42318';g.fillRect(hx,y,CW,32);g.fillStyle='#fff';g.font='bold 19px Arial, sans-serif';g.fillText(m.grp,hx+12,y+22);y+=head}
       const x=M+col*(CW+GAP),qn='Q'+(m.lbl??m.pos);g.fillStyle='#000';g.font='bold 23px Arial, sans-serif';g.fillText(qn,x,y+22);
       if(m.note){const w=g.measureText(qn).width;g.font='17px Arial, sans-serif';g.fillStyle='#b42318';g.fillText(m.note,x+w+12,y+22)}
       else if(m.src!=='daily'){const w=g.measureText('Q'+m.pos).width;g.font='17px Arial, sans-serif';g.fillStyle='#666';let s=`${srcName(m)} · ${m.paper.name} · Q${m.orig}`;while(g.measureText(s).width>CW-w-16&&s.length>8)s=s.slice(0,-2);g.fillText(s,x+w+12,y+22)}
