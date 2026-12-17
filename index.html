@@ -635,7 +635,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
       <div class="opts" id="qOpts">
         <button class="opt" data-act="q-opt" data-o="1">(1)</button><button class="opt" data-act="q-opt" data-o="2">(2)</button><button class="opt" data-act="q-opt" data-o="3">(3)</button><button class="opt" data-act="q-opt" data-o="4">(4)</button>
       </div>
-      <div class="qact"><button class="btn ghost" data-act="q-skip" id="qSkip">Skip<svg class="i" viewBox="0 0 24 24"><use href="#i-skip"/></svg></button><button class="btn pri" data-act="q-main" id="qMainBtn">Lock Answer</button></div>
+      <div class="qact"><button class="btn ghost" data-act="q-back" id="qBack" title="Previous question" aria-label="Previous question"><svg class="i" viewBox="0 0 24 24"><use href="#i-back"/></svg>Prev</button><button class="btn ghost" data-act="q-skip" id="qSkip">Skip<svg class="i" viewBox="0 0 24 24"><use href="#i-skip"/></svg></button><button class="btn pri" data-act="q-main" id="qMainBtn">Lock Answer</button></div>
     </div>
   </footer>
 </section>
@@ -701,7 +701,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.26.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.26.1',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1730,7 +1730,8 @@ function qSize(){const i=(qSizeIdx()+1)%QSIZES.length;try{localStorage.setItem('
   document.querySelectorAll('.rv-card .qimg[data-w]').forEach(im=>im.style.setProperty('--qmax',QSIZES[i].f?Math.round(im.dataset.w/RS*QSIZES[i].f)+'px':'100%'));
   toast('Question size: '+QSIZES[i].n)}
 function qShow(uid,first){
-  const {run,E}=Q;run.cur=uid;run.seen[uid]=1;Q.sel=null;$('#qFb').classList.remove('still');
+  const {run,E}=Q;if(!Q.back)Q.back=[];if(!Q.noPush&&run.cur&&run.cur!==uid&&E.byId.has(run.cur))Q.back.push(run.cur); // where Prev goes back to
+  run.cur=uid;run.seen[uid]=1;Q.sel=null;$('#qFb').classList.remove('still');
   const q=E.byId.get(uid);const img=$('#qImg');
   img.src=urlFor(q.blob);img.width=q.w;img.height=q.h;img.style.setProperty('--qmax',qMax(q));img.alt='Question '+E.label(q);
   const card=$('#qCard');card.classList.remove('enter');void card.offsetWidth;card.classList.add('enter');
@@ -1766,7 +1767,7 @@ function qPaint(){
   else if(a.ok===false){const ch=!q.sub?E.children(q):[];fb.innerHTML=`<div class="fb bad">${ic('x')}<span>${q.ans?`Incorrect — correct answer is (${q.ans})`:'Marked incorrect'}${ch.length?` · ${ch.length} remedial unlocked`:''}</span><span class="sp"></span><span class="xs num">${fmtT(a.t)}</span></div>${logPending(run,a)?mlogHtml(a):''}`}
   else fb.innerHTML=`<div class="fb unk">${ic('alert')}<span>No answer key. How did you do?</span><span class="sp"></span><button data-act="q-self" data-v="1">I was right</button><button data-act="q-self" data-v="0">I was wrong</button></div>`;
   // actions
-  const mb=$('#qMainBtn'),sk=$('#qSkip');sk.hidden=!!a;
+  const mb=$('#qMainBtn'),sk=$('#qSkip');sk.hidden=!!a;const bk=$('#qBack');bk.hidden=false;bk.disabled=!prevUid();
   if(!a){mb.innerHTML='Lock Answer';mb.disabled=Q.sel==null}
   else if(logPending(run,a)){mb.disabled=true;mb.innerHTML=a.why?'Type, Note ya Skip chuno':'Pehle galti ka reason chuno'}
   else{mb.disabled=false;const n=E.next(q.uid),nq=n&&E.byId.get(n);
@@ -2213,13 +2214,18 @@ function openInk(onSave,opt={}){
 function qSelf(v){const {run,E}=Q,a=run.ans[run.cur];if(!a)return;a.ok=v==='1';srsOnAnswer(E.byId.get(run.cur),a.ok);save('runs',run);qPaint()}
 function qNext(){const {run,E}=Q;if(logPending(run,run.ans[run.cur])){toast('Pehle galti ka reason chuno');return}Q.typing=false;const n=E.next(run.cur);if(n==null){qFinish(true);return}qShow(n)}
 function qMain(){const {run,E}=Q;if(run.mode==='exam'){const i=E.mains.findIndex(m=>m.uid===run.cur);if(i<E.mains.length-1)qShow(E.mains[i+1].uid);else qFinish(false);return}if(run.ans[run.cur])qNext();else qLock()}
+// practice: Prev goes back through the questions in the order you saw them (after a reload: the one before in the list)
+function prevUid(){const {run,E}=Q;const b=(Q.back||[]).filter(u=>E.byId.has(u)&&u!==run.cur);if(b.length)return b[b.length-1];
+  const q=E.byId.get(run.cur);if(q&&q.sub){const p=E.parent(q);if(p)return p.uid}const i=E.mains.findIndex(m=>m.uid===run.cur);return i>0?E.mains[i-1].uid:null}
+function qBack(){const {run}=Q;if(logPending(run,run.ans[run.cur])){toast('Pehle galti ka reason chuno');return}const u=prevUid();if(!u)return;
+  while(Q.back&&Q.back.length&&Q.back[Q.back.length-1]!==u)Q.back.pop();if(Q.back)Q.back.pop();Q.typing=false;Q.noPush=true;try{qShow(u)}finally{Q.noPush=false}}
 function qPrev(){const {run,E}=Q;const i=E.mains.findIndex(m=>m.uid===run.cur);if(i>0)qShow(E.mains[i-1].uid)}
 function examPaint(q,a,st){
   $$('#qOpts .opt').forEach(b=>{const o=+b.dataset.o;b.className='opt'+(a&&a.c===o?' sel':'');b.disabled=false;b.innerHTML=`(${o})`});
   $('#qFb').innerHTML=a?`<div class="fb unk" style="background:var(--brand-soft);color:var(--brand)">${ic('check')}<span>Answer (${a.c}) saved · tap it again to clear</span></div>`:'';
   const i=Q.E.mains.indexOf(q),last=i===Q.E.mains.length-1,mb=$('#qMainBtn'),sk=$('#qSkip');
   mb.disabled=false;mb.innerHTML=last?`${ic('flag')}Submit Test`:`${a?'Save &amp; Next':'Next'} ${ic('chev')}`;
-  sk.hidden=false;sk.disabled=i<=0;sk.innerHTML=`${ic('back')}Prev`;
+  sk.hidden=false;sk.disabled=i<=0;sk.innerHTML=`${ic('back')}Prev`;$('#qBack').hidden=true;
   paintTimers();if(!$('#pal').hidden)renderPalette();
 }
 async function qFinish(allDone,force){
@@ -2494,6 +2500,7 @@ document.addEventListener('click',async e=>{
     case 'q-opt':qSelect(+t.dataset.o);break;
     case 'q-main':qMain();break;
     case 'q-skip':if(Q&&Q.run.mode==='exam')qPrev();else qNext();break;
+    case 'q-back':if(Q)qBack();break;
     case 'q-self':qSelf(t.dataset.v);break;
     case 'ml-why':case 'ml-type':case 'ml-cancel':case 'ml-save':case 'ml-skip':case 'ml-ink':case 'ml-inkq':if(Q)mlAct(act,t);break;
     case 'q-bm':toggleBookmark();break;
