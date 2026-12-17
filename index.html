@@ -383,6 +383,11 @@ body.lock{overflow:hidden}
 #ink .ipage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #ink .ipage .pen{cursor:crosshair}
 #ink .ipage .tail{pointer-events:none}
+.rv-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.rv-acts button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 10px;font-weight:700;font-size:13px;cursor:pointer}.rv-acts button.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.rv-ed .why{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.rv-ed .why button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:7px 8px;font-weight:700;font-size:12.5px;text-align:left;cursor:pointer}.rv-ed .why button.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.rv-ed textarea{width:100%;min-height:90px;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:9px;font:inherit;background:var(--card);color:var(--ink);box-sizing:border-box}
+@media (max-width:620px){.rv-ed .why{grid-template-columns:repeat(2,1fr)}}
+.hintl{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}.hintl .rv-log{margin-top:0}
 .rv-log{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bad-soft);font-size:14px}
 .rv-log b{color:var(--bad)}.rv-log img{display:block;max-width:100%;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:#fff}
 .fb button{border:0;border-radius:10px;padding:6px 10px;font-weight:700;font-size:13px;background:var(--card);color:var(--ink)}
@@ -613,6 +618,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
           <span class="qlabel" id="qLabel"></span>
           <span class="chip" id="qLevel"></span>
           <span class="sp"></span>
+          <button class="ibtn sm" data-act="q-hint" id="qHint" hidden title="Mera note — jab ye question pehle galat hua tha" aria-label="My earlier note"><b style="font-size:15px">💡</b></button>
           <button class="ibtn sm" data-act="orig" id="qOrig" title="Toggle original colours" aria-label="Toggle original colours"><svg class="i" viewBox="0 0 24 24"><use href="#i-palette"/></svg></button>
           <button class="ibtn sm" data-act="q-size" title="Question size" aria-label="Question size"><b style="font-size:13.5px;letter-spacing:-.02em">Aa</b></button>
           <button class="ibtn sm" data-act="q-zoom" title="Zoom (Z)" aria-label="Zoom"><svg class="i" viewBox="0 0 24 24"><use href="#i-zoom"/></svg></button>
@@ -695,7 +701,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.25.1',APP_DATE='2026-12-17';
+const APP_VERSION='1.26.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1739,6 +1745,7 @@ function qPaint(){
   const {run,E}=Q,q=E.byId.get(run.cur),a=run.ans[q.uid];
   const lab=$('#qLabel');lab.textContent=(run.kind==='bm'?'':'Q')+E.label(q);lab.classList.toggle('sub',!!q.sub);$('#qSrc').innerHTML=srcText(q);
   const lv=$('#qLevel');lv.textContent=levelName(q.level,q.color);lv.className='chip '+levelCls(q.level,q.color);
+  const hb=$('#qHint'),pn=run.mode==='exam'||run.exam?[]:pastNotes(q.uid,run);hb.hidden=!pn.length;hb.title=pn.length?`Mera note (${pn.length}) — jab ye question pehle galat hua tha`:'';
   const bm=isBookmarked(q);const bb=$('#qBm');bb.classList.toggle('on',bm);bb.innerHTML=ic('bm',bm?'f':'');
   syncOrigBtn();
   // progress
@@ -1778,6 +1785,13 @@ function qLock(){
 }
 /* Mistake log: after a wrong answer in a practice, pick why it went wrong, then type a
    note, write one with the stylus, or skip. The next question opens only after that. */
+/* Notes stay with each run's answer (IndexedDB). When a question comes again — revision, bookmarks,
+   practising the PDF again — 💡 shows what you wrote last time, as a hint. Review lets you edit them. */
+const noteAt=(r,a)=>a.at||r.created||r.started||0;
+function pastNotes(key,skip){const out=[];for(const r of S.runs){if(r===skip||!r.ans)continue;const a=r.ans[key];if(a&&(a.note||a.ink||a.why))out.push({r,a})}
+  return out.filter(x=>x.a.note||x.a.ink).sort((x,y)=>noteAt(y.r,y.a)-noteAt(x.r,x.a))}
+function showHint(){const {run,E}=Q,q=E.byId.get(run.cur);const L=pastNotes(q.uid,run);if(!L.length)return;
+  modal({title:'💡 Mera note',body:`<div class="hintl">${L.map(({r,a})=>`<div class="rv-log"><div class="xs" style="opacity:.7">${noteAt(r,a)?esc(new Date(noteAt(r,a)).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})):''}${a.c?` · aapka answer tha (${a.c})`:''}</div>${a.why?`<b>Galti: ${esc(whyName(a.why))}</b>`:''}${a.note?`<div style="margin-top:4px;white-space:pre-wrap">${esc(a.note)}</div>`:''}${a.ink?`<img src="${urlFor(a.ink)}" alt="Note">`:''}</div>`).join('')}</div><div class="xs" style="margin-top:8px;opacity:.7">Badalna ho to: us test ka Result → Review Mistakes → ⌨️ Edit text / ✍️ Edit note</div>`,actions:[{label:'OK',value:true,cls:'pri'}],dismiss:true})}
 const WHY=[['concept','Conceptual knowledge'],['formula','Formula yaad nahi'],['apply','Formula apply karna nahi pata'],['lang','Language samajh nahi aaya'],['calc','Calculation error'],['time','Time zyada laga']];
 const whyName=k=>(WHY.find(w=>w[0]===k)||[])[1]||'';
 const logOn=run=>run.kind==='paper'&&run.mode==='app'&&!run.exam;
@@ -1795,7 +1809,7 @@ function mlAct(act,t){const {run}=Q,a=run.ans[run.cur];if(!a)return;$('#qFb').cl
   else if(act==='ml-save'){const v=($('#mlText').value||'').trim();if(!v){toast('Pehle note likho — ya Back dabake Skip karo');return}a.note=v;mlDone()}
   else if(act==='ml-skip')mlDone();
   else if(act==='ml-ink'||act==='ml-inkq'){const q=act==='ml-inkq'?Q.E.byId.get(run.cur):null;
-    openInk((blob,pen)=>{a.ink=blob;a.inkPen=pen;if(q)a.inkQ=true;else delete a.inkQ;mlDone()},q?{q:q.blob}:{})}
+    openInk((blob,pen,data)=>{a.ink=blob;a.inkPen=pen;a.inkData=data;if(q)a.inkQ=true;else delete a.inkQ;mlDone()},q?{q:q.blob}:{})}
 }
 const INK_COLORS=['#111','#6b7280','#1d4ed8','#0891b2','#059669','#65a30d','#facc15','#ea580c','#dc2626','#db2777','#7c3aed','#92400e'],
   INK_PENS=[['ball','Ballpoint'],['fountain','Fountain pen'],['pencil','Pencil'],['brush','Brush pen']],INK_LINES=[['solid','Solid'],['dash','Dashed'],['dot','Dotted']];
@@ -1977,8 +1991,11 @@ function openInk(onSave,opt={}){
   let d=1,Wc=0,Hc=0;
   const drawRules=(c,w,h,dk)=>{c.fillStyle=dk?'#161a24':'#fffef8';c.fillRect(0,0,w,h);c.strokeStyle=dk?'#2f3b54':'#bcd3ee';c.lineWidth=1;for(let y=INK_TOP;y<h;y+=INK_G){c.beginPath();c.moveTo(0,y+.5);c.lineTo(w,y+.5);c.stroke()}
     c.strokeStyle=dk?'#6e3a44':'#f3a5a5';c.beginPath();c.moveTo(INK_MARGIN+.5,0);c.lineTo(INK_MARGIN+.5,h);c.stroke()};
+  let initD=opt.init&&opt.init.pages&&opt.init.pages.length?opt.init:null; // a saved note being edited
   const fit=()=>{const r=cv.getBoundingClientRect();d=Math.min(2,devicePixelRatio||1);Wc=r.width;Hc=r.height;for(const c of [bg,cv,tl,base]){c.width=Math.round(Wc*d);c.height=Math.round(Hc*d)}cr=null;
-    setView(z,ox,oy)};
+    setView(z,ox,oy);
+    if(initD&&Wc){const k=Math.min(1,Wc/(initD.W||Wc)); // a smaller screen shrinks the old writing to fit
+      pages=initD.pages.map(st=>{const S2=st.map(s=>({...s,size:s.size*k,pts:s.pts.map(q=>[q[0]*k,q[1]*k,q[2]])}));return{strokes:S2,hist:[],redo:[],done:S2.length,lst:{}}});initD=null;goPage(0)}};
   // zoom & pan: strokes stay in page units; the view maps them to the screen
   const V=c=>c.setTransform(d*z,0,0,d*z,-ox*d*z,-oy*d*z);
   const setView=(nz,nx,ny)=>{z=Math.max(1,Math.min(INK_ZMAX,nz));ox=Math.max(0,Math.min(Wc-Wc/z,nx));oy=Math.max(0,Math.min(Hc-Hc/z,ny));drawBg();redraw();const l=el.querySelector('[data-i=z1]');if(l)l.textContent=Math.round(z*100)+'%'};
@@ -2137,7 +2154,8 @@ function openInk(onSave,opt={}){
       for(const {P,n,h} of used){const o=document.createElement('canvas');o.width=Math.round(Wc*d);o.height=Math.round(h*d);const c=o.getContext('2d');c.setTransform(d,0,0,d,0,0);P.strokes.forEach(s=>seg(s,s.pts,c));
         cf.setTransform(d,0,0,d,0,y*d);drawRules(cf,Wc,h);if(n===0&&qr){drawQ(cf);cp.setTransform(d,0,0,d,0,y*d);drawQ(cp);cp.setTransform(1,0,0,1,0,0)}cf.setTransform(1,0,0,1,0,0);cf.drawImage(o,0,Math.round(y*d));cp.drawImage(o,0,Math.round(y*d));y+=h;
         if(y<H){cf.fillStyle='#d7dbe3';cf.fillRect(0,Math.round(y*d),full.width,Math.round(GAP*d));y+=GAP}}
-      const png=o=>new Promise(r=>o.toBlob(r,'image/png'));const blob=await png(full),inkPen=await png(pen);close();onSave(blob,inkPen)}};
+      const png=o=>new Promise(r=>o.toBlob(r,'image/png'));const blob=await png(full),inkPen=await png(pen);close();
+      onSave(blob,inkPen,{W:Wc,pages:pages.map(P=>P.strokes.map(s=>{const c={...s,pts:s.pts.map(q=>q.slice())};delete c.w;delete c.full;return c}))})}}; // the strokes are kept too, so the note can be opened and edited later
   // pages: each keeps its own strokes, undo history and align state
   const keep=()=>{pages[pi]={strokes,hist,redo,done,lst}};
   const goPage=n=>{sel=null;lasso=null;drag=null;el.querySelector('.isel').hidden=true;pi=Math.max(0,Math.min(pages.length-1,n));({strokes,hist,done,lst}=pages[pi]);redo=pages[pi].redo||[];paintUR();drawBg();redraw();
@@ -2371,7 +2389,28 @@ function reviewItems(run,mode){
     for(const q of fam){const a=run.ans[q.uid];if(mode==='wrong'&&a&&a.ok===false)out.push({q,a});else if(mode==='skip'&&!a&&!q.sub)out.push({q,a});else if(mode==='all'&&(a||!q.sub))out.push({q,a})}}
   return out.map(x=>({...x,E}));
 }
-let reviewMode='wrong';
+let reviewMode='wrong',rvEdit=null;
+// the mistake note on a Review card: reason, typed note, handwritten note — all editable after the practice
+function rvLogHtml(q,a){if(!a||a.ok!==false)return a&&(a.why||a.note||a.ink)?`<div class="rv-log">${a.why?`<b>Galti: ${esc(whyName(a.why))}</b>`:''}${a.note?`<div style="margin-top:4px;white-space:pre-wrap">${esc(a.note)}</div>`:''}${a.ink?`<img src="${urlFor(a.ink)}" alt="Note">`:''}</div>`:'';
+  const u=esc(q.uid);
+  if(rvEdit===q.uid)return `<div class="rv-log rv-ed"><div class="why">${WHY.map(([k,n])=>`<button data-act="rv-why" data-uid="${u}" data-k="${k}" class="${a.why===k?'on':''}">${n}</button>`).join('')}</div>
+    <textarea id="rvText" placeholder="Apna note likho…">${esc(a.note||'')}</textarea><div class="rv-acts"><button data-act="rv-ecancel">Cancel</button><button data-act="rv-esave" data-uid="${u}" class="pri">Save</button></div></div>`;
+  return `<div class="rv-log">${a.why?`<b>Galti: ${esc(whyName(a.why))}</b>`:'<span class="xs" style="opacity:.7">Abhi koi note nahi</span>'}${a.note?`<div style="margin-top:4px;white-space:pre-wrap">${esc(a.note)}</div>`:''}${a.ink?`<img src="${urlFor(a.ink)}" alt="Note">`:''}
+    <div class="rv-acts"><button data-act="rv-etext" data-uid="${u}">⌨️ ${a.note||a.why?'Edit text':'Type'}</button><button data-act="rv-eink" data-uid="${u}">✍️ ${a.ink?'Edit note':'Note'}</button>${a.ink?'':`<button data-act="rv-einkq" data-uid="${u}">🖼️ Note with Question</button>`}${a.ink?`<button data-act="rv-edel" data-uid="${u}">🗑 Note</button>`:''}</div></div>`}
+function rvRefresh(){const el=$('#review'),y=el.scrollTop;showReview(lastSummaryRun);el.scrollTop=y}
+async function rvAct(act,t){const run=lastSummaryRun;if(!run)return;const uid=t.dataset.uid,a=uid&&run.ans[uid];
+  if(act==='rv-ecancel'){rvEdit=null;return rvRefresh()}
+  if(!a)return;
+  if(act==='rv-etext'){rvEdit=uid;rvRefresh();setTimeout(()=>{const x=$('#rvText');x&&x.focus()},30)}
+  else if(act==='rv-why'){a.why=t.dataset.k;t.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===t))}
+  else if(act==='rv-esave'){const v=($('#rvText').value||'').trim();if(v)a.note=v;else delete a.note;rvEdit=null;await save('runs',run);rvRefresh();toast('Note saved ✓')}
+  else if(act==='rv-edel'){if(!await modal({title:'Delete this handwritten note?',body:'The typed note and the reason stay.',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Delete',value:true,cls:'danger'}],dismiss:false}))return;
+    delete a.ink;delete a.inkPen;delete a.inkData;delete a.inkQ;await save('runs',run);rvRefresh();toast('Note deleted')}
+  else if(act==='rv-eink'||act==='rv-einkq'){const q=makeEngine(run).byId.get(uid);
+    if(a.ink&&!a.inkData&&!await modal({title:'Purana note',body:'Ye note pichhle version mein bana tha — sirf picture save hai, isliye iski likhai edit nahi ho sakti. Naya note likhoge to ye usse badal jayega.',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Naya likho',value:true,cls:'pri'}],dismiss:false}))return;
+    const wq=act==='rv-einkq'||(a.ink&&a.inkQ);
+    openInk(async(blob,pen,data)=>{a.ink=blob;a.inkPen=pen;a.inkData=data;if(wq)a.inkQ=true;else delete a.inkQ;await save('runs',run);rvRefresh();toast('Note saved ✓')},{...(wq&&q?{q:q.blob}:{}),...(a.inkData?{init:a.inkData}:{})})}}
+
 function showReview(run,mode){
   reviewMode=mode||reviewMode;const items=reviewItems(run,reviewMode);const el=$('#review');
   const cnt=k=>reviewItems(run,k).length;
@@ -2382,7 +2421,7 @@ function showReview(run,mode){
       <div class="bh"><span class="qlabel ${q.sub?'sub':''}">${run.kind==='bm'?'':'Q'}${esc(E.label(q))}</span><span class="chip ${levelCls(q.level,q.color)}">${levelName(q.level,q.color)}</span>${q.sub?'<span class="chip warn">Remedial</span>':''}${q.src==='bank'?'<span class="chip">Bank</span>':q.src==='review'?'<span class="chip">Revision</span>':''}<span class="sp"></span>
         ${a?`<span class="chip ${a.ok?'ok':'bad'}">You: (${a.c})</span>`:'<span class="chip">Skipped</span>'}${q.ans?`<span class="chip ok">Answer: (${q.ans})</span>`:''}
         <button class="ibtn sm ${bm?'on':''}" data-act="rv-bm" data-uid="${q.uid}" aria-label="Bookmark">${ic('bm',bm?'f':'')}</button></div>
-      <div class="qimg-wrap" data-act="zoom-src" data-src="${urlFor(q.blob)}" style="cursor:zoom-in"><img class="qimg" loading="lazy" src="${urlFor(q.blob)}" width="${q.w}" height="${q.h}" data-w="${q.w}" style="--qmax:${qMax(q)}" alt="Question"></div>${a&&(a.why||a.note||a.ink)?`<div class="rv-log">${a.why?`<b>Galti: ${esc(whyName(a.why))}</b>`:''}${a.note?`<div style="margin-top:4px;white-space:pre-wrap">${esc(a.note)}</div>`:''}${a.ink?`<img src="${urlFor(a.ink)}" alt="Note">`:''}</div>`:''}</div>`}).join(''):`<div class="card empty">${ic('check')}<div>Nothing here.</div></div>`}
+      <div class="qimg-wrap" data-act="zoom-src" data-src="${urlFor(q.blob)}" style="cursor:zoom-in"><img class="qimg" loading="lazy" src="${urlFor(q.blob)}" width="${q.w}" height="${q.h}" data-w="${q.w}" style="--qmax:${qMax(q)}" alt="Question"></div>${rvLogHtml(q,a)}</div>`}).join(''):`<div class="card empty">${ic('check')}<div>Nothing here.</div></div>`}
   </div>`;
   el.hidden=false;el.scrollTop=0;document.body.classList.add('lock');
 }
@@ -2458,6 +2497,7 @@ document.addEventListener('click',async e=>{
     case 'q-self':qSelf(t.dataset.v);break;
     case 'ml-why':case 'ml-type':case 'ml-cancel':case 'ml-save':case 'ml-skip':case 'ml-ink':case 'ml-inkq':if(Q)mlAct(act,t);break;
     case 'q-bm':toggleBookmark();break;
+    case 'q-hint':showHint();break;
     case 'q-zoom':openZoom($('#qImg').src);break;
     case 'q-size':qSize();break;
     case 'q-pal':openPalette();break;
@@ -2470,8 +2510,9 @@ document.addEventListener('click',async e=>{
     case 'sum-close':$('#summary').hidden=true;document.body.classList.remove('lock');render();break;
     case 'review':showReview(lastSummaryRun,'wrong');break;
     case 'rv-mode':showReview(lastSummaryRun,t.dataset.f);break;
-    case 'rv-close':$('#review').hidden=true;break;
+    case 'rv-close':rvEdit=null;$('#review').hidden=true;break;
     case 'rv-bm':reviewBookmark(t.dataset.uid);break;
+    case 'rv-etext':case 'rv-why':case 'rv-esave':case 'rv-ecancel':case 'rv-edel':case 'rv-eink':case 'rv-einkq':rvAct(act,t);break;
     case 'bm-filter':S.bmFilter=t.dataset.f;render();break;
     case 'check-update':checkUpdate(t);break;
     case 'omr-close':closeOmr();render();break;
