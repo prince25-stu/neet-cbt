@@ -340,9 +340,9 @@ body.lock{overflow:hidden}
 .mlog .how{display:flex;gap:6px;margin-top:10px}.mlog .how button{flex:1;text-align:center}
 .mlog textarea{width:100%;min-height:70px;margin-top:10px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:14px;resize:vertical}
 @media (max-width:620px){.mlog .why{grid-template-columns:repeat(2,1fr)}}
-#ink{position:fixed;inset:0;z-index:80;background:var(--card);display:flex;padding:0}
+#ink{position:fixed;inset:0;z-index:80;background:rgba(5,8,18,.55);display:flex;align-items:center;justify-content:center;padding:14px}
 #ink[hidden]{display:none}
-#ink .ibox{background:var(--card);padding:8px 10px calc(8px + env(safe-area-inset-bottom));width:100%;height:100%;display:flex;flex-direction:column;gap:8px} /* the note uses the whole screen */
+#ink .ibox{background:var(--card);border-radius:22px;padding:10px 12px 12px;width:min(1180px,100%);height:min(880px,100%);display:flex;flex-direction:column;gap:8px;box-shadow:0 24px 70px rgba(0,0,0,.35)} /* a window over the test, a bit bigger than before */
 #ink .itools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #ink .ibox{position:relative}
 #ink .ibar{display:flex;align-items:center;gap:2px;padding:4px 6px;border-radius:16px;background:var(--line);overflow-x:auto;scrollbar-width:none}
@@ -694,7 +694,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.24.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.24.1',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -2081,7 +2081,7 @@ function openInk(onSave,opt={}){
   const goFull=async()=>{if(document.fullscreenElement||!document.documentElement.requestFullscreen)return;try{await document.documentElement.requestFullscreen({navigationUI:'hide'});wentFull=true}catch(_){}};
   const setPLock=async(on,quiet)=>{plock=on;mark('plock',on);try{localStorage.setItem('dt.inkPortrait',on?'1':'0')}catch(_){}
     if(!screen.orientation||!screen.orientation.lock){if(on&&!quiet)toast('Is browser mein screen lock nahi hota');return}
-    try{if(on){await goFull();await screen.orientation.lock('portrait')}else screen.orientation.unlock()}catch(_){if(on&&!quiet)toast('Lock nahi ho saka — tablet ka auto-rotate band karke dekho')}};
+    try{if(on){await goFull();await screen.orientation.lock('portrait')}else{screen.orientation.unlock();if(wentFull&&document.fullscreenElement){wentFull=false;document.exitFullscreen().catch(()=>{})}}}catch(_){if(on&&!quiet)toast('Lock nahi ho saka — tablet ka auto-rotate band karke dekho')}};
   el.onclick=async e=>{const sw=e.target.closest('.sw');
     if(sw){if(tool==='eraser'||(tool==='select'&&!sel))useTool('pen');pickColor(sw.dataset.c);return} // with writing selected, it gets the colour
     const pb=e.target.closest('[data-pt],[data-ln],[data-tip],[data-pm]');
@@ -2171,7 +2171,7 @@ function openInk(onSave,opt={}){
     if(t==='hlOnly'){E.hlOnly=e.target.checked;SV('er',E)}
     if(m){E.mode=m;penEr=m==='area'?'point':'stroke';SV('er',E);setErase(penEr)}};
   const setPenOnly=on=>{penOnly=on;mark('penonly',on);try{localStorage.setItem('dt.penOnly',on?'1':'0')}catch(_){}};
-  pages=[{strokes,hist,redo,done,lst}];useTool('pen');paintUR();mark('snapt',snapOn);setPenOnly(penOnly);goFull();setPLock(plock,true);setAuto(auto);setNeat(neat);addEventListener('resize',fit);requestAnimationFrame(fit);
+  pages=[{strokes,hist,redo,done,lst}];useTool('pen');paintUR();mark('snapt',snapOn);setPenOnly(penOnly);if(plock)setPLock(true,true); /* full screen only when the portrait lock is on (Android needs it for the lock) */setAuto(auto);setNeat(neat);addEventListener('resize',fit);requestAnimationFrame(fit);
 }
 function qSelf(v){const {run,E}=Q,a=run.ans[run.cur];if(!a)return;a.ok=v==='1';srsOnAnswer(E.byId.get(run.cur),a.ok);save('runs',run);qPaint()}
 function qNext(){const {run,E}=Q;if(logPending(run,run.ans[run.cur])){toast('Pehle galti ka reason chuno');return}Q.typing=false;const n=E.next(run.cur);if(n==null){qFinish(true);return}qShow(n)}
