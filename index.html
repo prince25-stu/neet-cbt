@@ -657,7 +657,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.16.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.16.1',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1813,7 +1813,7 @@ function inkShape(P){
 /* Neat (handwriting corrector): smooths the shake out of each stroke, evens the pen
    pressure, stands slanted writing up straighter and brings every line of writing to the
    same letter size. Only strokes not yet tidied are touched (shapes and erasing never). */
-function neatInk(strokes){
+function neatInk(strokes,st={}){ // st remembers the writer's size between calls (per page)
   const G=INK_G,todo=strokes.map((s,i)=>({s,i})).filter(x=>!x.s.neat&&!x.s.erase&&!x.s.shape);if(!todo.length)return strokes;
   const out=strokes.slice();
   const smooth=P=>{if(P.length<4)return P;let Q=[P[0]];for(let i=1;i<P.length;i++){const a=Q[Q.length-1],b=P[i];if(Math.hypot(b[0]-a[0],b[1]-a[1])>=1.5)Q.push(b)}if(Q.length<4)return P;
@@ -1827,15 +1827,25 @@ function neatInk(strokes){
     let sw=0,sl=0;for(const t of L.items)for(let i=1;i<t.P.length;i++){const dx=t.P[i][0]-t.P[i-1][0],dy=t.P[i][1]-t.P[i-1][1];if(Math.abs(dy)>2*Math.abs(dx)&&Math.abs(dy)>.5){const w=Math.abs(dy);sw+=w;sl+=w*(dx/dy)}}
     const slant=sw?Math.max(-.5,Math.min(.5,sl/sw)):0;
     const ys=P.map(p=>p[1]).sort((a,b)=>a-b),q=f=>ys[Math.min(ys.length-1,Math.floor(f*ys.length))],base=q(.86);
-    const hs=L.items.map(t=>t.b.h).filter(h=>h>3).sort((a,b)=>a-b),xh=hs[Math.floor(hs.length*.3)]||1,target=G*.34,sc=Math.max(.65,Math.min(1.5,target/xh)); // small letters (o, n…) set the size; tall ones (l, g) don't
+    // letter size = the band where most of the ink lies (sampled evenly along the strokes, so tall l / g tails count little)
+    const ev=[];for(const t of L.items)for(let i=1;i<t.P.length;i++){const a=t.P[i-1],b=t.P[i],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/2));for(let j=0;j<n;j++)ev.push(a[1]+(b[1]-a[1])*j/n)}
+    ev.sort((a,b)=>a-b);const eq=f=>ev[Math.min(ev.length-1,Math.floor(f*ev.length))],core=ev.length>8?eq(.8)-eq(.2):0;
+    // separate letters: the small ones (o, n, a…) form the biggest group of similar heights — that is the letter size
+    const hs=L.items.map(t=>t.b.h).filter(h=>h>3);let xh=0;if(hs.length>=3){hs.sort((a,b)=>a-b);const lo=hs[Math.floor(hs.length*.25)],C=hs.filter(h=>h>=lo*.6&&h<=lo*1.4);xh=C[C.length>>1]}
+    const own=xh>4?Math.max(.55,Math.min(1.8,G*.34/xh)):core>=4&&ev.length>=24?Math.max(.55,Math.min(1.8,G*.27/core)):0;
+    // a tiny bit (a dot, a dash, one short stroke) takes the size used so far instead of guessing its own
+    const sc=own||st.sc||1;if(own)st.sc=own;
     const x0=Math.min(...P.map(p=>p[0]));
-    for(const t of L.items)out[t.i]={...t.s,neat:true,pts:t.P.map(([x,y,pr])=>{const xs=x-slant*.8*(y-base);return[x0+(xs-x0)*sc,base+(y-base)*sc,pr]})};
+    for(const t of L.items){
+      // a small letter much smaller or bigger than its neighbours is evened out a little (around its own foot)
+      const h=t.b.h,f=xh&&h>3&&h<xh*1.4?Math.max(.8,Math.min(1.35,Math.pow(xh/h,.6))):1,fx=(t.b.x0+t.b.x1)/2,fy=t.b.y1;
+      out[t.i]={...t.s,neat:true,pts:t.P.map(([x,y,pr])=>{x=fx+(x-fx)*f;y=fy+(y-fy)*f;const xs=x-slant*.8*(y-base);return[x0+(xs-x0)*sc,base+(y-base)*sc,pr]})}}
   }
   for(const t of todo)if(!out[t.i].neat)out[t.i]={...out[t.i],neat:true};
   return out;
 }
 function openInk(onSave){
-  const el=$('#ink');let color='#111',size=3,erase=false;let strokes=[],hist=[],done=0,lst={},pages=[],pi=0,rub=null,hold=null,anchor=null;let cur=null,penSeen=false,auto=localStorage.getItem('dt.inkAlign')==='1',neat=localStorage.getItem('dt.inkNeat')==='1',timer=null;
+  const el=$('#ink');let color='#111',size=3,erase=false;let strokes=[],hist=[],done=0,lst={},nst={},pages=[],pi=0,rub=null,hold=null,anchor=null;let cur=null,penSeen=false,auto=localStorage.getItem('dt.inkAlign')==='1',neat=localStorage.getItem('dt.inkNeat')==='1',timer=null;
   el.innerHTML=`<div class="ibox"><div class="itools"><b style="margin-right:6px">✍️ Note</b>${['#111','#1d4ed8','#dc2626','#059669'].map((c,i)=>`<span class="sw ${i?'':'on'}" data-c="${c}" style="background:${c}"></span>`).join('')}
     <button class="btn sm ghost" data-i="erase" data-m="stroke" title="Touch a stroke to remove the whole stroke">✂️ Stroke Eraser</button><button class="btn sm ghost" data-i="erase" data-m="point" title="Rubs out only where you touch">🧽 Point Eraser</button><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><button class="btn sm ghost" data-i="addpg" title="Add a new page to this note">➕ Page</button><span class="ipg" hidden><button class="btn sm ghost" data-i="pgprev">◀</button><b class="ipgn"></b><button class="btn sm ghost" data-i="pgnext">▶</button></span><button class="btn sm ghost" data-i="neat" title="While on, your handwriting is tidied as you write: smoother, upright and one size">✨ Neat: Off</button><button class="btn sm ghost" data-i="align" title="While on, the writing straightens onto the lines as you write">📏 Align: Off</button><span style="flex:1"></span>
     <button class="btn sm ghost" data-i="cancel">Cancel</button><button class="btn sm pri" data-i="save">Save &amp; Next</button></div><div class="ipage"><canvas class="rule"></canvas><canvas class="pen"></canvas></div></div>`;
@@ -1857,7 +1867,7 @@ function openInk(onSave){
   const setNeat=on=>{neat=on;onBtn(nb,on);nb.innerHTML=on?'✨ Neat: On':'✨ Neat: Off';try{localStorage.setItem('dt.inkNeat',on?'1':'0')}catch(_){}};
   // after a pause: tidy the new writing (Neat), then settle it onto the lines (Align)
   const doAlign=full=>{clearTimeout(timer);timer=null;if(cur)return;let ch=false;
-    if(neat){const n=neatInk(strokes);if(n!==strokes){strokes=n;ch=true}}
+    if(neat){const n=neatInk(strokes,nst);if(n!==strokes){strokes=n;ch=true}}
     if(auto){if(full){done=0;lst={}}if(done<strokes.length&&strokes.slice(done).some(s=>!s.erase)){strokes=full?alignInk(strokes):alignInk(strokes,done,lst);ch=true}}
     done=strokes.length;if(ch)redraw()};
   const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,e.pressure||.5]};
