@@ -82,12 +82,24 @@ Main questions are shown in order. Answer a parent question **correctly** and it
 
 Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` zoom.
 
+## Notes app (`notes/`)
+
+A separate handwritten-notes app, like GoodNotes. Open `<your Pages URL>/notes/` and install it from the browser menu ("Add to Home screen"); it works offline and keeps its notebooks on the device.
+
+- **Pages**: grid, big grid, dots, ruled, Cornell or plain, in six paper colours, with 10 page borders (simple, double, rounded, dashed, dotted, corners, washi tape, frame, scallop) in any colour. Pages scroll one below another; pinch to zoom.
+- **Pen**: fineliner, fountain (pressure) or ballpoint, any colour, thickness 0.5–14 with a live preview; three quick colours and three quick thicknesses on the toolbar.
+- **Heading pen** for titles: *Bubble outline* and *Bubble 3D* (colour inside a white rim and dark outline, like sticker lettering), *Brush lettering* (thin up-strokes, thick down-strokes) and *Calligraphy* (45° nib).
+- **Highlighter** that stays under the ink and straightens swipes.
+- **Handwriting corrector**: *Smoothing* (0–10) irons out shake while writing; **✨ Neat** tidies writing after a pause (same corrector as the test app's Note: even letter size, straight lines, even spacing), or on just a lasso selection.
+- **Shapes**: draw and hold the pen still to snap a clean line, circle, ellipse, rectangle, triangle or polygon; the shape button snaps every stroke.
+- Eraser (partial or whole stroke), lasso (move, resize, recolour, copy, delete), undo/redo (two-finger tap = undo), stylus-only mode (turns on by itself when a stylus is used), page thumbnails, export a page as PNG or the notebook as PDF (print → Save as PDF).
+
 ## Development
 
 `index.html` is the source. After changing it:
 
 1. `node tools/build-standalone.js` to rebuild `daily-test.html`.
-2. Bump `APP_VERSION` in `index.html` and `VERSION` in `sw.js` (the version shows in the app header; "Check for update" at the bottom of each page pulls a new release).
+2. Bump `APP_VERSION` in `index.html` and `VERSION` in `sw.js`. For the Notes app bump `NOTES_VERSION` in `notes/index.html` and `VERSION` in `notes/sw.js` (the version shows in the app header; "Check for update" at the bottom of each page pulls a new release).
 
 PDF reading: pdf.js 3.11.174 (Apache-2.0, `LICENSE-pdfjs.txt`). Font: Plus Jakarta Sans (SIL OFL), embedded.
 
