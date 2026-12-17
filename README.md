@@ -7,7 +7,7 @@ Adaptive daily practice for **Physics (60 a day)** and **Physical Chemistry (30 
 | File | What it is |
 |---|---|
 | `daily-test.html` | **Single self-contained file** (pdf.js inlined). Copy it to your phone or laptop and open it — no internet or server needed. |
-| `index.html` + the other files | Installable PWA for GitHub Pages (Settings → Pages → deploy from branch, root folder). Install from the browser menu → "Install app" / "Add to Home screen". The installed app opens **full screen** (no status or navigation bar); in the browser the **⛶** button in the top bar does it, and the choice is remembered (it comes back with the first tap). |
+| `index.html` + the other files | Installable PWA for GitHub Pages (Settings → Pages → deploy from branch, root folder). Install from the browser menu → "Install app" / "Add to Home screen". The installed app opens **full screen** (no status or navigation bar); in the browser it always goes full screen with the first tap (browsers do not allow it before a tap), and comes back with the next tap if it was left. There is no button to turn it off. |
 
 Data (PDFs, crops, keys, test progress, history, bookmarks) is stored in the browser's IndexedDB, separately for each origin, so the PWA and the standalone file each keep their own data.
 
