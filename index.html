@@ -701,7 +701,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.26.1',APP_DATE='2026-12-17';
+const APP_VERSION='1.26.2',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1988,7 +1988,7 @@ function openInk(onSave,opt={}){
     <div class="ipop" hidden></div>
     <div class="ipage"><canvas class="rule"></canvas><canvas class="pen"></canvas><canvas class="tail"></canvas></div></div>`;
   el.inkStrokes=()=>strokes; // read-only peek (used by tests)
-  el.hidden=false;const bg=el.querySelector('.rule'),cv=el.querySelector('.pen'),gg=cv.getContext('2d',{desynchronized:true}),g=gg,tl=el.querySelector('.tail'),tc=tl.getContext('2d',{desynchronized:true}),base=document.createElement('canvas'),bgx=base.getContext('2d'),ab=el.querySelector('[data-i=align]');
+  el.hidden=false;const bg=el.querySelector('.rule'),cv=el.querySelector('.pen'),gg=cv.getContext('2d'),/* not {desynchronized:true}: on some Android tablets that canvas turns opaque black and hides the page */g=gg,tl=el.querySelector('.tail'),tc=tl.getContext('2d'),base=document.createElement('canvas'),bgx=base.getContext('2d'),ab=el.querySelector('[data-i=align]');
   let d=1,Wc=0,Hc=0;
   const drawRules=(c,w,h,dk)=>{c.fillStyle=dk?'#161a24':'#fffef8';c.fillRect(0,0,w,h);c.strokeStyle=dk?'#2f3b54':'#bcd3ee';c.lineWidth=1;for(let y=INK_TOP;y<h;y+=INK_G){c.beginPath();c.moveTo(0,y+.5);c.lineTo(w,y+.5);c.stroke()}
     c.strokeStyle=dk?'#6e3a44':'#f3a5a5';c.beginPath();c.moveTo(INK_MARGIN+.5,0);c.lineTo(INK_MARGIN+.5,h);c.stroke()};
