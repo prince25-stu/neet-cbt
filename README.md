@@ -112,7 +112,7 @@ Difficulty follows the box colour: green = **Easy**, black = **Medium**, red = *
 
 ## Chapterwise Practice
 
-Built-in chapter sets (Vectors in Physics; Some Basic Concepts of Chemistry in Phys. Chem) are listed under **Chapterwise Practice**, separate from the Daily PDFs. They never count as "today's PDF", get no Question Bank top-up (optional extras still work), and run in the PDF's own order. After finishing, the summary has **Download Mistakes**: a PDF of every question answered wrong (remedials included) with your answer, the correct one and the difficulty.
+Built-in chapter sets (Vectors in Physics; Some Basic Concepts of Chemistry in Phys. Chem) are listed under **Chapterwise Practice**, separate from the Daily PDFs. They never count as "today's PDF", get no Question Bank top-up (optional extras still work), and run in the PDF's own order. After finishing, the summary has **Download Mistakes**: a PDF of every question answered wrong (remedials included) with your answer, the correct one and the difficulty. Two more buttons for the chapter: **Download Bookmarks** (every bookmarked question of this chapter, in the PDF's order, with its bookmark note) and **Download Mistakes + Bookmarks** (the mistakes by reason, then the chapter's bookmarks; a question that is both comes once, with both notes).
 
 ## Mistake log
 
