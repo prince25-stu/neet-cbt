@@ -574,6 +574,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
     <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg><span class="bt"><span>Be Phaedra<span class="ver" id="verChip"></span></span><span class="by">— Prince Meher</span></span></div>
     <span class="sp"></span>
     <a class="notes-btn" id="notesBtn" href="notes/" title="Open the Notes app: grid pages, heading pens, neat handwriting"><svg class="i" viewBox="0 0 24 24"><use href="#i-key"/></svg><span>Notes</span></a>
+    <button class="ibtn" id="fullBtn" data-act="full" aria-label="Full screen" title="Full screen"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
     <button class="theme-tg" id="themeBtn" aria-label="Toggle light or dark mode" title="Light / Dark">
       <span class="stars"><i style="left:12px;top:9px"></i><i style="left:20px;top:20px;width:2px;height:2px"></i><i style="left:9px;top:21px;width:2px;height:2px"></i></span>
       <span class="knob">
@@ -743,7 +744,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.27.1',APP_DATE='2026-12-17';
+const APP_VERSION='1.28.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -2002,6 +2003,17 @@ function neatInk(strokes,st={}){ // st remembers the writer's size between calls
   for(const t of todo)if(!out[t.i].neat)out[t.i]={...out[t.i],neat:true};
   return out;
 }
+/* Full screen: hides the browser bars and the phone's status / navigation bars. The installed app opens full screen
+   by itself (manifest); in the browser the ⛶ button turns it on, and the choice is remembered — browsers only allow it
+   after a tap, so the next time it comes on with the first tap. */
+const fullOn=()=>!!document.fullscreenElement;
+function paintFull(){const b=$('#fullBtn');if(!b)return;const on=fullOn();b.classList.toggle('on',on);b.title=on?'Exit full screen':'Full screen';
+  b.innerHTML=`<svg class="i" viewBox="0 0 24 24"><path d="${on?'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5':'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'}"/></svg>`}
+async function toggleFull(){const de=document.documentElement;if(!de.requestFullscreen){toast('Is browser mein full screen nahi hota — app ko Home screen par install karo');return}
+  try{if(fullOn()){localStorage.setItem('dt.full','0');await document.exitFullscreen()}else{localStorage.setItem('dt.full','1');await de.requestFullscreen({navigationUI:'hide'})}}catch(_){}paintFull()}
+document.addEventListener('fullscreenchange',paintFull);
+addEventListener('pointerup',function once(e){if(e.target.closest&&e.target.closest('#fullBtn'))return;removeEventListener('pointerup',once,true);
+  if(localStorage.getItem('dt.full')==='1'&&!fullOn()&&!matchMedia('(display-mode: fullscreen)').matches&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},true);
 let INK_CLIP=null; // copied handwriting: stays while the app is open, so it can be pasted into another note too
 function openInk(onSave,opt={}){
   const el=$('#ink'),dark=document.documentElement.dataset.theme==='dark';const LS=(k,v)=>{try{const x=localStorage.getItem('dt.ink.'+k);return x==null?v:JSON.parse(x)}catch(_){return v}},SV=(k,v)=>{try{localStorage.setItem('dt.ink.'+k,JSON.stringify(v))}catch(_){}};
@@ -2564,6 +2576,7 @@ document.addEventListener('click',async e=>{
     case 'ml-why':case 'ml-type':case 'ml-cancel':case 'ml-save':case 'ml-skip':case 'ml-ink':case 'ml-inkq':if(Q)mlAct(act,t);break;
     case 'q-bm':toggleBookmark();break;
     case 'q-hint':showHint();break;
+    case 'full':toggleFull();break;
     case 'q-zoom':openZoom($('#qImg').src);break;
     case 'q-size':qSize();break;
     case 'q-pal':openPalette();break;
