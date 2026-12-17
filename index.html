@@ -373,7 +373,7 @@ body.lock{overflow:hidden}
 #ink .bigbtn{width:100%;margin-top:8px;padding:12px;border-radius:14px;border:0;background:var(--line);color:var(--ink);font-weight:800;font-size:15px;cursor:pointer}
 #ink .mrow{display:flex;align-items:center;gap:12px;width:100%;padding:11px 6px;border:0;background:transparent;color:var(--ink);font-size:15px;font-weight:600;border-radius:12px;cursor:pointer;text-align:left}#ink .mrow:hover{background:var(--line)}
 #ink .mrow svg{width:22px;height:22px;flex:none}#ink .mrow .st{margin-left:auto;font-size:12px;color:var(--mut)}#ink .mrow.on .st{color:var(--brand);font-weight:800}
-#ink .isel{display:flex;gap:6px;justify-content:center}#ink .isel[hidden]{display:none}
+#ink .isel{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#ink .isel[hidden],#ink .isel [hidden]{display:none}
 #ink .itools .sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent;cursor:pointer}
 #ink .itools .sw.on{border-color:var(--ink)}
 #ink .isz{display:inline-flex;gap:2px;padding:2px;border-radius:999px;background:var(--line)}
@@ -701,7 +701,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.26.2',APP_DATE='2026-12-17';
+const APP_VERSION='1.27.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1960,6 +1960,7 @@ function neatInk(strokes,st={}){ // st remembers the writer's size between calls
   for(const t of todo)if(!out[t.i].neat)out[t.i]={...out[t.i],neat:true};
   return out;
 }
+let INK_CLIP=null; // copied handwriting: stays while the app is open, so it can be pasted into another note too
 function openInk(onSave,opt={}){
   const el=$('#ink'),dark=document.documentElement.dataset.theme==='dark';const LS=(k,v)=>{try{const x=localStorage.getItem('dt.ink.'+k);return x==null?v:JSON.parse(x)}catch(_){return v}},SV=(k,v)=>{try{localStorage.setItem('dt.ink.'+k,JSON.stringify(v))}catch(_){}};
   // pen & highlighter settings are remembered between notes
@@ -1984,7 +1985,7 @@ function openInk(onSave,opt={}){
       <span class="ipgb" hidden></span>
       <button class="ib" data-i="more" title="More tools">${inkIcon('more')}</button>
     </div><span style="flex:1"></span><button class="btn sm ghost" data-i="cancel">Cancel</button><button class="btn sm pri" data-i="save">Save &amp; Next</button></div>
-    <div class="isel" hidden><button class="btn sm ghost" data-i="sneat">✨ Neat it</button><button class="btn sm ghost" data-i="salign">📏 Align it</button><button class="btn sm ghost" data-i="sdel">🗑 Delete</button><span class="mut" style="align-self:center;font-size:12px">Colour / thickness: tap one to change the selection</span></div>
+    <div class="isel" hidden><button class="btn sm ghost sc" data-i="scopy">📋 Copy</button><button class="btn sm ghost sc" data-i="scut">✂️ Cut</button><button class="btn sm ghost spst" data-i="spaste">📄 Paste</button><button class="btn sm ghost sc" data-i="sneat">✨ Neat it</button><button class="btn sm ghost sc" data-i="salign">📏 Align it</button><button class="btn sm ghost sc" data-i="sdel">🗑 Delete</button><span class="mut sc" style="align-self:center;font-size:12px">Colour / thickness: tap one to change the selection</span></div>
     <div class="ipop" hidden></div>
     <div class="ipage"><canvas class="rule"></canvas><canvas class="pen"></canvas><canvas class="tail"></canvas></div></div>`;
   el.inkStrokes=()=>strokes; // read-only peek (used by tests)
@@ -2035,12 +2036,23 @@ function openInk(onSave,opt={}){
     if(lasso&&lasso.length>1){g.beginPath();g.moveTo(...lasso[0]);for(const p of lasso)g.lineTo(p[0],p[1]);g.stroke()}
     const b=selBox();if(b){g.fillStyle='rgba(91,95,242,.06)';g.fillRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0);g.strokeRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0);g.setLineDash([]);g.fillStyle='#5b5ff2';g.beginPath();g.arc(b.x1,b.y1,9,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(b.x1,b.y1,3.5,0,7);g.fill()}
     g.restore()};
-  const setSel=S=>{sel=S&&S.size?S:null;const bar=el.querySelector('.isel');if(bar)bar.hidden=!sel;redraw()};
+  // the bar under the toolbar: Copy / Cut / Neat / Align / Delete for a selection, Paste whenever something was copied (Select tool)
+  const paintSelBar=()=>{const bar=el.querySelector('.isel');if(!bar)return;const clip=!!INK_CLIP&&erase==='select';bar.hidden=!sel&&!clip;
+    bar.querySelectorAll('.sc').forEach(b=>b.hidden=!sel);bar.querySelector('.spst').hidden=!clip};
+  const setSel=S=>{sel=S&&S.size?S:null;paintSelBar();redraw()};
+  const selCopy=cut=>{if(!sel)return;const I=[...sel].sort((a,b)=>a-b);INK_CLIP={strokes:I.map(i=>({...strokes[i],pts:strokes[i].pts.map(q=>q.slice())})),n:0};
+    if(cut)selDel();else paintSelBar();toast(cut?'Cut — ab 📄 Paste se kahin bhi lagao':'Copied — 📄 Paste dabao (dusre note mein bhi)',2200)};
+  const selPaste=()=>{if(!INK_CLIP)return;const C=INK_CLIP.strokes;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const s of C)for(const [x,y] of s.pts){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
+    INK_CLIP.n++;let dx=24*INK_CLIP.n,dy=24*INK_CLIP.n;const vx0=ox,vy0=oy,vx1=ox+Wc/z,vy1=oy+Hc/z; // a little lower-right each time; brought into view if it would be off it
+    if(x0+dx<vx0||y0+dy<vy0||x0+dx>vx1-20||y0+dy>vy1-20){dx=vx0+40-x0;dy=vy0+40-y0}
+    dx=Math.min(dx,Wc-x1);dy=Math.min(dy,Hc-y1);
+    snap();const st=strokes.length;for(const s of C)strokes.push({...s,pts:s.pts.map(([x,y,p])=>[x+dx,y+dy,p])});done=strokes.length;
+    setSel(new Set(C.map((_,k)=>st+k)));vibrate(10)};
   const inPoly=(x,y,P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
   const selDown=q=>{const b=selBox();
     if(b&&Math.hypot(q[0]-b.x1,q[1]-b.y1)<22/z+4){snap();drag={k:'size',q,b,orig:new Map([...sel].map(i=>[i,strokes[i]]))};return}
     if(b&&q[0]>=b.x0&&q[0]<=b.x1&&q[1]>=b.y0&&q[1]<=b.y1){snap();drag={k:'move',q,b,orig:new Map([...sel].map(i=>[i,strokes[i]]))};return}
-    sel=null;el.querySelector('.isel').hidden=true;lasso=[q];redraw()};
+    sel=null;paintSelBar();lasso=[q];redraw()};
   const selMove=q=>{if(lasso){lasso.push(q);redraw();return}if(!drag)return;const {b,q:q0}=drag;let f=1,dx=0,dy=0;
     if(drag.k==='move'){dx=q[0]-q0[0];dy=q[1]-q0[1]}else f=Math.max(.25,Math.min(5,((q[0]-b.x0)+(q[1]-b.y0))/((b.x1-b.x0)+(b.y1-b.y0)))); // resize keeps the proportions
     for(const [i,s] of drag.orig)strokes[i]={...s,pts:s.pts.map(([x,y,p])=>[b.x0+(x-b.x0)*f+dx,b.y0+(y-b.y0)*f+dy,p])};drag.moved=true;redraw()};
@@ -2131,8 +2143,8 @@ function openInk(onSave,opt={}){
     if(k==='more'){openPop('more',b);return}
     if(k==='px'){closePop();return}
     if(k==='snapt'){snapOn=!snapOn;SV('snap',snapOn);mark('snapt',snapOn);if(popK==='more')b.querySelector('.st').textContent=snapOn?'On':'Off';return}
-    else if(k==='undo'||k==='redo'){clearTimeout(timer);const from=k==='undo'?hist:redo,to=k==='undo'?redo:hist;if(!from.length)return;sel=null;el.querySelector('.isel').hidden=true;to.push(strokes);strokes=from.pop();done=Math.min(done,strokes.length);lst={};redraw();paintUR()}
-    else if(k==='clear'){clearTimeout(timer);closePop();if(!strokes.length)return;snap();sel=null;el.querySelector('.isel').hidden=true;strokes=[];done=0;lst={};redraw()}
+    else if(k==='undo'||k==='redo'){clearTimeout(timer);const from=k==='undo'?hist:redo,to=k==='undo'?redo:hist;if(!from.length)return;sel=null;paintSelBar();to.push(strokes);strokes=from.pop();done=Math.min(done,strokes.length);lst={};redraw();paintUR()}
+    else if(k==='clear'){clearTimeout(timer);closePop();if(!strokes.length)return;snap();sel=null;paintSelBar();strokes=[];done=0;lst={};redraw()}
     else if(k==='zin'||k==='zout')zoomAt(z*(k==='zin'?1.25:.8),Wc/2,Hc/2);
     else if(k==='z1')setView(1,0,0);
     else if(k==='penonly'){setPenOnly(!penOnly);if(popK==='more')b.querySelector('.st').textContent=penOnly?'On':'Off'}
@@ -2140,6 +2152,9 @@ function openInk(onSave,opt={}){
     else if(k==='sneat')selFix('neat');
     else if(k==='salign')selFix('align');
     else if(k==='sdel')selDel();
+    else if(k==='scopy')selCopy(false);
+    else if(k==='scut')selCopy(true);
+    else if(k==='spaste')selPaste();
     else if(k==='addpg'){doAlign();keep();pages.splice(pi+1,0,{strokes:[],hist:[],redo:[],done:0,lst:{}});goPage(pi+1);closePop();toast(`Page ${pi+1} added`)}
     else if(k==='pgprev'||k==='pgnext'){doAlign();keep();goPage(pi+(k==='pgnext'?1:-1));closePop()}
     else if(k==='align'){setAuto(!auto);if(auto)doAlign(true);if(popK==='more')b.querySelector('.st').textContent=auto?'On':'Off'}
@@ -2159,9 +2174,9 @@ function openInk(onSave,opt={}){
       onSave(blob,inkPen,{W:Wc,pages:pages.map(P=>P.strokes.map(s=>{const c={...s,pts:s.pts.map(q=>q.slice())};delete c.w;delete c.full;return c}))})}}; // the strokes are kept too, so the note can be opened and edited later
   // pages: each keeps its own strokes, undo history and align state
   const keep=()=>{pages[pi]={strokes,hist,redo,done,lst}};
-  const goPage=n=>{sel=null;lasso=null;drag=null;el.querySelector('.isel').hidden=true;pi=Math.max(0,Math.min(pages.length-1,n));({strokes,hist,done,lst}=pages[pi]);redo=pages[pi].redo||[];paintUR();drawBg();redraw();
+  const goPage=n=>{sel=null;lasso=null;drag=null;paintSelBar();pi=Math.max(0,Math.min(pages.length-1,n));({strokes,hist,done,lst}=pages[pi]);redo=pages[pi].redo||[];paintUR();drawBg();redraw();
     const pb=el.querySelector('.ipgb');pb.hidden=pages.length<2;pb.textContent=`Page ${pi+1}/${pages.length}`};
-  const setErase=m=>{if(erase==='select'&&m!=='select'){sel=null;lasso=null;drag=null;el.querySelector('.isel').hidden=true;redraw()}erase=m;cv.style.cursor=m?'cell':'';paintTools()};
+  const setErase=m=>{if(erase==='select'&&m!=='select'){sel=null;lasso=null;drag=null;redraw()}erase=m;paintSelBar();cv.style.cursor=m?'cell':'';paintTools()};
   const paintTools=()=>{el.querySelectorAll('[data-i=tool]').forEach(x=>x.classList.toggle('on',x.dataset.t===tool));
     el.querySelector('.rcs').innerHTML=recent.map(c=>`<span class="rc sw ${c===color&&tool!=='eraser'&&tool!=='select'?'on':''}" data-c="${c}" style="background:${dark?inkShow(c):c}"></span>`).join('');
     const th=el.querySelector('.thk i'),lv=tool==='hl'?H.lv:tool==='eraser'?E.lv:P.lv;th.style.height=Math.max(2,Math.round(lv*.7))+'px';th.style.background=tool==='hl'?color+'99':tool==='eraser'?'var(--mut)':dark?inkShow(color):color;
