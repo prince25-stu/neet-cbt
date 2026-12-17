@@ -677,7 +677,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.11.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.12.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1415,10 +1415,19 @@ async function pdfOmr(run){busy(true,'Making PDF…','OMR sheet',.5);
   catch(e){busy(false);toast('Could not create the PDF')}}
 async function pdfQuestions(run,extraOnly){
   const I=omrInfo(run),ms=extraOnly?I.ext:I.ms;if(!ms.length){toast('No extra questions in this test');return}
+  return pdfQuestionList(run,ms,extraOnly?`Extra questions ${I.xRange} — mark them on the OMR sheet at these numbers`:`Question paper · ${ms.length} questions`,`${extraOnly?'Extra questions':'Questions'} ${testName(run)}.pdf`);
+}
+/* The questions answered wrong (remedials included), with your answer and the right one under each. */
+async function pdfMistakes(run){
+  const it=reviewItems(run,'wrong');if(!it.length){toast('No mistakes in this practice 🎉');return}
+  const E=it[0].E,ms=it.map(({q,a})=>Object.assign(Object.create(q),{lbl:E.label(q),note:`Your answer (${a.c}) · Correct (${q.ans??'?'}) · ${levelName(q.level,q.color)}${q.sub?' · Remedial':''}`}));
+  return pdfQuestionList(run,ms,`Mistakes · ${ms.length} question${ms.length>1?'s':''} answered wrong`,`Mistakes ${testName(run)}.pdf`);
+}
+async function pdfQuestionList(run,ms,sub,fname){
   busy(true,'Making PDF…',`${ms.length} questions`,.1);
   try{
     const W=1240,H=1754,M=70,GAP=40,CW=(W-2*M-GAP)/2,TOP=M+70,BOT=H-M-30,pages=[];
-    const title=`${testName(run)} · ${SUBJ[run.subject].name}`,sub=extraOnly?`Extra questions ${I.xRange} — mark them on the OMR sheet at these numbers`:`Question paper · ${ms.length} questions`;
+    const title=`${testName(run)} · ${SUBJ[run.subject].name}`;
     let c,g,col,y;
     const newPage=()=>{c=document.createElement('canvas');c.width=W;c.height=H;g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);g.fillStyle='#000';
       g.font='bold 24px Arial, sans-serif';g.fillText(title.length>70?title.slice(0,69)+'…':title,M,M+10);g.font='19px Arial, sans-serif';g.fillStyle='#555';g.fillText(sub,M,M+40);
@@ -1428,11 +1437,12 @@ async function pdfQuestions(run,extraOnly){
     for(let i=0;i<ms.length;i++){const m=ms[i];busy(true,'Making PDF…',`Question ${i+1} of ${ms.length}`,(i+1)/ms.length);
       const bmp=await createImageBitmap(m.blob);let iw=CW,ih=bmp.height*CW/bmp.width;const maxH=BOT-TOP-34;if(ih>maxH){iw*=maxH/ih;ih=maxH}
       if(y+34+ih>BOT){if(col===0){col=1;y=TOP}else{await flush();newPage()}}
-      const x=M+col*(CW+GAP);g.fillStyle='#000';g.font='bold 23px Arial, sans-serif';g.fillText('Q'+m.pos,x,y+22);
-      if(m.src!=='daily'){const w=g.measureText('Q'+m.pos).width;g.font='17px Arial, sans-serif';g.fillStyle='#666';let s=`${srcName(m)} · ${m.paper.name} · Q${m.orig}`;while(g.measureText(s).width>CW-w-16&&s.length>8)s=s.slice(0,-2);g.fillText(s,x+w+12,y+22)}
+      const x=M+col*(CW+GAP),qn='Q'+(m.lbl??m.pos);g.fillStyle='#000';g.font='bold 23px Arial, sans-serif';g.fillText(qn,x,y+22);
+      if(m.note){const w=g.measureText(qn).width;g.font='17px Arial, sans-serif';g.fillStyle='#b42318';g.fillText(m.note,x+w+12,y+22)}
+      else if(m.src!=='daily'){const w=g.measureText('Q'+m.pos).width;g.font='17px Arial, sans-serif';g.fillStyle='#666';let s=`${srcName(m)} · ${m.paper.name} · Q${m.orig}`;while(g.measureText(s).width>CW-w-16&&s.length>8)s=s.slice(0,-2);g.fillText(s,x+w+12,y+22)}
       g.drawImage(bmp,x,y+32,iw,ih);bmp.close&&bmp.close();y+=32+ih+28}
     await flush();
-    downloadBlob(makePdf(pages),`${extraOnly?'Extra questions':'Questions'} ${testName(run)}.pdf`);busy(false);toast(`PDF saved · ${pages.length} page${pages.length>1?'s':''}`)
+    downloadBlob(makePdf(pages),fname);busy(false);toast(`PDF saved · ${pages.length} page${pages.length>1?'s':''}`)
   }catch(e){busy(false);toast('Could not create the PDF')}
 }
 async function pngOmr(run){try{const c=await omrCanvas(run);downloadBlob(await new Promise(r=>c.toBlob(r,'image/png')),`OMR ${testName(run)}.png`);toast('OMR image saved')}catch(e){toast('Could not create the image')}}
@@ -1869,6 +1879,7 @@ function showSummary(run){
     </div>
     <div class="sum-acts">
       <button class="btn pri" data-act="review" ${mist?'':'disabled'}>${ic('eye')}Review Mistakes (${mist})</button>
+      ${p&&p.kind==='chapter'?`<button class="btn" data-act="dl-mistakes" ${mist?'':'disabled'}>${ic('download')}Download Mistakes (${mist})</button>`:''}
       ${run.kind==='paper'&&p?`<button class="btn" data-act="start" data-id="${p.id}">${ic('refresh')}Retake</button>`:''}
       <button class="btn" data-act="sum-close">Back to dashboard</button>
     </div></div>`;
@@ -1943,6 +1954,7 @@ document.addEventListener('click',async e=>{
     case 'resume':{const r=S.runs.find(x=>x.id===id);if(r)openRun(r);break}
     case 'keys':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.kind==='sched'){toast('Scheduled tests cannot be edited');break}openVerify(p,false);break}
     case 'sched-locked':{const p=S.papers.find(x=>x.id===id);if(p)toast(`🔒 Can be deleted after ${fmtWhen(p.schedAt)}`,3000);break}
+    case 'dl-mistakes':if(lastSummaryRun)pdfMistakes(lastSummaryRun);break;
     case 'dl-builtin':downloadBuiltin(id);break;
     case 'builtin-locked':toast('🔒 Built-in PDF — it stays in the app',2500);break;
     case 'delpaper':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.builtin){toast('🔒 Built-in PDF — it stays in the app',2500);break}if(p.kind==='sched'&&Date.now()<p.schedAt){toast(`🔒 Can be deleted after ${fmtWhen(p.schedAt)}`,3000);break}
