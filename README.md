@@ -96,3 +96,7 @@ PDF reading: pdf.js 3.11.174 (Apache-2.0, `LICENSE-pdfjs.txt`). Font: Plus Jakar
 `builtin/mole-concept.pdf` ("Mole Concept", Phys. Chem) and `builtin/vectors.pdf` ("Vectors", Physics; a cleaned copy with only the visible text, 131 questions — the six optional duplicates at the end are left out) ship with the app. Built-in PDFs run in the PDF's own order. Vectors also has a **Download PDF** button for the printable question set (`builtin/vectors-questions.pdf`). It is parsed and added on first launch (and again after a reset) and cannot be deleted. Add more by listing them in `BUILTINS` in `index.html`.
 
 Difficulty follows the box colour: green = **Easy**, black = **Medium**, red = **Hard**. It is shown on every question and as counts on the PDF card.
+
+## Chapterwise Practice
+
+Built-in chapter sets (Vectors in Physics, Mole Concept in Phys. Chem) are listed under **Chapterwise Practice**, separate from the Daily PDFs. They never count as "today's PDF", get no Question Bank top-up (optional extras still work), and run in the PDF's own order.
