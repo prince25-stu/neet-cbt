@@ -346,6 +346,9 @@ body.lock{overflow:hidden}
 #ink .itools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #ink .itools .sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent;cursor:pointer}
 #ink .itools .sw.on{border-color:var(--ink)}
+#ink .isz{display:inline-flex;gap:2px;padding:2px;border-radius:999px;background:var(--line)}
+#ink .szb{width:30px;height:30px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;cursor:pointer}
+#ink .szb i{display:block;border-radius:50%;background:var(--ink)}#ink .szb.on{background:var(--card);box-shadow:0 0 0 2px var(--brand)}
 #ink .ipage{position:relative;flex:1;min-height:0;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
 #ink .ipage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #ink .ipage .pen{cursor:crosshair}
@@ -1756,7 +1759,8 @@ function mlAct(act,t){const {run}=Q,a=run.ans[run.cur];if(!a)return;$('#qFb').cl
   else if(act==='ml-ink'||act==='ml-inkq'){const q=act==='ml-inkq'?Q.E.byId.get(run.cur):null;
     openInk((blob,pen)=>{a.ink=blob;a.inkPen=pen;if(q)a.inkQ=true;else delete a.inkQ;mlDone()},q?{q:q.blob}:{})}
 }
-const INK_DARK={'#111':'#eef0f6','#1d4ed8':'#86a8ff','#dc2626':'#ff8a8a','#059669':'#45d6a3'}; // how each pen shows on the dark page
+const INK_COLORS=['#111','#1d4ed8','#dc2626','#059669','#ea580c','#7c3aed','#db2777','#facc15'],INK_SIZES=[[1.8,'Fine'],[3,'Medium'],[5,'Bold'],[8,'Extra bold']];
+const INK_DARK={'#111':'#eef0f6','#1d4ed8':'#86a8ff','#dc2626':'#ff8a8a','#059669':'#45d6a3','#ea580c':'#ffa366','#7c3aed':'#b89bff','#db2777':'#ff8cc0'}; // how each pen shows on the dark page
 const INK_ZMAX=2.7; // note page zoom: 100%–270%
 const INK_G=46,INK_TOP=46,INK_MARGIN=56; // ruled page: line gap, first line, red margin (CSS px)
 /* Align: group strokes into written lines, straighten each line, make its size fit
@@ -1764,7 +1768,7 @@ const INK_G=46,INK_TOP=46,INK_MARGIN=56; // ruled page: line gap, first line, re
 function alignInk(strokes,start=0,st=null){const live=!!st; // start>0: only strokes from there on (live align), each line to its nearest rule
   const G=INK_G,pts=s=>s.pts;const box=s=>{let y0=1e9,y1=-1e9,x0=1e9,x1=-1e9;for(const [x,y] of s.pts){if(y<y0)y0=y;if(y>y1)y1=y;if(x<x0)x0=x;if(x>x1)x1=x}return{x0,x1,y0,y1,cy:(y0+y1)/2}};
   // snapped shapes and tall drawings (figures, diagrams) stay where they are
-  const ink=strokes.map((s,i)=>({s,i,b:box(s)})).filter(x=>x.i>=start&&!x.s.erase&&!x.s.shape&&!x.s.stay&&x.b.y1-x.b.y0<G*1.6);
+  const ink=strokes.map((s,i)=>({s,i,b:box(s)})).filter(x=>x.i>=start&&!x.s.erase&&!x.s.shape&&!x.s.stay&&!x.s.hl&&x.b.y1-x.b.y0<G*1.6);
   // a fraction moves as one piece, placed by its bar
   const units=inkFracs(ink,G),inU=new Set(units.flatMap(u=>u.m.map(t=>t.i)));
   const els=[...ink.filter(t=>!inU.has(t.i)),...units.map(u=>({u,b:{y0:u.by-6,y1:u.by+6,cy:u.by}}))].sort((a,b)=>a.b.cy-b.b.cy);
@@ -1839,7 +1843,7 @@ function inkFracs(items,G){const used=new Set(),units=[];
   return units}
 const NEAT_LEAN=-.2; // dx/dy: tops lean about 11° to the right
 function neatInk(strokes,st={}){ // st remembers the writer's size between calls (per page)
-  const G=INK_G,todo=strokes.map((s,i)=>({s,i})).filter(x=>!x.s.neat&&!x.s.erase&&!x.s.shape);if(!todo.length)return strokes;
+  const G=INK_G,todo=strokes.map((s,i)=>({s,i})).filter(x=>!x.s.neat&&!x.s.erase&&!x.s.shape&&!x.s.hl);if(!todo.length)return strokes;
   const out=strokes.slice();
   const smooth=P=>{if(P.length<2)return P;let Q=[P[0]];for(let i=1;i<P.length;i++){const a=Q[Q.length-1],b=P[i],d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<1.5)continue;const n=Math.ceil(d/2);for(let j=1;j<=n;j++)Q.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n,b[2]])}if(Q.length<4)return P;
     for(let pass=0;pass<3;pass++)Q=Q.map((p,i)=>i===0||i===Q.length-1?p:[(Q[i-1][0]+2*p[0]+Q[i+1][0])/4,(Q[i-1][1]+2*p[1]+Q[i+1][1])/4,p[2]]);return Q};
@@ -1887,8 +1891,10 @@ function neatInk(strokes,st={}){ // st remembers the writer's size between calls
   return out;
 }
 function openInk(onSave,opt={}){
-  const el=$('#ink'),dark=document.documentElement.dataset.theme==='dark';let color='#111',size=3,erase=false;let gm=false,penEr=localStorage.getItem('dt.penEraser')||'stroke',strokes=[],hist=[],done=0,lst={},nst={},pages=[],pi=0,rub=null,hold=null,anchor=null;let z=1,ox=0,oy=0,touches=new Map(),tp=new Map(),gest=null,dp=null,lastPen=0,penOnly=localStorage.getItem('dt.penOnly')!=='0';let cur=null,penSeen=false,auto=localStorage.getItem('dt.inkAlign')==='1',neat=localStorage.getItem('dt.inkNeat')==='1',timer=null;
-  el.innerHTML=`<div class="ibox"><div class="itools"><b style="margin-right:6px">✍️ Note</b>${['#111','#1d4ed8','#dc2626','#059669'].map((c,i)=>`<span class="sw ${i?'':'on'}" data-c="${c}" style="background:${dark?INK_DARK[c]:c}"></span>`).join('')}
+  const el=$('#ink'),dark=document.documentElement.dataset.theme==='dark';let color='#111',size=3,tool='pen',penColor='#111',penSize=3,hlColor='#facc15',hlSize=3,erase=false;let gm=false,penEr=localStorage.getItem('dt.penEraser')||'stroke',strokes=[],hist=[],done=0,lst={},nst={},pages=[],pi=0,rub=null,hold=null,anchor=null;let z=1,ox=0,oy=0,touches=new Map(),tp=new Map(),gest=null,dp=null,lastPen=0,penOnly=localStorage.getItem('dt.penOnly')!=='0';let cur=null,penSeen=false,auto=localStorage.getItem('dt.inkAlign')==='1',neat=localStorage.getItem('dt.inkNeat')==='1',timer=null;
+  el.innerHTML=`<div class="ibox"><div class="itools"><b style="margin-right:6px">✍️ Note</b><button class="btn sm pri" data-i="tool" data-t="pen" title="Pen">✒️ Pen</button><button class="btn sm ghost" data-i="tool" data-t="hl" title="Highlighter — see-through, wide; hold still at the end for a straight highlight">🖍️ Highlighter</button>
+    ${INK_COLORS.map((c,i)=>`<span class="sw ${i?'':'on'}" data-c="${c}" style="background:${dark?INK_DARK[c]||c:c}"></span>`).join('')}
+    <span class="isz">${INK_SIZES.map(([z,n],i)=>`<button class="szb ${z===3?'on':''}" data-z="${z}" title="${n}"><i style="width:${4+i*3}px;height:${4+i*3}px"></i></button>`).join('')}</span>
     <button class="btn sm ghost" data-i="erase" data-m="stroke" title="Touch a stroke to remove the whole stroke. With an S Pen, hold its side button to erase anytime">✂️ Stroke Eraser</button><button class="btn sm ghost" data-i="erase" data-m="point" title="Rubs out only where you touch. With an S Pen, hold its side button to erase anytime">🧽 Point Eraser</button><button class="btn sm ghost" data-i="erase" data-m="select" title="Draw a loop around writing to select it; drag it to move, pull the corner dot to resize">⬚ Select</button><span class="isel" hidden><button class="btn sm ghost" data-i="sneat">✨ Neat it</button><button class="btn sm ghost" data-i="salign">📏 Align it</button><button class="btn sm ghost" data-i="sdel">🗑 Delete</button></span><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><button class="btn sm ghost" data-i="addpg" title="Add a new page to this note">➕ Page</button><span class="ipg" hidden><button class="btn sm ghost" data-i="pgprev">◀</button><b class="ipgn"></b><button class="btn sm ghost" data-i="pgnext">▶</button></span><span class="izm"><button class="btn sm ghost" data-i="zout" title="Zoom out">－</button><button class="btn sm ghost" data-i="z1" title="Back to 100%">100%</button><button class="btn sm ghost" data-i="zin" title="Zoom in (or pinch with two fingers)">＋</button></span><button class="btn sm ghost" data-i="penonly" title="On: only the stylus writes — fingers move and zoom the page. Off: a finger writes too (two fingers move/zoom)">✒️ Stylus only: On</button><button class="btn sm ghost" data-i="neat" title="While on, your handwriting is tidied as you write: smooth even strokes, one size, one gentle cursive lean, even spacing, set on the ruled lines">✨ Neat: Off</button><button class="btn sm ghost" data-i="align" title="While on, the writing straightens onto the lines as you write">📏 Align: Off</button><span style="flex:1"></span>
     <button class="btn sm ghost" data-i="cancel">Cancel</button><button class="btn sm pri" data-i="save">Save &amp; Next</button></div><div class="ipage"><canvas class="rule"></canvas><canvas class="pen"></canvas></div></div>`;
   el.inkStrokes=()=>strokes; // read-only peek (used by tests)
@@ -1913,13 +1919,13 @@ function openInk(onSave,opt={}){
   const penW=s=>{let p=0;for(const q of s.pts)p+=q[2]??.5;p/=s.pts.length||1;return s.size*(s.erase?6:1)*(.8+.4*Math.min(1,Math.max(0,p)))};
   const seg=(s,P=s.pts,g=gg,live)=>{g.globalCompositeOperation=s.erase?'destination-out':'source-over';
     g.strokeStyle=g.fillStyle=g===gg&&dark?(INK_DARK[s.color]||s.color):s.color; // on screen in dark mode the pens are light; saved notes keep the real colours
-    g.lineCap=g.lineJoin='round';const w=s.w||penW(s);
+    g.lineCap=g.lineJoin='round';const w=s.hl?s.size*4.5:s.w||penW(s);g.globalAlpha=s.hl?.35:1; // highlighter: wide and see-through
     if(P.length===1){g.beginPath();g.arc(P[0][0],P[0][1],w/2,0,7);g.fill()}
     else{g.lineWidth=w;g.beginPath();g.moveTo(P[0][0],P[0][1]);
       if(live||P.length<3)for(let i=1;i<P.length;i++)g.lineTo(P[i][0],P[i][1]);
       else{for(let i=1;i<P.length-1;i++)g.quadraticCurveTo(P[i][0],P[i][1],(P[i][0]+P[i+1][0])/2,(P[i][1]+P[i+1][1])/2);g.lineTo(P[P.length-1][0],P[P.length-1][1])}
       g.stroke()}
-    g.globalCompositeOperation='source-over'};
+    g.globalCompositeOperation='source-over';g.globalAlpha=1};
   const redraw=()=>{g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);V(g);strokes.forEach(s=>seg(s));drawSel()};
   /* ---- select tool: loop around writing, then move it, resize it (corner dot) or tidy just that part ---- */
   let sel=null,lasso=null,drag=null;
@@ -1978,24 +1984,28 @@ function openInk(onSave,opt={}){
     const side=e.pointerType==='pen'&&((e.buttons&2)||(e.buttons&32)||e.button===2||e.button===5);gm=side?penEr:erase;
     if(gm==='select'){selDown(pt(e));return}
     if(gm==='stroke'){rub={hit:0,q:pt(e)};snap();rubAt(rub.q);return} // stroke eraser: whole strokes go, nothing is drawn
-    snap();cur={color,size,erase:gm==='point',pts:[pt(e)]};if(e.pointerType==='pen')cur.pen=1;cur.w=penW(cur);strokes.push(cur);seg(cur);anchor=null};
+    snap();cur={color,size,erase:gm==='point',pts:[pt(e)]};if(tool==='hl'&&gm!=='point')cur.hl=1;if(e.pointerType==='pen')cur.pen=1;cur.w=penW(cur);strokes.push(cur);seg(cur);anchor=null};
   // undo history: a copy of the stroke list before each change
   const snap=()=>{hist.push(strokes.slice());if(hist.length>150)hist.shift()};
   const near=(q,s,r)=>{const P=s.pts;if(P.length===1)return Math.hypot(q[0]-P[0][0],q[1]-P[0][1])<r;
     for(let i=1;i<P.length;i++){const [ax,ay]=P[i-1],[bx,by]=P[i],dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((q[0]-ax)*dx+(q[1]-ay)*dy)/L)):0;if(Math.hypot(q[0]-ax-t*dx,q[1]-ay-t*dy)<r)return true}return false};
-  const rubAt=q=>{let gone=0;strokes=strokes.filter((s,i)=>{if(s.erase||!near(q,s,10+s.size))return true;gone++;if(i<done)done--;return false});if(gone){rub.hit+=gone;lst={};redraw()}};
+  const rubAt=q=>{let gone=0;strokes=strokes.filter((s,i)=>{if(s.erase||!near(q,s,10+(s.hl?s.size*2.2:s.size)))return true;gone++;if(i<done)done--;return false});if(gone){rub.hit+=gone;lst={};redraw()}};
   const trySnap=()=>{hold=null;if(!cur||cur.erase||cur.shape)return;const sh=inkShape(cur.pts);if(!sh)return;
     cur.pts=sh.map(([x,y])=>[x,y,.55]);cur.shape=true;redraw();vibrate(12)};
   cv.onpointermove=e=>{if(e.pointerType==='touch')tp.set(e.pointerId,sxy(e));if(touches.get(e.pointerId)){touches.set(e.pointerId,sxy(e));gestMove();return}if(e.pointerId!==dp)return;if(e.pointerType==='pen')lastPen=performance.now();
     if(gm==='select'){if(lasso||drag)selMove(pt(e));return}if(rub){const ev=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];for(const x of ev){const q=pt(x),o=rub.q,n=Math.ceil(Math.hypot(q[0]-o[0],q[1]-o[1])/4);for(let j=1;j<=n;j++)rubAt([o[0]+(q[0]-o[0])*j/n,o[1]+(q[1]-o[1])*j/n]);rub.q=q}return}
-    if(!cur||cur.shape)return;const ev=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];for(const x of ev)cur.pts.push(pt(x));seg(cur,cur.pts.slice(-ev.length-1),gg,true);
+    if(!cur||cur.shape)return;const ev=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];for(const x of ev)cur.pts.push(pt(x));if(cur.hl)redraw();else seg(cur,cur.pts.slice(-ev.length-1),gg,true);
     // pen held still → snap to a shape
     const q=pt(e);if(!anchor||Math.hypot(q[0]-anchor[0],q[1]-anchor[1])>5){anchor=q;clearTimeout(hold);hold=setTimeout(trySnap,550)}};
   cv.onpointerup=cv.onpointercancel=e=>{tp.delete(e.pointerId);if(touches.has(e.pointerId)){const g2=touches.get(e.pointerId);touches.delete(e.pointerId);if(g2){if(touches.size)gestStart();else gest=null;return}}if(e.pointerId!==dp)return;dp=null;clearTimeout(hold);if(gm==='select'){selUp();return}if(rub){if(!rub.hit)hist.pop();rub=null;return}if(!cur)return;delete cur.w;cur=null;redraw();if(auto||neat){clearTimeout(timer);timer=setTimeout(doAlign,650)}}; // a short pause, then the new writing settles onto the lines
   const close=()=>{clearTimeout(timer);el.hidden=true;el.innerHTML='';removeEventListener('resize',fit)};
-  el.onclick=async e=>{const sw=e.target.closest('.sw');if(sw){color=sw.dataset.c;setErase(false);el.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===sw));return}
+  el.onclick=async e=>{const sw=e.target.closest('.sw'),sz=e.target.closest('.szb');
+    if((sw||sz)&&sel){snap();for(const i of sel){const t=strokes[i];if(t&&!t.erase)strokes[i]=sw?{...t,color:sw.dataset.c}:{...t,size:+sz.dataset.z,w:undefined}}redraw();vibrate(10);return} // selected writing: new colour / thickness
+    if(sw){color=sw.dataset.c;if(tool==='hl')hlColor=color;else penColor=color;if(erase!=='select')setErase(false);paintTools();return}
+    if(sz){size=+sz.dataset.z;if(tool==='hl')hlSize=size;else penSize=size;if(erase!=='select')setErase(false);paintTools();return}
     const b=e.target.closest('[data-i]');if(!b)return;const k=b.dataset.i;
-    if(k==='erase')setErase(erase===b.dataset.m?false:b.dataset.m);
+    if(k==='tool'){tool=b.dataset.t;color=tool==='hl'?hlColor:penColor;size=tool==='hl'?hlSize:penSize;setErase(false);paintTools()}
+    else if(k==='erase')setErase(erase===b.dataset.m?false:b.dataset.m);
     else if(k==='undo'){clearTimeout(timer);if(!hist.length)return;sel=null;el.querySelector('.isel').hidden=true;strokes=hist.pop();done=Math.min(done,strokes.length);lst={};redraw()}
     else if(k==='clear'){clearTimeout(timer);if(!strokes.length)return;snap();sel=null;el.querySelector('.isel').hidden=true;strokes=[];done=0;lst={};redraw()}
     else if(k==='zin'||k==='zout')zoomAt(z*(k==='zin'?1.25:.8),Wc/2,Hc/2);
@@ -2025,7 +2035,8 @@ function openInk(onSave,opt={}){
   const goPage=n=>{sel=null;lasso=null;drag=null;el.querySelector('.isel').hidden=true;pi=Math.max(0,Math.min(pages.length-1,n));({strokes,hist,done,lst}=pages[pi]);drawBg();redraw();
     el.querySelector('.ipg').hidden=pages.length<2;el.querySelector('.ipgn').textContent=`${pi+1}/${pages.length}`;
     el.querySelector('[data-i=pgprev]').disabled=pi===0;el.querySelector('[data-i=pgnext]').disabled=pi===pages.length-1};
-  const setErase=m=>{if(m==='stroke'||m==='point'){penEr=m;try{localStorage.setItem('dt.penEraser',m)}catch(_){}}if(erase==='select'&&m!=='select'){sel=null;lasso=null;drag=null;el.querySelector('.isel').hidden=true;redraw()}erase=m;el.querySelectorAll('[data-i=erase]').forEach(x=>onBtn(x,x.dataset.m===m));cv.style.cursor=m?'cell':''};
+  const setErase=m=>{if(m==='stroke'||m==='point'){penEr=m;try{localStorage.setItem('dt.penEraser',m)}catch(_){}}if(erase==='select'&&m!=='select'){sel=null;lasso=null;drag=null;el.querySelector('.isel').hidden=true;redraw()}erase=m;el.querySelectorAll('[data-i=erase]').forEach(x=>onBtn(x,x.dataset.m===m));cv.style.cursor=m?'cell':'';paintTools()};
+  const paintTools=()=>{el.querySelectorAll('[data-i=tool]').forEach(x=>onBtn(x,!erase&&x.dataset.t===tool));el.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x.dataset.c===color));el.querySelectorAll('.szb').forEach(x=>x.classList.toggle('on',+x.dataset.z===size))};
   const setPenOnly=on=>{penOnly=on;const b=el.querySelector('[data-i=penonly]');onBtn(b,on);b.innerHTML=on?'✒️ Stylus only: On':'✒️ Stylus only: Off';try{localStorage.setItem('dt.penOnly',on?'1':'0')}catch(_){}};
   pages=[{strokes,hist,done,lst}];setPenOnly(penOnly);setAuto(auto);setNeat(neat);addEventListener('resize',fit);requestAnimationFrame(fit);
 }
