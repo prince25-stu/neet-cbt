@@ -657,7 +657,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.20.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.21.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1881,9 +1881,9 @@ function neatInk(strokes,st={}){ // st remembers the writer's size between calls
   return out;
 }
 function openInk(onSave,opt={}){
-  const el=$('#ink');let color='#111',size=3,erase=false;let gm=false,penEr=localStorage.getItem('dt.penEraser')||'stroke',strokes=[],hist=[],done=0,lst={},nst={},pages=[],pi=0,rub=null,hold=null,anchor=null;let cur=null,penSeen=false,auto=localStorage.getItem('dt.inkAlign')==='1',neat=localStorage.getItem('dt.inkNeat')==='1',timer=null;
+  const el=$('#ink');let color='#111',size=3,erase=false;let gm=false,penEr=localStorage.getItem('dt.penEraser')||'stroke',strokes=[],hist=[],done=0,lst={},nst={},pages=[],pi=0,rub=null,hold=null,anchor=null;let z=1,ox=0,oy=0,touches=new Map(),tp=new Map(),gest=null,dp=null,lastPen=0,penOnly=localStorage.getItem('dt.penOnly')!=='0';let cur=null,penSeen=false,auto=localStorage.getItem('dt.inkAlign')==='1',neat=localStorage.getItem('dt.inkNeat')==='1',timer=null;
   el.innerHTML=`<div class="ibox"><div class="itools"><b style="margin-right:6px">✍️ Note</b>${['#111','#1d4ed8','#dc2626','#059669'].map((c,i)=>`<span class="sw ${i?'':'on'}" data-c="${c}" style="background:${c}"></span>`).join('')}
-    <button class="btn sm ghost" data-i="erase" data-m="stroke" title="Touch a stroke to remove the whole stroke. With an S Pen, hold its side button to erase anytime">✂️ Stroke Eraser</button><button class="btn sm ghost" data-i="erase" data-m="point" title="Rubs out only where you touch. With an S Pen, hold its side button to erase anytime">🧽 Point Eraser</button><button class="btn sm ghost" data-i="erase" data-m="select" title="Draw a loop around writing to select it; drag it to move, pull the corner dot to resize">⬚ Select</button><span class="isel" hidden><button class="btn sm ghost" data-i="sneat">✨ Neat it</button><button class="btn sm ghost" data-i="salign">📏 Align it</button><button class="btn sm ghost" data-i="sdel">🗑 Delete</button></span><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><button class="btn sm ghost" data-i="addpg" title="Add a new page to this note">➕ Page</button><span class="ipg" hidden><button class="btn sm ghost" data-i="pgprev">◀</button><b class="ipgn"></b><button class="btn sm ghost" data-i="pgnext">▶</button></span><button class="btn sm ghost" data-i="neat" title="While on, your handwriting is tidied as you write: smooth even strokes, one size, one gentle cursive lean, even spacing, set on the ruled lines">✨ Neat: Off</button><button class="btn sm ghost" data-i="align" title="While on, the writing straightens onto the lines as you write">📏 Align: Off</button><span style="flex:1"></span>
+    <button class="btn sm ghost" data-i="erase" data-m="stroke" title="Touch a stroke to remove the whole stroke. With an S Pen, hold its side button to erase anytime">✂️ Stroke Eraser</button><button class="btn sm ghost" data-i="erase" data-m="point" title="Rubs out only where you touch. With an S Pen, hold its side button to erase anytime">🧽 Point Eraser</button><button class="btn sm ghost" data-i="erase" data-m="select" title="Draw a loop around writing to select it; drag it to move, pull the corner dot to resize">⬚ Select</button><span class="isel" hidden><button class="btn sm ghost" data-i="sneat">✨ Neat it</button><button class="btn sm ghost" data-i="salign">📏 Align it</button><button class="btn sm ghost" data-i="sdel">🗑 Delete</button></span><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><button class="btn sm ghost" data-i="addpg" title="Add a new page to this note">➕ Page</button><span class="ipg" hidden><button class="btn sm ghost" data-i="pgprev">◀</button><b class="ipgn"></b><button class="btn sm ghost" data-i="pgnext">▶</button></span><span class="izm"><button class="btn sm ghost" data-i="zout" title="Zoom out">－</button><button class="btn sm ghost" data-i="z1" title="Back to 100%">100%</button><button class="btn sm ghost" data-i="zin" title="Zoom in (or pinch with two fingers)">＋</button></span><button class="btn sm ghost" data-i="penonly" title="On: only the stylus writes — fingers move and zoom the page. Off: a finger writes too (two fingers move/zoom)">✒️ Stylus only: On</button><button class="btn sm ghost" data-i="neat" title="While on, your handwriting is tidied as you write: smooth even strokes, one size, one gentle cursive lean, even spacing, set on the ruled lines">✨ Neat: Off</button><button class="btn sm ghost" data-i="align" title="While on, the writing straightens onto the lines as you write">📏 Align: Off</button><span style="flex:1"></span>
     <button class="btn sm ghost" data-i="cancel">Cancel</button><button class="btn sm pri" data-i="save">Save &amp; Next</button></div><div class="ipage"><canvas class="rule"></canvas><canvas class="pen"></canvas></div></div>`;
   el.inkStrokes=()=>strokes; // read-only peek (used by tests)
   el.hidden=false;const bg=el.querySelector('.rule'),cv=el.querySelector('.pen'),gg=cv.getContext('2d'),g=gg,ab=el.querySelector('[data-i=align]');
@@ -1891,17 +1891,21 @@ function openInk(onSave,opt={}){
   const drawRules=(c,w,h)=>{c.fillStyle='#fffef8';c.fillRect(0,0,w,h);c.strokeStyle='#bcd3ee';c.lineWidth=1;for(let y=INK_TOP;y<h;y+=INK_G){c.beginPath();c.moveTo(0,y+.5);c.lineTo(w,y+.5);c.stroke()}
     c.strokeStyle='#f3a5a5';c.beginPath();c.moveTo(INK_MARGIN+.5,0);c.lineTo(INK_MARGIN+.5,h);c.stroke()};
   const fit=()=>{const r=cv.getBoundingClientRect();d=Math.min(2,devicePixelRatio||1);Wc=r.width;Hc=r.height;for(const c of [bg,cv]){c.width=Math.round(Wc*d);c.height=Math.round(Hc*d)}
-    drawBg();g.setTransform(d,0,0,d,0,0);redraw()};
+    setView(z,ox,oy)};
+  // zoom & pan: strokes stay in page units; the view maps them to the screen
+  const V=c=>c.setTransform(d*z,0,0,d*z,-ox*d*z,-oy*d*z);
+  const setView=(nz,nx,ny)=>{z=Math.max(1,Math.min(4,nz));ox=Math.max(0,Math.min(Wc-Wc/z,nx));oy=Math.max(0,Math.min(Hc-Hc/z,ny));drawBg();redraw();const l=el.querySelector('[data-i=z1]');if(l)l.textContent=Math.round(z*100)+'%'};
+  const zoomAt=(nz,sx,sy)=>{const px=sx/z+ox,py=sy/z+oy,k=Math.max(1,Math.min(4,nz));setView(k,px-sx/k,py-sy/k)}; // the point under (sx,sy) stays put
   // "Note with Question": the question sits at the top of page 1
   let qb=null,qr=null;
   const qRect=()=>{if(!qb)return null;let w=Wc-INK_MARGIN-24,h=qb.height*w/qb.width;if(h>Hc*.55){w*=Hc*.55/h;h=Hc*.55}return{x:INK_MARGIN+12,y:8,w,h}};
   const drawQ=(c,oy=0)=>{const r=qr;if(!r)return;c.fillStyle='#fff';c.fillRect(r.x-6,r.y+oy-4,r.w+12,r.h+8);c.drawImage(qb,r.x,r.y+oy,r.w,r.h);c.strokeStyle='#cfd6e2';c.lineWidth=1;c.strokeRect(r.x-6.5,r.y+oy-4.5,r.w+13,r.h+9)};
-  const drawBg=()=>{if(!Wc)return;const b=bg.getContext('2d');b.setTransform(d,0,0,d,0,0);drawRules(b,Wc,Hc);qr=qRect();if(pi===0)drawQ(b)};
+  const drawBg=()=>{if(!Wc)return;const b=bg.getContext('2d');b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,bg.width,bg.height);V(b);drawRules(b,Wc,Hc);qr=qRect();if(pi===0)drawQ(b)};
   if(opt.q)createImageBitmap(opt.q).then(b=>{qb=b;drawBg()}).catch(()=>{});
   const seg=(s,P=s.pts,g=gg)=>{g.globalCompositeOperation=s.erase?'destination-out':'source-over';g.strokeStyle=g.fillStyle=s.color;g.lineCap=g.lineJoin='round';
     for(let i=1;i<P.length;i++){g.lineWidth=s.size*(s.erase?6:1)*(.6+.8*(P[i][2]||.5));g.beginPath();g.moveTo(P[i-1][0],P[i-1][1]);g.lineTo(P[i][0],P[i][1]);g.stroke()}
     if(P.length===1){g.beginPath();g.arc(P[0][0],P[0][1],s.size*(s.erase?3:.7),0,7);g.fill()}g.globalCompositeOperation='source-over'};
-  const redraw=()=>{g.clearRect(0,0,Wc,Hc);strokes.forEach(s=>seg(s));drawSel()};
+  const redraw=()=>{g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);V(g);strokes.forEach(s=>seg(s));drawSel()};
   /* ---- select tool: loop around writing, then move it, resize it (corner dot) or tidy just that part ---- */
   let sel=null,lasso=null,drag=null;
   const selBox=()=>{if(!sel||!sel.size)return null;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const i of sel){const s=strokes[i];if(!s)continue;for(const [x,y] of s.pts){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
@@ -1913,7 +1917,7 @@ function openInk(onSave,opt={}){
   const setSel=S=>{sel=S&&S.size?S:null;const bar=el.querySelector('.isel');if(bar)bar.hidden=!sel;redraw()};
   const inPoly=(x,y,P)=>{let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
   const selDown=q=>{const b=selBox();
-    if(b&&Math.hypot(q[0]-b.x1,q[1]-b.y1)<22){snap();drag={k:'size',q,b,orig:new Map([...sel].map(i=>[i,strokes[i]]))};return}
+    if(b&&Math.hypot(q[0]-b.x1,q[1]-b.y1)<22/z+4){snap();drag={k:'size',q,b,orig:new Map([...sel].map(i=>[i,strokes[i]]))};return}
     if(b&&q[0]>=b.x0&&q[0]<=b.x1&&q[1]>=b.y0&&q[1]<=b.y1){snap();drag={k:'move',q,b,orig:new Map([...sel].map(i=>[i,strokes[i]]))};return}
     sel=null;el.querySelector('.isel').hidden=true;lasso=[q];redraw()};
   const selMove=q=>{if(lasso){lasso.push(q);redraw();return}if(!drag)return;const {b,q:q0}=drag;let f=1,dx=0,dy=0;
@@ -1935,15 +1939,31 @@ function openInk(onSave,opt={}){
     if(neat){const n=neatInk(strokes,nst);if(n!==strokes){strokes=n;ch=true}}
     if(auto||neat){if(full){done=0;lst={}}if(done<strokes.length&&strokes.slice(done).some(s=>!s.erase)){strokes=full?alignInk(strokes):alignInk(strokes,done,lst);ch=true}}
     done=strokes.length;if(ch)redraw()};
-  const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,e.pressure||.5]};
+  const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/z+ox,(e.clientY-r.top)/z+oy,e.pressure||.5]};
   cv.oncontextmenu=e=>e.preventDefault(); // the S Pen button must not open a menu
-  cv.onpointerdown=e=>{if(e.pointerType==='pen')penSeen=true;else if(penSeen&&e.pointerType==='touch')return; // palm rejection once a stylus is used
+  // fingers: with "Stylus only" (or two fingers) they move and pinch-zoom the page instead of writing
+  const sxy=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+  const gestStart=()=>{const T=[...touches.values()];gest={z0:z,x0:ox,y0:oy,a:T[0],b:T[1]||null}};
+  const gestMove=()=>{const T=[...touches.values()];if(!gest||!T.length)return;const {z0,x0,y0,a,b}=gest;
+    if(b&&T[1]){const m0=[(a[0]+b[0])/2,(a[1]+b[1])/2],m=[(T[0][0]+T[1][0])/2,(T[0][1]+T[1][1])/2],k=Math.max(1,Math.min(4,z0*Math.hypot(T[0][0]-T[1][0],T[0][1]-T[1][1])/Math.max(10,Math.hypot(a[0]-b[0],a[1]-b[1]))));
+      setView(k,m0[0]/z0+x0-m[0]/k,m0[1]/z0+y0-m[1]/k)}
+    else setView(z0,x0-(T[0][0]-a[0])/z0,y0-(T[0][1]-a[1])/z0)};
+  cv.onwheel=e=>{if(!e.ctrlKey&&z===1)return;e.preventDefault();const [x,y]=sxy(e);if(e.ctrlKey)zoomAt(z*Math.exp(-e.deltaY*.01),x,y);else setView(z,ox+e.deltaX/z,oy+e.deltaY/z)};
+  cv.onpointerdown=e=>{
+    if(e.pointerType==='touch'){
+      if(penSeen&&(performance.now()-lastPen<400||(dp!=null&&cur&&cur.pen)||e.width>45))return; // palm rejection while/just after the stylus writes
+      try{cv.setPointerCapture(e.pointerId)}catch(_){}tp.set(e.pointerId,sxy(e));
+      if(!penOnly&&!touches.size&&dp==null){touches.set(e.pointerId,null)} // one finger writes
+      else{if(dp!=null&&cur&&!cur.pen){strokes.pop();hist.pop();cur=null;dp=null;clearTimeout(hold);redraw()} // a second finger: that was a pinch, not writing
+        for(const [k,v] of touches)if(!v)touches.set(k,tp.get(k));touches.set(e.pointerId,sxy(e));gestStart();return}}
+    if(e.pointerType==='pen'){penSeen=true;lastPen=performance.now()}
+    if(dp!=null)return;dp=e.pointerId;
     clearTimeout(timer);try{cv.setPointerCapture(e.pointerId)}catch(_){}
     // S Pen / stylus side button (or the pen's eraser end) held → erase with the last eraser chosen
     const side=e.pointerType==='pen'&&((e.buttons&2)||(e.buttons&32)||e.button===2||e.button===5);gm=side?penEr:erase;
     if(gm==='select'){selDown(pt(e));return}
     if(gm==='stroke'){rub={hit:0,q:pt(e)};snap();rubAt(rub.q);return} // stroke eraser: whole strokes go, nothing is drawn
-    snap();cur={color,size,erase:gm==='point',pts:[pt(e)]};strokes.push(cur);seg(cur);anchor=null};
+    snap();cur={color,size,erase:gm==='point',pts:[pt(e)]};if(e.pointerType==='pen')cur.pen=1;strokes.push(cur);seg(cur);anchor=null};
   // undo history: a copy of the stroke list before each change
   const snap=()=>{hist.push(strokes.slice());if(hist.length>150)hist.shift()};
   const near=(q,s,r)=>{const P=s.pts;if(P.length===1)return Math.hypot(q[0]-P[0][0],q[1]-P[0][1])<r;
@@ -1951,17 +1971,21 @@ function openInk(onSave,opt={}){
   const rubAt=q=>{let gone=0;strokes=strokes.filter((s,i)=>{if(s.erase||!near(q,s,10+s.size))return true;gone++;if(i<done)done--;return false});if(gone){rub.hit+=gone;lst={};redraw()}};
   const trySnap=()=>{hold=null;if(!cur||cur.erase||cur.shape)return;const sh=inkShape(cur.pts);if(!sh)return;
     cur.pts=sh.map(([x,y])=>[x,y,.55]);cur.shape=true;redraw();vibrate(12)};
-  cv.onpointermove=e=>{if(gm==='select'){if(lasso||drag)selMove(pt(e));return}if(rub){const ev=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];for(const x of ev){const q=pt(x),o=rub.q,n=Math.ceil(Math.hypot(q[0]-o[0],q[1]-o[1])/4);for(let j=1;j<=n;j++)rubAt([o[0]+(q[0]-o[0])*j/n,o[1]+(q[1]-o[1])*j/n]);rub.q=q}return}
+  cv.onpointermove=e=>{if(e.pointerType==='touch')tp.set(e.pointerId,sxy(e));if(touches.get(e.pointerId)){touches.set(e.pointerId,sxy(e));gestMove();return}if(e.pointerId!==dp)return;if(e.pointerType==='pen')lastPen=performance.now();
+    if(gm==='select'){if(lasso||drag)selMove(pt(e));return}if(rub){const ev=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];for(const x of ev){const q=pt(x),o=rub.q,n=Math.ceil(Math.hypot(q[0]-o[0],q[1]-o[1])/4);for(let j=1;j<=n;j++)rubAt([o[0]+(q[0]-o[0])*j/n,o[1]+(q[1]-o[1])*j/n]);rub.q=q}return}
     if(!cur||cur.shape)return;const ev=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];for(const x of ev)cur.pts.push(pt(x));seg(cur,cur.pts.slice(-ev.length-1));
     // pen held still → snap to a shape
     const q=pt(e);if(!anchor||Math.hypot(q[0]-anchor[0],q[1]-anchor[1])>5){anchor=q;clearTimeout(hold);hold=setTimeout(trySnap,550)}};
-  cv.onpointerup=cv.onpointercancel=()=>{clearTimeout(hold);if(gm==='select'){selUp();return}if(rub){if(!rub.hit)hist.pop();rub=null;return}if(!cur)return;cur=null;if(auto||neat){clearTimeout(timer);timer=setTimeout(doAlign,650)}}; // a short pause, then the new writing settles onto the lines
+  cv.onpointerup=cv.onpointercancel=e=>{tp.delete(e.pointerId);if(touches.has(e.pointerId)){const g2=touches.get(e.pointerId);touches.delete(e.pointerId);if(g2){if(touches.size)gestStart();else gest=null;return}}if(e.pointerId!==dp)return;dp=null;clearTimeout(hold);if(gm==='select'){selUp();return}if(rub){if(!rub.hit)hist.pop();rub=null;return}if(!cur)return;cur=null;if(auto||neat){clearTimeout(timer);timer=setTimeout(doAlign,650)}}; // a short pause, then the new writing settles onto the lines
   const close=()=>{clearTimeout(timer);el.hidden=true;el.innerHTML='';removeEventListener('resize',fit)};
   el.onclick=async e=>{const sw=e.target.closest('.sw');if(sw){color=sw.dataset.c;setErase(false);el.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===sw));return}
     const b=e.target.closest('[data-i]');if(!b)return;const k=b.dataset.i;
     if(k==='erase')setErase(erase===b.dataset.m?false:b.dataset.m);
     else if(k==='undo'){clearTimeout(timer);if(!hist.length)return;sel=null;el.querySelector('.isel').hidden=true;strokes=hist.pop();done=Math.min(done,strokes.length);lst={};redraw()}
     else if(k==='clear'){clearTimeout(timer);if(!strokes.length)return;snap();sel=null;el.querySelector('.isel').hidden=true;strokes=[];done=0;lst={};redraw()}
+    else if(k==='zin'||k==='zout')zoomAt(z*(k==='zin'?1.25:.8),Wc/2,Hc/2);
+    else if(k==='z1')setView(1,0,0);
+    else if(k==='penonly')setPenOnly(!penOnly);
     else if(k==='sneat')selFix('neat');
     else if(k==='salign')selFix('align');
     else if(k==='sdel')selDel();
@@ -1987,7 +2011,8 @@ function openInk(onSave,opt={}){
     el.querySelector('.ipg').hidden=pages.length<2;el.querySelector('.ipgn').textContent=`${pi+1}/${pages.length}`;
     el.querySelector('[data-i=pgprev]').disabled=pi===0;el.querySelector('[data-i=pgnext]').disabled=pi===pages.length-1};
   const setErase=m=>{if(m==='stroke'||m==='point'){penEr=m;try{localStorage.setItem('dt.penEraser',m)}catch(_){}}if(erase==='select'&&m!=='select'){sel=null;lasso=null;drag=null;el.querySelector('.isel').hidden=true;redraw()}erase=m;el.querySelectorAll('[data-i=erase]').forEach(x=>onBtn(x,x.dataset.m===m));cv.style.cursor=m?'cell':''};
-  pages=[{strokes,hist,done,lst}];setAuto(auto);setNeat(neat);addEventListener('resize',fit);requestAnimationFrame(fit);
+  const setPenOnly=on=>{penOnly=on;const b=el.querySelector('[data-i=penonly]');onBtn(b,on);b.innerHTML=on?'✒️ Stylus only: On':'✒️ Stylus only: Off';try{localStorage.setItem('dt.penOnly',on?'1':'0')}catch(_){}};
+  pages=[{strokes,hist,done,lst}];setPenOnly(penOnly);setAuto(auto);setNeat(neat);addEventListener('resize',fit);requestAnimationFrame(fit);
 }
 function qSelf(v){const {run,E}=Q,a=run.ans[run.cur];if(!a)return;a.ok=v==='1';srsOnAnswer(E.byId.get(run.cur),a.ok);save('runs',run);qPaint()}
 function qNext(){const {run,E}=Q;if(logPending(run,run.ans[run.cur])){toast('Pehle galti ka reason chuno');return}Q.typing=false;const n=E.next(run.cur);if(n==null){qFinish(true);return}qShow(n)}
