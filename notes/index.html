@@ -10,6 +10,8 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Phaedra Notes</title>
 <style>
+@font-face{font-family:"Swanky and Moo Moo";src:url(fonts/SwankyAndMooMoo.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Josefin Sans";src:url(fonts/JosefinSans.woff2) format("woff2");font-weight:100 700;font-display:swap}
 @font-face{font-family:"Patrick Hand";src:url(fonts/PatrickHand.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Kalam";src:url(fonts/Kalam.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Caveat";src:url(fonts/Caveat.woff2) format("woff2");font-weight:400 700;font-display:swap}
@@ -154,7 +156,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke
    pens with thickness, bubble & brush heading pens, highlighter, eraser, lasso,
    auto shapes and a handwriting corrector (smoothing + Neat). Everything stays
    on this device (IndexedDB). */
-const NOTES_VERSION='1.1.0';
+const NOTES_VERSION='1.2.0';
 const W=1000,H=1414,GAP=40; // one page in page units (A4 ratio); gap between pages
 const $=s=>document.querySelector(s);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -182,8 +184,8 @@ const IC={
 };
 /* ---------------- settings ---------------- */
 const DEF={tool:'pen',
-  pen:{type:'fine',font:'Patrick Hand',colors:['#25232e','#2f5fd0','#d62f3c'],ci:0,sizes:[1.6,2.6,4.2],si:1},
-  head:{style:'bubble',font:'Pacifico',colors:['#c2187a','#e0559c','#6a4bd6'],ci:0,sizes:[9,14,22],si:1,o:'#2a2233'},
+  pen:{type:'fine',font:'Aesthetic',colors:['#25232e','#2f5fd0','#d62f3c'],ci:0,sizes:[1.6,2.6,4.2],si:1},
+  head:{style:'bubble',font:'Spaced caps',colors:['#c2187a','#e0559c','#6a4bd6'],ci:0,sizes:[9,14,22],si:1,o:'#2a2233'},
   hl:{colors:['#f6a3cf','#ffe066','#a8e6a1'],ci:0,sizes:[14,22,34],si:1,straight:true},
   eraser:{sizes:[6,14,30],si:1,whole:false},
   stab:5,holdShape:true,shapeMode:false,stylusOnly:false,penSeen:false,autoNeat:false,toText:true};
@@ -518,19 +520,26 @@ function neatList(pg,list){if(!list.length)return null;INK_G=neatG(pg);
    handwriting font, sitting on the grid / ruled lines. A text item is {t:'text', s:string,
    f:font, c, w, p:[box corners]} — its box (p) carries its place and size, so the lasso,
    eraser, undo and export treat it like ink. Headings keep their bubble style. */
-const TEXT_FONTS=[['Patrick Hand','Neat print'],['Kalam','Handwriting'],['Caveat','Casual'],['Dancing Script','Cursive']];
-const HEAD_FONTS=[['Pacifico','Bubbly script'],['Dancing Script','Cursive'],['Lilita One','Bold'],['Caveat','Brush']];
+// font styles (key → family, weight, CAPITALS, letter spacing in em, slant, outlined)
+const FD={'Aesthetic':{fam:'Swanky and Moo Moo',sk:-.07},'Patrick Hand':{},'Kalam':{},'Caveat':{wt:500},'Dancing Script':{wt:700},'Pacifico':{},'Lilita One':{},
+  'Spaced caps':{fam:'Josefin Sans',wt:700,caps:1,ls:.3},'Outline caps':{fam:'Josefin Sans',wt:300,caps:1,ls:.05,outline:1}};
+const fd=k=>FD[k]||{};
+const TEXT_FONTS=[['Aesthetic','Aesthetic notes'],['Patrick Hand','Neat print'],['Kalam','Handwriting'],['Caveat','Casual'],['Dancing Script','Cursive']];
+const HEAD_FONTS=[['Spaced caps','S P A C E D'],['Outline caps','OUTLINE'],['Pacifico','Bubbly script'],['Dancing Script','Cursive'],['Lilita One','Bold'],['Caveat','Brush']];
 const ASC=.82,DESC=.26; // text box = font size × (ASC + DESC); baseline at ASC
-const fontCss=(f,size)=>`${f==='Dancing Script'?'700 ':f==='Caveat'?'500 ':''}${size}px "${f}"`;
+const fontCss=(k,size)=>{const d=fd(k);return`${d.wt?d.wt+' ':''}${size}px "${d.fam||k}"`};
+const setFont=(c,k,size)=>{c.font=fontCss(k,size);if('letterSpacing' in c)c.letterSpacing=(fd(k).ls||0)*size+'px'};
 const tBox=s=>({x0:s.p[0],y0:s.p[1],x1:s.p[3],y1:s.p[4]});
-function drawText(ctx,s){const b=tBox(s),size=(b.y1-b.y0)/(ASC+DESC);if(size<=0)return;ctx.save();ctx.font=fontCss(s.f,size);ctx.textBaseline='alphabetic';
-  const tw=ctx.measureText(s.s).width,bw=b.x1-b.x0;ctx.translate(b.x0,b.y0+size*ASC);if(tw>0&&Math.abs(tw-bw)>.5)ctx.scale(bw/tw,1);
-  if(s.fx){ctx.lineJoin='round';ctx.miterLimit=2;const o1=size*.2,o2=size*.11;
+function drawText(ctx,s){const b=tBox(s),size=(b.y1-b.y0)/(ASC+DESC),d=fd(s.f);if(size<=0)return;ctx.save();setFont(ctx,s.f,size);ctx.textBaseline='alphabetic';
+  const tw=ctx.measureText(s.s).width,bw=b.x1-b.x0;ctx.translate(b.x0,b.y0+size*ASC);if(tw>0&&Math.abs(tw-bw)>.5)ctx.scale(bw/tw,1);if(d.sk)ctx.transform(1,0,d.sk,1,0,0);
+  ctx.lineJoin='round';ctx.miterLimit=2;
+  if(d.outline){ctx.globalAlpha=.32;ctx.fillStyle=s.c;ctx.fillText(s.s,0,0);ctx.globalAlpha=1;ctx.lineWidth=Math.max(.8,size*.035);ctx.strokeStyle=s.c;ctx.strokeText(s.s,0,0);ctx.restore();return}
+  if(s.fx&&!d.caps){const o1=size*.2,o2=size*.11;
     if(s.fx==='b3d'){ctx.save();ctx.translate(size*.07,size*.07);ctx.lineWidth=o1;ctx.strokeStyle=s.o;ctx.strokeText(s.s,0,0);ctx.fillStyle=s.o;ctx.fillText(s.s,0,0);ctx.restore()}
     ctx.lineWidth=o1;ctx.strokeStyle=s.o;ctx.strokeText(s.s,0,0);ctx.lineWidth=o2;ctx.strokeStyle='#fff';ctx.strokeText(s.s,0,0)}
   ctx.fillStyle=s.c;ctx.fillText(s.s,0,0);ctx.restore()}
 const mctx2=document.createElement('canvas').getContext('2d');
-function makeText(str,font,size,x0,base,st){mctx2.font=fontCss(font,size);const w=Math.max(4,mctx2.measureText(str).width);
+function makeText(str,font,size,x0,base,st){if(fd(font).caps)str=str.toUpperCase();setFont(mctx2,font,size);const w=Math.max(4,mctx2.measureText(str).width);
   const y0=base-size*ASC,y1=base+size*DESC;const o={t:'text',s:str,f:font,c:st.c,w:size*.5,v:0,p:new Float32Array([x0,y0,0,x0+w,y1,0])};if(st.fx){o.fx=st.fx;o.o=st.o}return o}
 // written lines: strokes whose heights overlap, split where the gap is wider than a few letters
 function inkBox(s){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const p=s.p;for(let i=0;i<p.length;i+=3){if(p[i]<x0)x0=p[i];if(p[i]>x1)x1=p[i];if(p[i+1]<y0)y0=p[i+1];if(p[i+1]>y1)y1=p[i+1]}return{x0,y0,x1,y1,cy:(y0+y1)/2,h:y1-y0}}
@@ -556,20 +565,25 @@ async function recognize(strokes){const B=strokes.map(inkBox),x0=Math.min(...B.m
 // where the text sits: its baseline on the nearest grid / ruled line, size rounded so lines look even
 function placeLine(pg,strokes,head){const P=[];for(const s of strokes)for(let k=0;k<s.p.length;k+=6)P.push(s.p[k+1]);P.sort((a,b)=>a-b);const q=f=>P[Math.min(P.length-1,Math.floor(f*P.length))];
   const B=strokes.map(inkBox),x0=Math.min(...B.map(b=>b.x0)),top=Math.min(...B.map(b=>b.y0)),bot=Math.max(...B.map(b=>b.y1));
-  let base=head?bot-(bot-top)*.12:q(.86),size=head?(bot-top)*.95:Math.max(10,(base-q(.04))*1.3);
+  let base=head?bot-(bot-top)*.12:q(.86),size=head?(bot-top)*.95*(fd(S.head.font).caps?.95:1):Math.max(10,(base-q(.04))*1.3);
   const T=pg.tpl.paper;let step=0,off=0;if(T==='grid'||T==='dots'){step=25;off=18}else if(T==='grid-lg'){step=50;off=43}else if(T==='lines'||T==='cornell'){step=34;off=T==='cornell'?150:130}
   if(step){if(!head){const rows=Math.max(1,Math.round(size/(step*.95)));size=Math.min(size,rows*step*.95);if(size<step*.7)size=step*.8}base=off+Math.round((base-off)/step)*step}
-  size=Math.round(size/2)*2;return{x0,base,size}}
+  size=Math.round(size/2)*2;return{x0,base,size,step}}
 const tried=new WeakSet();let busy=false,warned=false;
 // convert these strokes of a page (null = not possible, e.g. offline)
 async function convertStrokes(pg,list){const groups=lineGroups(list);let done=0,failed=false;
   for(const g of groups){g.forEach(s=>tried.add(s));const head=g[0].t==='head';let str='';
     try{str=await recognize(g)}catch(e){failed=true;break}
     if(!str||g.some(s=>!pg.strokes.includes(s)))continue; // written over / erased meanwhile
-    const {x0,base,size}=placeLine(pg,g,head),st={c:g[0].c};if(head&&g[0].fx){st.fx=g[0].fx;st.o=g[0].o}
-    await document.fonts.load(fontCss(head?S.head.font:S.pen.font,size)).catch(()=>{});
-    const txt=makeText(str,head?S.head.font:S.pen.font,size,x0,base,st);const set=new Set(g);
-    snap(pg);let put=false;pg.strokes=pg.strokes.flatMap(s=>set.has(s)?(put?[]:(put=true,[txt])):[s]);markDirty(pg);done++;render()}
+    let {x0,base,size,step}=placeLine(pg,g,head);const st={c:g[0].c};if(head&&g[0].fx){st.fx=g[0].fx;st.o=g[0].o}
+    const font=head?S.head.font:S.pen.font;await document.fonts.load(fontCss(font,size)).catch(()=>{});
+    const maxW=W-40-x0,wOf=(t,sz)=>{setFont(mctx2,font,sz);return mctx2.measureText(fd(font).caps?t.toUpperCase():t).width};
+    let rows=[str];
+    if(head){const w=wOf(str,size);if(w>maxW)size=Math.max(8,size*maxW/w)} // a heading shrinks to fit the page
+    else{rows=[];let line='';for(const word of str.split(/\s+/)){const t=line?line+' '+word:word;if(line&&wOf(t,size)>maxW){rows.push(line);line=word}else line=t}if(line)rows.push(line)} // long lines wrap
+    const gapY=step?Math.max(step,Math.ceil(size*1.25/step)*step):size*1.35;
+    const txts=rows.map((r,k)=>makeText(r,font,size,x0,base+k*gapY,st));const set=new Set(g);
+    snap(pg);let put=false;pg.strokes=pg.strokes.flatMap(s=>set.has(s)?(put?[]:(put=true,txts)):[s]);markDirty(pg);done++;render()}
   return failed?null:done}
 let neatT=null;
 function autoNeat(){clearTimeout(neatT);if(!S.autoNeat)return;neatT=setTimeout(async()=>{if(cur||busy)return autoNeat();busy=true;
