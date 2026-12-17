@@ -209,6 +209,9 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 .li .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
 .li .acts{display:flex;gap:6px;flex:none}
 .li.click{cursor:pointer;transition:transform .2s var(--ease)}.li.click:active{transform:scale(.99)}
+.chprog{margin-top:9px;max-width:340px;border-radius:10px}.chprog.click{cursor:pointer}
+.chprog .cpt{display:flex;align-items:baseline;gap:6px;font-size:12px;font-weight:700;color:var(--mut)}.chprog .cpt b{font-size:17px;color:var(--ok)}.chprog .cpt b span{font-size:12px;color:var(--mut)}
+.chprog .mt{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:4px}.chprog .mt i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#22c55e,#16a34a)}
 .score-pill{font-weight:800;font-size:18px;letter-spacing:-.02em;text-align:right}
 .score-pill small{display:block;font-size:11.5px;color:var(--mut);font-weight:700}
 .empty{padding:28px 18px;text-align:center;color:var(--mut)}
@@ -749,7 +752,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.32.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.33.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1020,7 +1023,7 @@ function subjectView(sk){
   const sub=SUBJ[sk],td=dayStr();
   const papers=S.papers.filter(p=>p.subject===sk&&p.kind!=='bank'&&p.kind!=='chapter').sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created);
   const chapters=S.papers.filter(p=>p.subject===sk&&p.kind==='chapter').sort((a,b)=>a.name.localeCompare(b.name));
-  const act=activeRun(sk),done=runsOf(sk).filter(r=>r.status==='done').sort((a,b)=>b.ended-a.ended);
+  const act=activeRun(sk),done=runsOf(sk).filter(r=>r.status==='done').sort((a,b)=>b.ended-a.ended),recent=done.filter(r=>!isChRun(r));
   const tp=papers.find(p=>p.date===td);
   const tpDone=tp&&done.find(r=>r.paperId===tp.id);
   // today's progress ring
@@ -1055,8 +1058,14 @@ function subjectView(sk){
   ${chapters.length?`<h3 class="sec">Chapterwise Practice <span class="chip">${chapters.length}</span></h3><div class="list">${chapters.map(p=>paperRow(p,act,best.get(p.id))).join('')}</div>`:''}
   <h3 class="sec">Daily PDFs <span class="chip">${papers.length}</span>${papers.length?'<span class="sp"></span><button class="btn sm ghost" data-act="upload">'+ic('upload')+'Upload PDF</button>':''}</h3>
   <div class="list">${papers.length?papers.map(p=>paperRow(p,act,best.get(p.id))).join(''):`<div class="card empty">${ic('file')}<div>No PDFs yet. Upload today's ${sub.short} paper to begin.</div></div>`}</div>
-  ${done.length?`<h3 class="sec">Recent results</h3><div class="list">${done.slice(0,12).map(resultRow).join('')}</div>`:''}`;
+  ${recent.length?`<h3 class="sec">Recent results</h3><div class="list">${recent.slice(0,12).map(resultRow).join('')}</div>`:''}`;
 }
+/* Chapterwise practice is not a marked test: no +4/−1 score and no "Recent results" row — the chapter's
+   card shows how many of its questions the latest attempt got right (tap it for that attempt's summary). */
+const isChRun=r=>!!r&&r.kind==='paper'&&S.papers.find(p=>p.id===r.paperId)?.kind==='chapter';
+function chapterProgress(p){const r=S.runs.filter(x=>x.kind==='paper'&&x.paperId===p.id).sort((a,b)=>(b.started||0)-(a.started||0))[0],m=mainsOf(p).length;
+  const c=r?Object.values(r.ans||{}).filter(a=>a&&!a.s&&a.ok===true).length:0;
+  return `<div class="chprog${r&&r.status==='done'?' click':''}" ${r&&r.status==='done'?`data-act="result" data-id="${r.id}" title="Summary dekho"`:''}><div class="cpt"><b class="num">${c}<span>/${m}</span></b><span>correct${r&&r.status==='active'?' · chal raha hai':''}</span></div><div class="mt"><i style="width:${pct(c,m)}%"></i></div></div>`}
 function paperRow(p,act,best){
   const m=mainsOf(p).length,subs=p.questions.length-m,hard=p.questions.filter(q=>!q.sub&&q.level==='H').length,miss=p.questions.filter(q=>!q.ans).length;
   const easy=p.questions.filter(q=>!q.sub&&q.level!=='H'&&q.color==='green').length,med=p.questions.filter(q=>!q.sub&&q.level!=='H'&&q.color==='black').length;
@@ -1065,7 +1074,7 @@ function paperRow(p,act,best){
   return `<div class="card li">
     ${p.kind==='chapter'?`<div class="dt" style="font-size:22px">📘</div>`:`<div class="dt"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined,{month:'short'})}</span></div>`}
     <div class="body"><div class="ttl">${esc(p.name)}</div>
-      <div class="meta"><span class="chip">${m} main</span>${subs?`<span class="chip warn">${subs} remedial</span>`:''}${easy?`<span class="chip easy">${easy} easy</span>`:''}${easy&&med?`<span class="chip">${med} medium</span>`:''}${hard?`<span class="chip hard">${hard} hard</span>`:''}${m<target&&p.kind!=='chapter'?`<span class="chip">+${target-m} from bank</span>`:''}${miss?`<span class="chip warn">${miss} keys missing</span>`:''}${best?`<span class="chip ok">best ${best.summary?.score}/${best.summary?.max}</span>`:''}</div>${builtinDl(p)?`<button class="btn sm ghost" data-act="dl-builtin" data-id="${p.id}" style="margin-top:8px">${ic('download')}Download PDF</button>`:''}</div>
+      <div class="meta"><span class="chip">${m} main</span>${subs?`<span class="chip warn">${subs} remedial</span>`:''}${easy?`<span class="chip easy">${easy} easy</span>`:''}${easy&&med?`<span class="chip">${med} medium</span>`:''}${hard?`<span class="chip hard">${hard} hard</span>`:''}${m<target&&p.kind!=='chapter'?`<span class="chip">+${target-m} from bank</span>`:''}${miss?`<span class="chip warn">${miss} keys missing</span>`:''}${best&&p.kind!=='chapter'?`<span class="chip ok">best ${best.summary?.score}/${best.summary?.max}</span>`:''}</div>${p.kind==='chapter'?chapterProgress(p):''}${builtinDl(p)?`<button class="btn sm ghost" data-act="dl-builtin" data-id="${p.id}" style="margin-top:8px">${ic('download')}Download PDF</button>`:''}</div>
     <div class="acts">
       <button class="ibtn" data-act="${isAct?'resume':'start'}" data-id="${isAct?act.id:p.id}" title="${isAct?'Resume':'Start'}" aria-label="${isAct?'Resume':'Start'} test" style="color:var(--brand)">${ic('play','f')}</button>
       <button class="ibtn" data-act="keys" data-id="${p.id}" title="Verify &amp; edit keys" aria-label="Verify and edit keys">${ic('key')}</button>
@@ -2374,7 +2383,7 @@ function logView(){
       <div class="dots">${week.slice().reverse().map(d=>`<i class="${d[k].n>=sub.target?'full':d[k].n?'part':''}" title="${d.day}: ${d[k].n}/${sub.target}"></i>`).join('')}</div></div>`};
   const tests=new Map();
   for(const r of S.runs){if(r.kind!=='paper')continue;const days=new Set(Object.values(r.ans||{}).filter(a=>a&&a.at).map(a=>dayStr(new Date(a.at))));for(const d of days){if(!tests.has(d))tests.set(d,[]);tests.get(d).push(r)}}
-  const testRows=day=>{const rs=(tests.get(day)||[]).sort((a,b)=>a.started-b.started);return rs.length?`<div class="tlist">${rs.map(r=>`<div class="trow" ${r.status==='done'?`data-act="result" data-id="${r.id}" style="cursor:pointer"`:''}>${ic('file')}<span class="tn">${esc(testName(r))}</span><span class="chip ${r.subject}">${SUBJ[r.subject].short}</span>${r.status==='done'?`<b class="num">${r.summary?.score??'–'} / ${r.summary?.max??'–'}</b>`:'<span class="chip warn">In progress</span>'}</div>`).join('')}</div>`:''};
+  const testRows=day=>{const rs=(tests.get(day)||[]).sort((a,b)=>a.started-b.started);return rs.length?`<div class="tlist">${rs.map(r=>`<div class="trow" ${r.status==='done'?`data-act="result" data-id="${r.id}" style="cursor:pointer"`:''}>${ic('file')}<span class="tn">${esc(testName(r))}</span><span class="chip ${r.subject}">${SUBJ[r.subject].short}</span>${r.status==='done'?(isChRun(r)?`<b class="num">${r.summary?.correct??0} / ${r.summary?.mains??'–'} ✓</b>`:`<b class="num">${r.summary?.score??'–'} / ${r.summary?.max??'–'}</b>`):'<span class="chip warn">In progress</span>'}</div>`).join('')}</div>`:''};
   const row=(d,k)=>{const sub=SUBJ[k],g=d[k],w=Math.min(100,pct(g.n,sub.target));const col=k==='phy'?'linear-gradient(90deg,var(--phy),var(--phy2))':'linear-gradient(90deg,var(--chem),var(--chem2))';
     return `<div class="srow"><span class="sn" style="color:var(--${k})">${ic(sub.icon)}<span style="color:var(--ink)">${sub.short}</span></span><div class="mt"><i style="width:${w}%;background:${col}"></i></div><span class="cnt ${g.n?'':'zero'}">${g.n} / ${sub.target}</span>
       ${g.n||g.rem?`<div class="ex">${g.n>=sub.target?'<span class="chip ok">Target met ✓</span>':''}${g.c+g.w?`<span class="chip">${pct(g.c,g.c+g.w)}% accuracy</span>`:''}${g.rem?`<span class="chip warn">+${g.rem} remedial</span>`:''}${g.t?`<span class="chip">${fmtT(g.t)}</span>`:''}</div>`:''}</div>`};
@@ -2480,17 +2489,17 @@ function showSummary(run){
   const meter=(label,c,w,n,col)=>`<div class="meter"><div class="mh"><span>${label}</span><span class="num">${pct(c,c+w)}% <span class="mut xs">(${c}/${c+w} · ${n} Qs)</span></span></div><div class="mt"><i style="background:${col}" data-w="${pct(c,c+w)}"></i></div></div>`;
   const avg=s.attempted?s.time/(s.attempted+(s.rem?.attempted||0)):0;
   const mood=s.acc>=85?'Outstanding work! 🚀':s.acc>=65?'Solid session 💪':s.acc>=40?'Good effort — keep drilling 📈':'Every mistake is a lesson 🌱';
-  const mist=reviewItems(run,'wrong').length;
+  const mist=reviewItems(run,'wrong').length,ch=p&&p.kind==='chapter';
   const el=$('#summary');
   el.innerHTML=`<div class="sum">
     <div class="sum-top"><button class="ibtn" data-act="sum-close" aria-label="Back to dashboard">${ic('back')}</button><div><div class="eyebrow">${run.kind==='paper'?'Test summary · '+esc(SUBJ[run.subject].short)+(p?' · '+fmtDay(p.date):''):'Test summary'}</div><b>${run.kind==='paper'?esc(testName(run)):'Bookmarked questions'}</b></div></div>
-    <section class="sum-hero ${sk}"><div class="ring">${ringSvg((s.score>0?s.score:0)/(s.max||1),60)}<div class="lbl"><b class="num" data-count="${s.score}">0</b><span>of ${s.max}</span></div></div>
-      <div><span class="tag" style="display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.2)">+4 / −1 MARKING</span><h2 style="margin:8px 0 4px">${mood}</h2><p>${s.correct} correct · ${s.wrong} wrong · ${s.skipped} skipped${s.unknown?` · ${s.unknown} unchecked`:''}</p></div></section>
+    <section class="sum-hero ${sk}"><div class="ring">${ch?ringSvg(s.correct/(s.mains||1),60):ringSvg((s.score>0?s.score:0)/(s.max||1),60)}<div class="lbl"><b class="num" data-count="${ch?s.correct:s.score}">0</b><span>${ch?`of ${s.mains} correct`:`of ${s.max}`}</span></div></div>
+      <div><span class="tag" style="display:inline-block;font-size:11px;font-weight:800;letter-spacing:.08em;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.2)">${ch?'CHAPTERWISE PRACTICE':'+4 / −1 MARKING'}</span><h2 style="margin:8px 0 4px">${mood}</h2><p>${s.correct} correct · ${s.wrong} wrong · ${s.skipped} skipped${s.unknown?` · ${s.unknown} unchecked`:''}</p></div></section>
     <div class="tiles">
       <div class="card tile"><div class="k">Accuracy</div><b class="num">${s.acc}%</b><small>of attempted</small></div>
       <div class="card tile"><div class="k">Time taken</div><b class="num">${fmtT(s.time)}</b><small>${fmtT(avg)} per question</small></div>
       <div class="card tile"><div class="k">Attempted</div><b class="num">${s.attempted}<span class="mut sm">/${s.mains}</span></b><small>main questions</small></div>
-      <div class="card tile"><div class="k">Net score</div><b class="num">${s.score}</b><small>${pct(Math.max(0,s.score),s.max)}% of max</small></div>
+      ${ch?`<div class="card tile"><div class="k">Correct</div><b class="num">${s.correct}<span class="mut sm">/${s.mains}</span></b><small>${pct(s.correct,s.mains)}% of the chapter</small></div>`:`<div class="card tile"><div class="k">Net score</div><b class="num">${s.score}</b><small>${pct(Math.max(0,s.score),s.max)}% of max</small></div>`}
     </div>
     <div class="split">
       <div class="card panel"><h3>${ic('target')}Accuracy by difficulty</h3>${meter('Easy · Medium',s.em.c,s.em.w,s.em.n,'linear-gradient(90deg,#64748b,#94a3b8)')}${meter('Hard',s.h.c,s.h.w,s.h.n,'linear-gradient(90deg,#ef4444,#f97316)')}</div>
