@@ -606,6 +606,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-bm" viewBox="0 0 24 24"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5z"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v5l3.5 2"/></symbol>
@@ -635,7 +636,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.9.9',APP_DATE='2026-12-16';
+const APP_VERSION='1.10.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -949,7 +950,7 @@ function paperRow(p,act,best){
   return `<div class="card li">
     <div class="dt"><b>${d.getDate()}</b><span>${d.toLocaleDateString(undefined,{month:'short'})}</span></div>
     <div class="body"><div class="ttl">${esc(p.name)}</div>
-      <div class="meta"><span class="chip">${m} main</span>${subs?`<span class="chip warn">${subs} remedial</span>`:''}${easy?`<span class="chip easy">${easy} easy</span>`:''}${easy&&med?`<span class="chip">${med} medium</span>`:''}${hard?`<span class="chip hard">${hard} hard</span>`:''}${m<target?`<span class="chip">+${target-m} from bank</span>`:''}${miss?`<span class="chip warn">${miss} keys missing</span>`:''}${best?`<span class="chip ok">best ${best.summary?.score}/${best.summary?.max}</span>`:''}</div></div>
+      <div class="meta"><span class="chip">${m} main</span>${subs?`<span class="chip warn">${subs} remedial</span>`:''}${easy?`<span class="chip easy">${easy} easy</span>`:''}${easy&&med?`<span class="chip">${med} medium</span>`:''}${hard?`<span class="chip hard">${hard} hard</span>`:''}${m<target?`<span class="chip">+${target-m} from bank</span>`:''}${miss?`<span class="chip warn">${miss} keys missing</span>`:''}${best?`<span class="chip ok">best ${best.summary?.score}/${best.summary?.max}</span>`:''}</div>${builtinDl(p)?`<button class="btn sm ghost" data-act="dl-builtin" data-id="${p.id}" style="margin-top:8px">${ic('download')}Download PDF</button>`:''}</div>
     <div class="acts">
       <button class="ibtn" data-act="${isAct?'resume':'start'}" data-id="${isAct?act.id:p.id}" title="${isAct?'Resume':'Start'}" aria-label="${isAct?'Resume':'Start'} test" style="color:var(--brand)">${ic('play','f')}</button>
       <button class="ibtn" data-act="keys" data-id="${p.id}" title="Verify &amp; edit keys" aria-label="Verify and edit keys">${ic('key')}</button>
@@ -971,8 +972,12 @@ function pickFile(kind){uploadKind=kind||'daily';uploadSubject=uploadKind==='ban
 /* Built-in PDFs: shipped with the app, added on first launch (and again after a reset),
    and they cannot be deleted. */
 const BUILTINS=[{id:'builtin-mole',name:'Mole Concept',subject:'chem',kind:'daily',file:'builtin/mole-concept.pdf'},
-  {id:'builtin-vectors',name:'Vectors',subject:'phy',kind:'daily',file:'builtin/vectors.pdf'}];
+  {id:'builtin-vectors',name:'Vectors',subject:'phy',kind:'daily',file:'builtin/vectors.pdf',download:'builtin/vectors-questions.pdf'}];
 let builtinBusy=false;
+const builtinDl=p=>p.builtin&&(BUILTINS.find(b=>b.id===p.id)||{}).download;
+async function downloadBuiltin(id){const b=BUILTINS.find(x=>x.id===id);if(!b||!b.download)return;
+  try{const r=await fetch(b.download);if(!r.ok)throw 0;downloadBlob(await r.blob(),b.name+' - Questions.pdf');toast('Downloading '+b.name+' PDF…')}
+  catch(e){toast('Could not download — connect to the internet once and try again',3000)}}
 async function ensureBuiltins(){
   if(builtinBusy)return;builtinBusy=true;
   try{for(const b of BUILTINS){if(S.papers.some(p=>p.id===b.id))continue;
@@ -1894,6 +1899,7 @@ document.addEventListener('click',async e=>{
     case 'resume':{const r=S.runs.find(x=>x.id===id);if(r)openRun(r);break}
     case 'keys':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.kind==='sched'){toast('Scheduled tests cannot be edited');break}openVerify(p,false);break}
     case 'sched-locked':{const p=S.papers.find(x=>x.id===id);if(p)toast(`🔒 Can be deleted after ${fmtWhen(p.schedAt)}`,3000);break}
+    case 'dl-builtin':downloadBuiltin(id);break;
     case 'builtin-locked':toast('🔒 Built-in PDF — it stays in the app',2500);break;
     case 'delpaper':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.builtin){toast('🔒 Built-in PDF — it stays in the app',2500);break}if(p.kind==='sched'&&Date.now()<p.schedAt){toast(`🔒 Can be deleted after ${fmtWhen(p.schedAt)}`,3000);break}
       const ok=await modal({title:'Delete this PDF?',body:`<b>${esc(p.name)}</b>${p.kind==='bank'?' will be removed from the Question Bank':' and its unfinished test will be removed'}. Past results and bookmarks are kept.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Delete',value:true,cls:'danger'}],dismiss:false});if(!ok)break;
