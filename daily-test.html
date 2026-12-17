@@ -736,7 +736,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.24.2',APP_DATE='2026-12-17';
+const APP_VERSION='1.25.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1074,6 +1074,7 @@ function pickFile(kind){uploadKind=kind||'daily';uploadSubject=uploadKind==='ban
 /* Built-in PDFs: shipped with the app, added on first launch (and again after a reset),
    and they cannot be deleted. */
 const BUILTINS=[{id:'builtin-mole',name:'Mole Concept',subject:'chem',kind:'chapter',file:'builtin/mole-concept.pdf'},
+  {id:'builtin-sbc',name:'Some Basic Concepts of Chemistry',subject:'chem',kind:'chapter',file:'builtin/some-basic-concepts.pdf'},
   {id:'builtin-vectors',name:'Vectors',subject:'phy',kind:'chapter',file:'builtin/vectors.pdf',download:'builtin/vectors-questions.pdf'}];
 let builtinBusy=false;
 const builtinDl=p=>p.builtin&&(BUILTINS.find(b=>b.id===p.id)||{}).download;
