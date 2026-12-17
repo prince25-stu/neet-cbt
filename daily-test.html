@@ -752,7 +752,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.33.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.33.1',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1346,7 +1346,7 @@ function composeTest(p,extra=0,omr=false,from='bank'){
   picks=picks.concat([...sU,...rU,...old(star),...old(rest)].slice(0,need-picks.length));
   if(from==='both'&&picks.length<need)bmPick=bmAll.slice(0,bmPick.length+need-picks.length); // bank ran out: more bookmarks
   picks.forEach(k=>taken.add(k));bmPick.forEach(k=>taken.add(k));
-  const rev=dueReviews(sk,new Set([...taken,...busy])).slice(0,cfg.extra).map(r=>({k:r.id,src:'review',st:r.stage}));
+  const rev=p.kind==='chapter'?[]:dueReviews(sk,new Set([...taken,...busy])).slice(0,cfg.extra).map(r=>({k:r.id,src:'review',st:r.stage}));
   const bank=[...picks.map(k=>({k,src:'bank'})),...bmPick.map(k=>({k,src:'bm'}))],info={need,got:picks.length,short:Math.max(0,need-picks.length-(from==='both'?bmPick.length-Math.floor(ex/2):0)),bm:bmPick.length,bmWant:from==='bm'?ex:0,rev:rev.length,daily:daily.length};
   // Built-in PDFs keep the PDF's own order (1, 2, 3 …); any extras come after them
   if(!omr)return{items:p.builtin?[...daily,...shuffle([...bank,...rev])]:shuffle([...daily,...bank,...rev]),...info};
@@ -1764,7 +1764,8 @@ async function startPaper(pid){
   if(others.length){const op=S.papers.find(x=>x.id===others[0].paperId);
     const ok=await modal({title:'Another test is in progress',body:`Your ${op?fmtDay(op.date,{day:'numeric',month:'short'}):''} ${SUBJ[p.subject].short} test is unfinished. Starting this one keeps that progress saved so you can resume it later.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start anyway',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
   if(p.kind==='bank'){toast('Question Bank PDFs are mixed into the daily tests');return}
-  const ch=await chooseExtra(p);if(ch==null)return;
+  // chapterwise practice: just the chapter's own questions — no extras, revision or OMR to choose
+  const ch=p.kind==='chapter'?{extra:0,omr:false,from:'bank'}:await chooseExtra(p);if(ch==null)return;
   const c=composeTest(p,ch.extra,ch.omr,ch.from),sub=SUBJ[p.subject];
   if(ch.omr&&c.rows>80){await modal({title:'Too many for one OMR sheet',body:`This test needs <b>${c.rows}</b> rows but the OMR sheet has 80. Choose fewer extra questions, or start it in the app.`});return}if(!c.items.length){toast('This PDF has no main questions');return}
   if(c.short>0){const ok=await modal({title:'Question Bank is short',body:`This PDF has <b>${c.daily}</b> questions, so <b>${c.need}</b> should come from the ${sub.short} Question Bank, but only <b>${c.got}</b> ${c.got===1?'is':'are'} available. Today's test will have <b>${c.daily+c.got+c.bm}</b> questions${c.rev?` + ${c.rev} revision`:''}.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Start',value:true,cls:'pri'}],dismiss:false});if(!ok)return}
