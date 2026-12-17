@@ -73,6 +73,8 @@ svg.i.f{fill:currentColor}
 .btn.danger{background:var(--bad);border-color:transparent;color:#fff}
 .btn.sm{min-height:36px;padding:0 14px;font-size:13px;border-radius:11px}
 .btn.block{width:100%}
+.notes-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 11px;margin-right:10px;border-radius:13px;border:1px solid var(--line);background:var(--card);color:var(--ink2);font-weight:700;font-size:14px;text-decoration:none;transition:transform .15s var(--ease)}.notes-btn:active{transform:scale(.95)}.notes-btn .i{width:18px;height:18px}
+@media (max-width:520px){.notes-btn{width:40px;padding:0;justify-content:center;margin-right:8px}.notes-btn span{display:none}.notes-btn .i{width:20px;height:20px}} /* phones: icon only, so the name stays on one line */
 .ibtn{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:13px;border:1px solid var(--line);background:var(--card);color:var(--ink2);transition:transform .15s var(--ease),background .2s,color .2s;padding:0}
 .ibtn:active{transform:scale(.92)}
 .ibtn.sm{width:36px;height:36px;border-radius:11px}
@@ -533,6 +535,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
   <header class="topbar glass">
     <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#logo"/></svg><span class="bt"><span>Be Phaedra<span class="ver" id="verChip"></span></span><span class="by">— Prince Meher</span></span></div>
     <span class="sp"></span>
+    <a class="notes-btn" id="notesBtn" href="notes/" title="Open the Notes app: grid pages, heading pens, neat handwriting"><svg class="i" viewBox="0 0 24 24"><use href="#i-key"/></svg><span>Notes</span></a>
     <button class="theme-tg" id="themeBtn" aria-label="Toggle light or dark mode" title="Light / Dark">
       <span class="stars"><i style="left:12px;top:9px"></i><i style="left:20px;top:20px;width:2px;height:2px"></i><i style="left:9px;top:21px;width:2px;height:2px"></i></span>
       <span class="knob">
@@ -658,7 +661,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.22.4',APP_DATE='2026-12-17';
+const APP_VERSION='1.22.5',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -2357,6 +2360,8 @@ addEventListener('pagehide',()=>{if(Q)save('runs',Q.run)});
    BOOT
    ===================================================================== */
 $('#verChip').textContent='v'+APP_VERSION;
+// the Notes app lives next to the hosted app (notes/); the single-file copy has no such folder
+if(!/^https?:$/.test(location.protocol)||document.getElementById('pdfjs-worker'))$('#notesBtn').remove();
 (async function boot(){
   const t0=performance.now();
   await loadAll();
