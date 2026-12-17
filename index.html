@@ -657,7 +657,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.13.1',APP_DATE='2026-12-17';
+const APP_VERSION='1.13.2',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1403,6 +1403,18 @@ async function pdfMistakes(run){
   const E=it[0].E,ms=it.map(({q,a})=>Object.assign(Object.create(q),{lbl:E.label(q),note:`Your answer (${a.c}) · Correct (${q.ans??'?'}) · ${levelName(q.level,q.color)}${q.sub?' · Remedial':''}`,why:whyName(a.why),text:a.note||'',ink:a.ink||null}));
   return pdfQuestionList(run,ms,`Mistakes · ${ms.length} question${ms.length>1?'s':''} answered wrong`,`Mistakes ${testName(run)}.pdf`);
 }
+/* Just the handwriting from a saved note: the paper, ruling and margin turn white and the
+   picture is cropped to the ink. k = how much to scale it so it matches the page size. */
+async function inkOnly(blob){
+  const b=await createImageBitmap(blob),W=b.width,H=b.height,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage(b,0,0);b.close&&b.close();
+  const im=g.getImageData(0,0,W,H),d=im.data;let x0=W,y0=H,x1=-1,y1=-1;
+  for(let i=0,p=0;i<d.length;i+=4,p++){const r=d[i],gg=d[i+1],bb=d[i+2];
+    const paper=r>228&&gg>228&&bb>215,rule=r>150&&bb>r+12&&bb>=gg,margin=r>200&&r>gg+30&&gg>130;
+    if(paper||rule||margin){d[i]=d[i+1]=d[i+2]=255;continue}const x=p%W,y=(p/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+  if(x1<0)return null;g.putImageData(im,0,0);const P=6;x0=Math.max(0,x0-P);y0=Math.max(0,y0-P);x1=Math.min(W-1,x1+P);y1=Math.min(H-1,y1+P);
+  const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);
+  return{c:o,k:W>1300?.38:.75}; // notes are saved at 2× on most tablets
+}
 async function pdfQuestionList(run,ms,sub,fname){
   busy(true,'Making PDF…',`${ms.length} questions`,.1);
   try{
@@ -1420,17 +1432,17 @@ async function pdfQuestionList(run,ms,sub,fname){
       g.font='18px Arial, sans-serif';const lines=[];
       if(m.why)lines.push('Galti: '+m.why);
       for(const para of (m.text||'').split(/\n/))if(m.text){let ln='';for(const w of para.split(/\s+/)){const t=ln?ln+' '+w:w;if(g.measureText(t).width>CW-24&&ln){lines.push(ln);ln=w}else ln=t}lines.push(ln)}
-      const ink=m.ink?await createImageBitmap(m.ink):null;let kw=0,kh=0;if(ink){kw=CW-20;kh=ink.height*kw/ink.width;if(kh>300){kw*=300/kh;kh=300}}
-      const logH=lines.length||ink?16+lines.length*24+(ink?kh+10:0)+8:0;
+      const ink=m.ink?await inkOnly(m.ink):null;let kw=0,kh=0;if(ink){const f=Math.min(ink.k,(CW-4)/ink.c.width,300/ink.c.height);kw=ink.c.width*f;kh=ink.c.height*f}
+      const logH=lines.length||ink?4+lines.length*24+(ink?kh+8:0)+6:0;
       let iw=CW,ih=bmp.height*CW/bmp.width;const maxH=BOT-TOP-34-logH;if(ih>maxH){iw*=maxH/ih;ih=maxH}
       if(y+34+ih+logH>BOT){if(col===0){col=1;y=TOP}else{await flush();newPage()}}
       const x=M+col*(CW+GAP),qn='Q'+(m.lbl??m.pos);g.fillStyle='#000';g.font='bold 23px Arial, sans-serif';g.fillText(qn,x,y+22);
       if(m.note){const w=g.measureText(qn).width;g.font='17px Arial, sans-serif';g.fillStyle='#b42318';g.fillText(m.note,x+w+12,y+22)}
       else if(m.src!=='daily'){const w=g.measureText('Q'+m.pos).width;g.font='17px Arial, sans-serif';g.fillStyle='#666';let s=`${srcName(m)} · ${m.paper.name} · Q${m.orig}`;while(g.measureText(s).width>CW-w-16&&s.length>8)s=s.slice(0,-2);g.fillText(s,x+w+12,y+22)}
       g.drawImage(bmp,x,y+32,iw,ih);bmp.close&&bmp.close();y+=32+ih+12;
-      if(logH){g.fillStyle='#fdecec';g.fillRect(x,y,CW,logH-8);let ly=y+8;g.font='18px Arial, sans-serif';
-        lines.forEach((l,k)=>{g.fillStyle=k===0&&m.why?'#b42318':'#222';g.font=(k===0&&m.why?'bold ':'')+'18px Arial, sans-serif';g.fillText(l,x+12,ly+18);ly+=24});
-        if(ink){g.drawImage(ink,x+10,ly+4,kw,kh);ink.close&&ink.close()}y+=logH}
+      if(logH){let ly=y;
+        lines.forEach((l,k)=>{g.fillStyle=k===0&&m.why?'#b42318':'#222';g.font=(k===0&&m.why?'bold ':'')+'18px Arial, sans-serif';g.fillText(l,x,ly+18);ly+=24});
+        if(ink)g.drawImage(ink.c,x,ly+4,kw,kh);y+=logH}
       y+=16}
     await flush();
     downloadBlob(makePdf(pages),fname);busy(false);toast(`PDF saved · ${pages.length} page${pages.length>1?'s':''}`)
