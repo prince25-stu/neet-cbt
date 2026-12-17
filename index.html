@@ -708,7 +708,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.31.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.32.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -2423,6 +2423,16 @@ function bookmarksView(){
    SUMMARY + REVIEW
    ===================================================================== */
 let lastSummaryRun=null;
+/* Solve Skipped: a finished practice opens again with only the questions left unanswered; the same test's
+   score, time and summary carry on from where they were (not for the timed exam or an OMR sheet). */
+const canSolveSkipped=run=>run&&run.kind==='paper'&&run.status==='done'&&run.mode==='app'&&!run.exam&&!run.omrDone&&S.papers.some(p=>p.id===run.paperId)&&(()=>{const E=makeEngine(run);return E&&E.mains.some(m=>!run.ans[m.uid])})();
+async function solveSkipped(run){if(!canSolveSkipped(run))return;
+  const other=S.runs.find(r=>r!==run&&r.kind==='paper'&&r.paperId===run.paperId&&r.status==='active');
+  if(other){const ok=await modal({title:'Ye test pehle se chal raha hai',body:'Isi PDF ka ek aur test adhoora hai. Skipped questions solve karne ke liye woh adhoora test hata diya jayega.',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Hata do',value:true,cls:'pri'}],dismiss:false});if(!ok)return;
+    S.runs=S.runs.filter(r=>r!==other);DB.del('runs',other.id)}
+  const E=makeEngine(run);run.status='active';run.reopened=(run.reopened||0)+1;delete run.summary;
+  run.cur=E.mains.find(m=>!run.ans[m.uid]).uid;await save('runs',run);
+  $('#summary').hidden=true;$('#review').hidden=true;openRun(run);toast(`${E.mains.filter(m=>!run.ans[m.uid]).length} skipped questions — solve karo`)}
 function showSummary(run){
   lastSummaryRun=run;const s=run.summary||{};const sk=run.kind==='bm'?'bm':run.subject;
   const p=run.kind==='paper'?S.papers.find(x=>x.id===run.paperId):null;
@@ -2454,6 +2464,7 @@ function showSummary(run){
       ${p&&p.kind==='chapter'?`<button class="btn" data-act="dl-mistakes" ${mist?'':'disabled'}>${ic('download')}Download Mistakes (${mist})</button>`:''}
       ${p&&p.kind==='chapter'?(()=>{const nb=chapterBookmarks(run).length,both=nb+mist-reviewItems(run,'wrong').filter(x=>S.bookmarks.some(b=>b.id===x.q.uid)).length;
         return `<button class="btn" data-act="dl-bms" ${nb?'':'disabled'}>${ic('download')}Download Bookmarks (${nb})</button><button class="btn" data-act="dl-mbms" ${both?'':'disabled'}>${ic('download')}Download Mistakes + Bookmarks (${both})</button>`})():''}
+      ${canSolveSkipped(run)?`<button class="btn" data-act="solve-skipped">${ic('play')}Solve Skipped (${s.mains-s.attempted})</button>`:''}
       ${run.kind==='paper'&&p?`<button class="btn" data-act="start" data-id="${p.id}">${ic('refresh')}Retake</button>`:''}
       <button class="btn" data-act="sum-close">Back to dashboard</button>
     </div></div>`;
@@ -2546,6 +2557,7 @@ document.addEventListener('click',async e=>{
   switch(act){
     case 'tab':S.tab=t.dataset.tab;render();scrollTo({top:0,behavior:reduced?'auto':'smooth'});break;
     case 'upload':e.preventDefault();pickFile(t.dataset.kind);break;
+    case 'solve-skipped':solveSkipped(lastSummaryRun);break;
     case 'start':$('#summary').hidden=true;$('#review').hidden=true;startPaper(id);break;
     case 'resume':{const r=S.runs.find(x=>x.id===id);if(r)openRun(r);break}
     case 'keys':{const p=S.papers.find(x=>x.id===id);if(!p)break;if(p.kind==='sched'){toast('Scheduled tests cannot be edited');break}openVerify(p,false);break}
