@@ -657,7 +657,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.18.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.18.1',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1846,9 +1846,9 @@ function neatInk(strokes,st={}){ // st remembers the writer's size between calls
   return out;
 }
 function openInk(onSave,opt={}){
-  const el=$('#ink');let color='#111',size=3,erase=false;let strokes=[],hist=[],done=0,lst={},nst={},pages=[],pi=0,rub=null,hold=null,anchor=null;let cur=null,penSeen=false,auto=localStorage.getItem('dt.inkAlign')==='1',neat=localStorage.getItem('dt.inkNeat')==='1',timer=null;
+  const el=$('#ink');let color='#111',size=3,erase=false;let gm=false,penEr=localStorage.getItem('dt.penEraser')||'stroke',strokes=[],hist=[],done=0,lst={},nst={},pages=[],pi=0,rub=null,hold=null,anchor=null;let cur=null,penSeen=false,auto=localStorage.getItem('dt.inkAlign')==='1',neat=localStorage.getItem('dt.inkNeat')==='1',timer=null;
   el.innerHTML=`<div class="ibox"><div class="itools"><b style="margin-right:6px">✍️ Note</b>${['#111','#1d4ed8','#dc2626','#059669'].map((c,i)=>`<span class="sw ${i?'':'on'}" data-c="${c}" style="background:${c}"></span>`).join('')}
-    <button class="btn sm ghost" data-i="erase" data-m="stroke" title="Touch a stroke to remove the whole stroke">✂️ Stroke Eraser</button><button class="btn sm ghost" data-i="erase" data-m="point" title="Rubs out only where you touch">🧽 Point Eraser</button><button class="btn sm ghost" data-i="erase" data-m="select" title="Draw a loop around writing to select it; drag it to move, pull the corner dot to resize">⬚ Select</button><span class="isel" hidden><button class="btn sm ghost" data-i="sneat">✨ Neat it</button><button class="btn sm ghost" data-i="salign">📏 Align it</button><button class="btn sm ghost" data-i="sdel">🗑 Delete</button></span><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><button class="btn sm ghost" data-i="addpg" title="Add a new page to this note">➕ Page</button><span class="ipg" hidden><button class="btn sm ghost" data-i="pgprev">◀</button><b class="ipgn"></b><button class="btn sm ghost" data-i="pgnext">▶</button></span><button class="btn sm ghost" data-i="neat" title="While on, your handwriting is tidied as you write: smoother, upright and one size">✨ Neat: Off</button><button class="btn sm ghost" data-i="align" title="While on, the writing straightens onto the lines as you write">📏 Align: Off</button><span style="flex:1"></span>
+    <button class="btn sm ghost" data-i="erase" data-m="stroke" title="Touch a stroke to remove the whole stroke. With an S Pen, hold its side button to erase anytime">✂️ Stroke Eraser</button><button class="btn sm ghost" data-i="erase" data-m="point" title="Rubs out only where you touch. With an S Pen, hold its side button to erase anytime">🧽 Point Eraser</button><button class="btn sm ghost" data-i="erase" data-m="select" title="Draw a loop around writing to select it; drag it to move, pull the corner dot to resize">⬚ Select</button><span class="isel" hidden><button class="btn sm ghost" data-i="sneat">✨ Neat it</button><button class="btn sm ghost" data-i="salign">📏 Align it</button><button class="btn sm ghost" data-i="sdel">🗑 Delete</button></span><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><button class="btn sm ghost" data-i="addpg" title="Add a new page to this note">➕ Page</button><span class="ipg" hidden><button class="btn sm ghost" data-i="pgprev">◀</button><b class="ipgn"></b><button class="btn sm ghost" data-i="pgnext">▶</button></span><button class="btn sm ghost" data-i="neat" title="While on, your handwriting is tidied as you write: smoother, upright and one size">✨ Neat: Off</button><button class="btn sm ghost" data-i="align" title="While on, the writing straightens onto the lines as you write">📏 Align: Off</button><span style="flex:1"></span>
     <button class="btn sm ghost" data-i="cancel">Cancel</button><button class="btn sm pri" data-i="save">Save &amp; Next</button></div><div class="ipage"><canvas class="rule"></canvas><canvas class="pen"></canvas></div></div>`;
   el.inkStrokes=()=>strokes; // read-only peek (used by tests)
   el.hidden=false;const bg=el.querySelector('.rule'),cv=el.querySelector('.pen'),gg=cv.getContext('2d'),g=gg,ab=el.querySelector('[data-i=align]');
@@ -1901,11 +1901,14 @@ function openInk(onSave,opt={}){
     if(auto){if(full){done=0;lst={}}if(done<strokes.length&&strokes.slice(done).some(s=>!s.erase)){strokes=full?alignInk(strokes):alignInk(strokes,done,lst);ch=true}}
     done=strokes.length;if(ch)redraw()};
   const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top,e.pressure||.5]};
+  cv.oncontextmenu=e=>e.preventDefault(); // the S Pen button must not open a menu
   cv.onpointerdown=e=>{if(e.pointerType==='pen')penSeen=true;else if(penSeen&&e.pointerType==='touch')return; // palm rejection once a stylus is used
-    clearTimeout(timer);cv.setPointerCapture(e.pointerId);
-    if(erase==='select'){selDown(pt(e));return}
-    if(erase==='stroke'){rub={hit:0,q:pt(e)};snap();rubAt(rub.q);return} // stroke eraser: whole strokes go, nothing is drawn
-    snap();cur={color,size,erase:erase==='point',pts:[pt(e)]};strokes.push(cur);seg(cur);anchor=null};
+    clearTimeout(timer);try{cv.setPointerCapture(e.pointerId)}catch(_){}
+    // S Pen / stylus side button (or the pen's eraser end) held → erase with the last eraser chosen
+    const side=e.pointerType==='pen'&&((e.buttons&2)||(e.buttons&32)||e.button===2||e.button===5);gm=side?penEr:erase;
+    if(gm==='select'){selDown(pt(e));return}
+    if(gm==='stroke'){rub={hit:0,q:pt(e)};snap();rubAt(rub.q);return} // stroke eraser: whole strokes go, nothing is drawn
+    snap();cur={color,size,erase:gm==='point',pts:[pt(e)]};strokes.push(cur);seg(cur);anchor=null};
   // undo history: a copy of the stroke list before each change
   const snap=()=>{hist.push(strokes.slice());if(hist.length>150)hist.shift()};
   const near=(q,s,r)=>{const P=s.pts;if(P.length===1)return Math.hypot(q[0]-P[0][0],q[1]-P[0][1])<r;
@@ -1913,11 +1916,11 @@ function openInk(onSave,opt={}){
   const rubAt=q=>{let gone=0;strokes=strokes.filter((s,i)=>{if(s.erase||!near(q,s,10+s.size))return true;gone++;if(i<done)done--;return false});if(gone){rub.hit+=gone;lst={};redraw()}};
   const trySnap=()=>{hold=null;if(!cur||cur.erase||cur.shape)return;const sh=inkShape(cur.pts);if(!sh)return;
     cur.pts=sh.map(([x,y])=>[x,y,.55]);cur.shape=true;redraw();vibrate(12)};
-  cv.onpointermove=e=>{if(erase==='select'){if(lasso||drag)selMove(pt(e));return}if(rub){const ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const x of ev){const q=pt(x),o=rub.q,n=Math.ceil(Math.hypot(q[0]-o[0],q[1]-o[1])/4);for(let j=1;j<=n;j++)rubAt([o[0]+(q[0]-o[0])*j/n,o[1]+(q[1]-o[1])*j/n]);rub.q=q}return}
-    if(!cur||cur.shape)return;const ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];for(const x of ev)cur.pts.push(pt(x));seg(cur,cur.pts.slice(-ev.length-1));
+  cv.onpointermove=e=>{if(gm==='select'){if(lasso||drag)selMove(pt(e));return}if(rub){const ev=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];for(const x of ev){const q=pt(x),o=rub.q,n=Math.ceil(Math.hypot(q[0]-o[0],q[1]-o[1])/4);for(let j=1;j<=n;j++)rubAt([o[0]+(q[0]-o[0])*j/n,o[1]+(q[1]-o[1])*j/n]);rub.q=q}return}
+    if(!cur||cur.shape)return;const ev=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];for(const x of ev)cur.pts.push(pt(x));seg(cur,cur.pts.slice(-ev.length-1));
     // pen held still → snap to a shape
     const q=pt(e);if(!anchor||Math.hypot(q[0]-anchor[0],q[1]-anchor[1])>5){anchor=q;clearTimeout(hold);hold=setTimeout(trySnap,550)}};
-  cv.onpointerup=cv.onpointercancel=()=>{clearTimeout(hold);if(erase==='select'){selUp();return}if(rub){if(!rub.hit)hist.pop();rub=null;return}if(!cur)return;cur=null;if(auto||neat){clearTimeout(timer);timer=setTimeout(doAlign,650)}}; // a short pause, then the new writing settles onto the lines
+  cv.onpointerup=cv.onpointercancel=()=>{clearTimeout(hold);if(gm==='select'){selUp();return}if(rub){if(!rub.hit)hist.pop();rub=null;return}if(!cur)return;cur=null;if(auto||neat){clearTimeout(timer);timer=setTimeout(doAlign,650)}}; // a short pause, then the new writing settles onto the lines
   const close=()=>{clearTimeout(timer);el.hidden=true;el.innerHTML='';removeEventListener('resize',fit)};
   el.onclick=async e=>{const sw=e.target.closest('.sw');if(sw){color=sw.dataset.c;setErase(false);el.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x===sw));return}
     const b=e.target.closest('[data-i]');if(!b)return;const k=b.dataset.i;
@@ -1948,7 +1951,7 @@ function openInk(onSave,opt={}){
   const goPage=n=>{sel=null;lasso=null;drag=null;el.querySelector('.isel').hidden=true;pi=Math.max(0,Math.min(pages.length-1,n));({strokes,hist,done,lst}=pages[pi]);drawBg();redraw();
     el.querySelector('.ipg').hidden=pages.length<2;el.querySelector('.ipgn').textContent=`${pi+1}/${pages.length}`;
     el.querySelector('[data-i=pgprev]').disabled=pi===0;el.querySelector('[data-i=pgnext]').disabled=pi===pages.length-1};
-  const setErase=m=>{if(erase==='select'&&m!=='select'){sel=null;lasso=null;drag=null;el.querySelector('.isel').hidden=true;redraw()}erase=m;el.querySelectorAll('[data-i=erase]').forEach(x=>onBtn(x,x.dataset.m===m));cv.style.cursor=m?'cell':''};
+  const setErase=m=>{if(m==='stroke'||m==='point'){penEr=m;try{localStorage.setItem('dt.penEraser',m)}catch(_){}}if(erase==='select'&&m!=='select'){sel=null;lasso=null;drag=null;el.querySelector('.isel').hidden=true;redraw()}erase=m;el.querySelectorAll('[data-i=erase]').forEach(x=>onBtn(x,x.dataset.m===m));cv.style.cursor=m?'cell':''};
   pages=[{strokes,hist,done,lst}];setAuto(auto);setNeat(neat);addEventListener('resize',fit);requestAnimationFrame(fit);
 }
 function qSelf(v){const {run,E}=Q,a=run.ans[run.cur];if(!a)return;a.ok=v==='1';srsOnAnswer(E.byId.get(run.cur),a.ok);save('runs',run);qPaint()}
