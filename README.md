@@ -99,4 +99,4 @@ Difficulty follows the box colour: green = **Easy**, black = **Medium**, red = *
 
 ## Chapterwise Practice
 
-Built-in chapter sets (Vectors in Physics, Mole Concept in Phys. Chem) are listed under **Chapterwise Practice**, separate from the Daily PDFs. They never count as "today's PDF", get no Question Bank top-up (optional extras still work), and run in the PDF's own order.
+Built-in chapter sets (Vectors in Physics, Mole Concept in Phys. Chem) are listed under **Chapterwise Practice**, separate from the Daily PDFs. They never count as "today's PDF", get no Question Bank top-up (optional extras still work), and run in the PDF's own order. After finishing, the summary has **Download Mistakes**: a PDF of every question answered wrong (remedials included) with your answer, the correct one and the difficulty.
