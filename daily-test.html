@@ -338,10 +338,10 @@ body.lock{overflow:hidden}
 .mlog .how{display:flex;gap:6px;margin-top:10px}.mlog .how button{flex:1;text-align:center}
 .mlog textarea{width:100%;min-height:70px;margin-top:10px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:10px;font:inherit;font-size:14px;resize:vertical}
 @media (max-width:620px){.mlog .why{grid-template-columns:repeat(2,1fr)}}
-#ink{position:fixed;inset:0;z-index:80;background:rgba(5,8,18,.55);display:flex;align-items:center;justify-content:center;padding:12px}
+#ink{position:fixed;inset:0;z-index:80;background:var(--card);display:flex;padding:0}
 #ink[hidden]{display:none}
-#ink .ibox{background:var(--card);border-radius:18px;padding:12px;width:min(980px,100%);height:min(720px,100%);display:flex;flex-direction:column;gap:10px}
-#ink .itools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#ink .ibox{background:var(--card);padding:8px 10px calc(8px + env(safe-area-inset-bottom));width:100%;height:100%;display:flex;flex-direction:column;gap:8px} /* the note uses the whole screen */
+#ink .itools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 #ink .itools .sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent;cursor:pointer}
 #ink .itools .sw.on{border-color:var(--ink)}
 #ink .isz{display:inline-flex;gap:2px;padding:2px;border-radius:999px;background:var(--line)}
@@ -705,7 +705,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.23.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.23.1',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1936,7 +1936,7 @@ function openInk(onSave,opt={}){
   el.innerHTML=`<div class="ibox"><div class="itools"><b style="margin-right:6px">✍️ Note</b><button class="btn sm pri" data-i="tool" data-t="pen" title="Pen">✒️ Pen</button><button class="btn sm ghost" data-i="tool" data-t="hl" title="Highlighter — see-through, wide; hold still at the end for a straight highlight">🖍️ Highlighter</button>
     ${INK_COLORS.map((c,i)=>`<span class="sw ${i?'':'on'}" data-c="${c}" style="background:${dark?INK_DARK[c]||c:c}"></span>`).join('')}
     <span class="isz">${INK_SIZES.map(([z,n],i)=>`<button class="szb ${z===3?'on':''}" data-z="${z}" title="${n}"><i style="width:${4+i*3}px;height:${4+i*3}px"></i></button>`).join('')}</span>
-    <button class="btn sm ghost" data-i="erase" data-m="stroke" title="Touch a stroke to remove the whole stroke. With an S Pen, hold its side button to erase anytime">✂️ Stroke Eraser</button><button class="btn sm ghost" data-i="erase" data-m="point" title="Rubs out only where you touch. With an S Pen, hold its side button to erase anytime">🧽 Point Eraser</button><button class="btn sm ghost" data-i="erase" data-m="select" title="Draw a loop around writing to select it; drag it to move, pull the corner dot to resize">⬚ Select</button><span class="isel" hidden><button class="btn sm ghost" data-i="sneat">✨ Neat it</button><button class="btn sm ghost" data-i="salign">📏 Align it</button><button class="btn sm ghost" data-i="sdel">🗑 Delete</button></span><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><button class="btn sm ghost" data-i="addpg" title="Add a new page to this note">➕ Page</button><span class="ipg" hidden><button class="btn sm ghost" data-i="pgprev">◀</button><b class="ipgn"></b><button class="btn sm ghost" data-i="pgnext">▶</button></span><span class="izm"><button class="btn sm ghost" data-i="zout" title="Zoom out">－</button><button class="btn sm ghost" data-i="z1" title="Back to 100%">100%</button><button class="btn sm ghost" data-i="zin" title="Zoom in (or pinch with two fingers)">＋</button></span><button class="btn sm ghost" data-i="penonly" title="On: only the stylus writes — fingers move and zoom the page. Off: a finger writes too (two fingers move/zoom)">✒️ Stylus only: On</button><button class="btn sm ghost" data-i="neat" title="While on, your handwriting is tidied as you write: smooth even strokes, one size, one gentle cursive lean, even spacing, set on the ruled lines">✨ Neat: Off</button><button class="btn sm ghost" data-i="align" title="While on, the writing straightens onto the lines as you write">📏 Align: Off</button><span style="flex:1"></span>
+    <button class="btn sm ghost" data-i="erase" data-m="stroke" title="Touch a stroke to remove the whole stroke. With an S Pen, hold its side button to erase anytime">✂️ Stroke Eraser</button><button class="btn sm ghost" data-i="erase" data-m="point" title="Rubs out only where you touch. With an S Pen, hold its side button to erase anytime">🧽 Point Eraser</button><button class="btn sm ghost" data-i="erase" data-m="select" title="Draw a loop around writing to select it; drag it to move, pull the corner dot to resize">⬚ Select</button><span class="isel" hidden><button class="btn sm ghost" data-i="sneat">✨ Neat it</button><button class="btn sm ghost" data-i="salign">📏 Align it</button><button class="btn sm ghost" data-i="sdel">🗑 Delete</button></span><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><button class="btn sm ghost" data-i="addpg" title="Add a new page to this note">➕ Page</button><span class="ipg" hidden><button class="btn sm ghost" data-i="pgprev">◀</button><b class="ipgn"></b><button class="btn sm ghost" data-i="pgnext">▶</button></span><span class="izm"><button class="btn sm ghost" data-i="zout" title="Zoom out">－</button><button class="btn sm ghost" data-i="z1" title="Back to 100%">100%</button><button class="btn sm ghost" data-i="zin" title="Zoom in (or pinch with two fingers)">＋</button></span><button class="btn sm ghost" data-i="plock" title="Keep the screen upright while you write (turning the tablet won't rotate it)">🔒 Portrait: Off</button><button class="btn sm ghost" data-i="penonly" title="On: only the stylus writes — fingers move and zoom the page. Off: a finger writes too (two fingers move/zoom)">✒️ Stylus only: On</button><button class="btn sm ghost" data-i="neat" title="While on, your handwriting is tidied as you write: smooth even strokes, one size, one gentle cursive lean, even spacing, set on the ruled lines">✨ Neat: Off</button><button class="btn sm ghost" data-i="align" title="While on, the writing straightens onto the lines as you write">📏 Align: Off</button><span style="flex:1"></span>
     <button class="btn sm ghost" data-i="cancel">Cancel</button><button class="btn sm pri" data-i="save">Save &amp; Next</button></div><div class="ipage"><canvas class="rule"></canvas><canvas class="pen"></canvas></div></div>`;
   el.inkStrokes=()=>strokes; // read-only peek (used by tests)
   el.hidden=false;const bg=el.querySelector('.rule'),cv=el.querySelector('.pen'),gg=cv.getContext('2d'),g=gg,ab=el.querySelector('[data-i=align]');
@@ -2039,7 +2039,15 @@ function openInk(onSave,opt={}){
     // pen held still → snap to a shape
     const q=pt(e);if(!anchor||Math.hypot(q[0]-anchor[0],q[1]-anchor[1])>5){anchor=q;clearTimeout(hold);hold=setTimeout(trySnap,550)}};
   cv.onpointerup=cv.onpointercancel=e=>{tp.delete(e.pointerId);if(touches.has(e.pointerId)){const g2=touches.get(e.pointerId);touches.delete(e.pointerId);if(g2){if(touches.size)gestStart();else gest=null;return}}if(e.pointerId!==dp)return;dp=null;clearTimeout(hold);if(gm==='select'){selUp();return}if(rub){if(!rub.hit)hist.pop();rub=null;return}if(!cur)return;delete cur.w;cur=null;redraw();if(auto||neat){clearTimeout(timer);timer=setTimeout(doAlign,650)}}; // a short pause, then the new writing settles onto the lines
-  const close=()=>{clearTimeout(timer);el.hidden=true;el.innerHTML='';removeEventListener('resize',fit)};
+  const close=()=>{clearTimeout(timer);el.hidden=true;el.innerHTML='';removeEventListener('resize',fit);
+    try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(_){}
+    if(wentFull&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
+  // full screen (hides the browser bars) and an optional portrait lock — Android allows the lock only in full screen
+  let wentFull=false,plock=localStorage.getItem('dt.inkPortrait')==='1';
+  const goFull=async()=>{if(document.fullscreenElement||!document.documentElement.requestFullscreen)return;try{await document.documentElement.requestFullscreen({navigationUI:'hide'});wentFull=true}catch(_){}};
+  const setPLock=async(on,quiet)=>{plock=on;const b=el.querySelector('[data-i=plock]');onBtn(b,on);b.innerHTML=on?'🔒 Portrait: On':'🔒 Portrait: Off';try{localStorage.setItem('dt.inkPortrait',on?'1':'0')}catch(_){}
+    if(!screen.orientation||!screen.orientation.lock){if(on&&!quiet)toast('Is browser mein screen lock nahi hota');return}
+    try{if(on){await goFull();await screen.orientation.lock('portrait')}else screen.orientation.unlock()}catch(_){if(on&&!quiet)toast('Lock nahi ho saka — tablet ka auto-rotate band karke dekho')}};
   el.onclick=async e=>{const sw=e.target.closest('.sw'),sz=e.target.closest('.szb');
     if((sw||sz)&&sel){snap();for(const i of sel){const t=strokes[i];if(t&&!t.erase)strokes[i]=sw?{...t,color:sw.dataset.c}:{...t,size:+sz.dataset.z,w:undefined}}redraw();vibrate(10);return} // selected writing: new colour / thickness
     if(sw){color=sw.dataset.c;if(tool==='hl')hlColor=color;else penColor=color;if(erase!=='select')setErase(false);paintTools();return}
@@ -2052,6 +2060,7 @@ function openInk(onSave,opt={}){
     else if(k==='zin'||k==='zout')zoomAt(z*(k==='zin'?1.25:.8),Wc/2,Hc/2);
     else if(k==='z1')setView(1,0,0);
     else if(k==='penonly')setPenOnly(!penOnly);
+    else if(k==='plock')setPLock(!plock);
     else if(k==='sneat')selFix('neat');
     else if(k==='salign')selFix('align');
     else if(k==='sdel')selDel();
@@ -2079,7 +2088,7 @@ function openInk(onSave,opt={}){
   const setErase=m=>{if(m==='stroke'||m==='point'){penEr=m;try{localStorage.setItem('dt.penEraser',m)}catch(_){}}if(erase==='select'&&m!=='select'){sel=null;lasso=null;drag=null;el.querySelector('.isel').hidden=true;redraw()}erase=m;el.querySelectorAll('[data-i=erase]').forEach(x=>onBtn(x,x.dataset.m===m));cv.style.cursor=m?'cell':'';paintTools()};
   const paintTools=()=>{el.querySelectorAll('[data-i=tool]').forEach(x=>onBtn(x,!erase&&x.dataset.t===tool));el.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',x.dataset.c===color));el.querySelectorAll('.szb').forEach(x=>x.classList.toggle('on',+x.dataset.z===size))};
   const setPenOnly=on=>{penOnly=on;const b=el.querySelector('[data-i=penonly]');onBtn(b,on);b.innerHTML=on?'✒️ Stylus only: On':'✒️ Stylus only: Off';try{localStorage.setItem('dt.penOnly',on?'1':'0')}catch(_){}};
-  pages=[{strokes,hist,done,lst}];setPenOnly(penOnly);setAuto(auto);setNeat(neat);addEventListener('resize',fit);requestAnimationFrame(fit);
+  pages=[{strokes,hist,done,lst}];setPenOnly(penOnly);goFull();setPLock(plock,true);setAuto(auto);setNeat(neat);addEventListener('resize',fit);requestAnimationFrame(fit);
 }
 function qSelf(v){const {run,E}=Q,a=run.ans[run.cur];if(!a)return;a.ok=v==='1';srsOnAnswer(E.byId.get(run.cur),a.ok);save('runs',run);qPaint()}
 function qNext(){const {run,E}=Q;if(logPending(run,run.ans[run.cur])){toast('Pehle galti ka reason chuno');return}Q.typing=false;const n=E.next(run.cur);if(n==null){qFinish(true);return}qShow(n)}
