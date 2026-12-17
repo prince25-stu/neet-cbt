@@ -657,7 +657,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.16.1',APP_DATE='2026-12-17';
+const APP_VERSION='1.17.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1400,7 +1400,7 @@ async function pdfQuestions(run,extraOnly){
 /* The questions answered wrong (remedials included), with your answer and the right one under each. */
 async function pdfMistakes(run){
   const it=reviewItems(run,'wrong');if(!it.length){toast('No mistakes in this practice 🎉');return}
-  const E=it[0].E,ms=it.map(({q,a})=>Object.assign(Object.create(q),{lbl:E.label(q),note:`Your answer (${a.c}) · Correct (${q.ans??'?'}) · ${levelName(q.level,q.color)}${q.sub?' · Remedial':''}`,why:whyName(a.why),text:a.note||'',ink:a.inkPen||a.ink||null,
+  const E=it[0].E,ms=it.map(({q,a})=>Object.assign(Object.create(q),{lbl:E.label(q),note:`Your answer (${a.c}) · Correct (${q.ans??'?'}) · ${levelName(q.level,q.color)}${q.sub?' · Remedial':''}`,why:whyName(a.why),text:a.note||'',ink:a.inkPen||a.ink||null,inkQ:!!(a.inkQ&&a.inkPen),
     wi:(i=>i<0?WHY.length:i)(WHY.findIndex(w=>w[0]===a.why))}));
   // grouped by reason in the list's order: (i) Conceptual knowledge first … then any without a reason
   const R='i ii iii iv v vi'.split(' ');ms.forEach((m,i)=>m.ord=i);ms.sort((a,b)=>a.wi-b.wi||a.ord-b.ord);
@@ -1409,12 +1409,12 @@ async function pdfMistakes(run){
 }
 /* Just the handwriting from a saved note: the paper, ruling and margin turn transparent and the
    picture is cropped to the ink. k = how much to scale it so it matches the page size. */
-async function inkOnly(blob){
+async function inkOnly(blob,raw){ // raw: keep every pixel (a note with the question on it), only crop
   const b=await createImageBitmap(blob),W=b.width,H=b.height,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.drawImage(b,0,0);b.close&&b.close();
   const im=g.getImageData(0,0,W,H),d=im.data;let x0=W,y0=H,x1=-1,y1=-1;
   for(let i=0,p=0;i<d.length;i+=4,p++){const r=d[i],gg=d[i+1],bb=d[i+2];
     // anything light (paper, blue ruling, pink margin and their soft edges) goes; pen colours are all dark
-    if(d[i+3]<40||Math.min(r,gg,bb)>140){d[i+3]=0;continue}const x=p%W,y=(p/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+    if(d[i+3]<40||!raw&&Math.min(r,gg,bb)>140){d[i+3]=0;continue}const x=p%W,y=(p/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
   if(x1<0)return null;g.putImageData(im,0,0);const P=6;x0=Math.max(0,x0-P);y0=Math.max(0,y0-P);x1=Math.min(W-1,x1+P);y1=Math.min(H-1,y1+P);
   const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,x0,y0,o.width,o.height,0,0,o.width,o.height);
   return{c:o,k:W>1300?.38:.75}; // notes are saved at 2× on most tablets
@@ -1436,17 +1436,17 @@ async function pdfQuestionList(run,ms,sub,fname){
       g.font='18px Arial, sans-serif';const lines=[];
       if(m.why)lines.push('Galti: '+m.why);
       for(const para of (m.text||'').split(/\n/))if(m.text){let ln='';for(const w of para.split(/\s+/)){const t=ln?ln+' '+w:w;if(g.measureText(t).width>CW-24&&ln){lines.push(ln);ln=w}else ln=t}lines.push(ln)}
-      const ink=m.ink?await inkOnly(m.ink):null;let kw=0,kh=0;if(ink){const f=Math.min(ink.k,(CW-4)/ink.c.width,300/ink.c.height);kw=ink.c.width*f;kh=ink.c.height*f}
+      const ink=m.ink?await inkOnly(m.ink,m.inkQ):null;let kw=0,kh=0;if(ink){const f=Math.min(ink.k,(CW-4)/ink.c.width,(m.inkQ?BOT-TOP-150:300)/ink.c.height);kw=ink.c.width*f;kh=ink.c.height*f}
       const PAD=10;if(ink){const f=Math.min(1,(CW-2*PAD)/kw);kw*=f;kh*=f}
       const logH=lines.length||ink?2*PAD+lines.length*24+(ink?kh+(lines.length?6:0):0)+8:0;
-      let iw=CW,ih=bmp.height*CW/bmp.width;const maxH=BOT-TOP-34-logH;if(ih>maxH){iw*=maxH/ih;ih=maxH}
+      let iw=CW,ih=m.inkQ?0:bmp.height*CW/bmp.width;const maxH=BOT-TOP-34-logH;if(ih>maxH){iw*=maxH/ih;ih=maxH}
       const head=m.grp&&m.grp!==lastGrp?44:0;lastGrp=m.grp||lastGrp;
       if(y+head+34+ih+logH>BOT){if(col===0){col=1;y=TOP}else{await flush();newPage()}}
       if(head){const hx=M+col*(CW+GAP);g.fillStyle='#b42318';g.fillRect(hx,y,CW,32);g.fillStyle='#fff';g.font='bold 19px Arial, sans-serif';g.fillText(m.grp,hx+12,y+22);y+=head}
       const x=M+col*(CW+GAP),qn='Q'+(m.lbl??m.pos);g.fillStyle='#000';g.font='bold 23px Arial, sans-serif';g.fillText(qn,x,y+22);
       if(m.note){const w=g.measureText(qn).width;g.font='17px Arial, sans-serif';g.fillStyle='#b42318';g.fillText(m.note,x+w+12,y+22)}
       else if(m.src!=='daily'){const w=g.measureText('Q'+m.pos).width;g.font='17px Arial, sans-serif';g.fillStyle='#666';let s=`${srcName(m)} · ${m.paper.name} · Q${m.orig}`;while(g.measureText(s).width>CW-w-16&&s.length>8)s=s.slice(0,-2);g.fillText(s,x+w+12,y+22)}
-      g.drawImage(bmp,x,y+32,iw,ih);bmp.close&&bmp.close();y+=32+ih+12;
+      if(ih)g.drawImage(bmp,x,y+32,iw,ih);bmp.close&&bmp.close();y+=ih?32+ih+12:36;
       if(logH){ // a box just around the text and the handwriting
         const fnt=k=>(k===0&&m.why?'bold ':'')+'18px Arial, sans-serif';let bw=ink?kw:0;lines.forEach((l,k)=>{g.font=fnt(k);bw=Math.max(bw,g.measureText(l).width)});
         bw=Math.min(CW,bw+2*PAD);g.fillStyle='#fff';g.strokeStyle='#f3b4b4';g.lineWidth=1.5;g.beginPath();g.roundRect?g.roundRect(x,y,bw,logH-8,10):g.rect(x,y,bw,logH-8);g.fill();g.stroke();
@@ -1740,7 +1740,7 @@ const logPending=(run,a)=>logOn(run)&&a&&a.ok===false&&!a.logged;
 function mlogHtml(a){
   return `<div class="mlog"><h4>Galti kyun hui?</h4><div class="why">${WHY.map(([k,n],i)=>`<button data-act="ml-why" data-k="${k}" class="${a.why===k?'on':''}">(${'i ii iii iv v vi'.split(' ')[i]}) ${n}</button>`).join('')}</div>
     ${a.why?(Q.typing?`<textarea id="mlText" placeholder="Apna note likho…">${esc(a.note||'')}</textarea><div class="how"><button data-act="ml-cancel">Back</button><button data-act="ml-save" style="background:var(--brand);color:#fff;border-color:var(--brand)">Save &amp; Next</button></div>`
-      :`<div class="how"><button data-act="ml-type">⌨️ Type</button><button data-act="ml-ink">✍️ Note</button><button data-act="ml-skip">Skip</button></div>`):''}</div>`}
+      :`<div class="how"><button data-act="ml-type">⌨️ Type</button><button data-act="ml-ink">✍️ Note</button><button data-act="ml-inkq" title="The question is put on the note page; write on or below it">🖼️ Note with Question</button><button data-act="ml-skip">Skip</button></div>`):''}</div>`}
 function mlDone(){const {run}=Q,a=run.ans[run.cur];a.logged=true;Q.typing=false;save('runs',run);qNext()}
 function mlAct(act,t){const {run}=Q,a=run.ans[run.cur];if(!a)return;$('#qFb').classList.add('still');
   if(act==='ml-why'){a.why=t.dataset.k;save('runs',run);qPaint();return}
@@ -1749,7 +1749,8 @@ function mlAct(act,t){const {run}=Q,a=run.ans[run.cur];if(!a)return;$('#qFb').cl
   else if(act==='ml-cancel'){Q.typing=false;qPaint()}
   else if(act==='ml-save'){const v=($('#mlText').value||'').trim();if(!v){toast('Pehle note likho — ya Back dabake Skip karo');return}a.note=v;mlDone()}
   else if(act==='ml-skip')mlDone();
-  else if(act==='ml-ink')openInk((blob,pen)=>{a.ink=blob;a.inkPen=pen;mlDone()});
+  else if(act==='ml-ink'||act==='ml-inkq'){const q=act==='ml-inkq'?Q.E.byId.get(run.cur):null;
+    openInk((blob,pen)=>{a.ink=blob;a.inkPen=pen;if(q)a.inkQ=true;else delete a.inkQ;mlDone()},q?{q:q.blob}:{})}
 }
 const INK_G=46,INK_TOP=46,INK_MARGIN=56; // ruled page: line gap, first line, red margin (CSS px)
 /* Align: group strokes into written lines, straighten each line, make its size fit
@@ -1844,7 +1845,7 @@ function neatInk(strokes,st={}){ // st remembers the writer's size between calls
   for(const t of todo)if(!out[t.i].neat)out[t.i]={...out[t.i],neat:true};
   return out;
 }
-function openInk(onSave){
+function openInk(onSave,opt={}){
   const el=$('#ink');let color='#111',size=3,erase=false;let strokes=[],hist=[],done=0,lst={},nst={},pages=[],pi=0,rub=null,hold=null,anchor=null;let cur=null,penSeen=false,auto=localStorage.getItem('dt.inkAlign')==='1',neat=localStorage.getItem('dt.inkNeat')==='1',timer=null;
   el.innerHTML=`<div class="ibox"><div class="itools"><b style="margin-right:6px">✍️ Note</b>${['#111','#1d4ed8','#dc2626','#059669'].map((c,i)=>`<span class="sw ${i?'':'on'}" data-c="${c}" style="background:${c}"></span>`).join('')}
     <button class="btn sm ghost" data-i="erase" data-m="stroke" title="Touch a stroke to remove the whole stroke">✂️ Stroke Eraser</button><button class="btn sm ghost" data-i="erase" data-m="point" title="Rubs out only where you touch">🧽 Point Eraser</button><button class="btn sm ghost" data-i="undo">Undo</button><button class="btn sm ghost" data-i="clear">Clear</button><button class="btn sm ghost" data-i="addpg" title="Add a new page to this note">➕ Page</button><span class="ipg" hidden><button class="btn sm ghost" data-i="pgprev">◀</button><b class="ipgn"></b><button class="btn sm ghost" data-i="pgnext">▶</button></span><button class="btn sm ghost" data-i="neat" title="While on, your handwriting is tidied as you write: smoother, upright and one size">✨ Neat: Off</button><button class="btn sm ghost" data-i="align" title="While on, the writing straightens onto the lines as you write">📏 Align: Off</button><span style="flex:1"></span>
@@ -1855,7 +1856,13 @@ function openInk(onSave){
   const drawRules=(c,w,h)=>{c.fillStyle='#fffef8';c.fillRect(0,0,w,h);c.strokeStyle='#bcd3ee';c.lineWidth=1;for(let y=INK_TOP;y<h;y+=INK_G){c.beginPath();c.moveTo(0,y+.5);c.lineTo(w,y+.5);c.stroke()}
     c.strokeStyle='#f3a5a5';c.beginPath();c.moveTo(INK_MARGIN+.5,0);c.lineTo(INK_MARGIN+.5,h);c.stroke()};
   const fit=()=>{const r=cv.getBoundingClientRect();d=Math.min(2,devicePixelRatio||1);Wc=r.width;Hc=r.height;for(const c of [bg,cv]){c.width=Math.round(Wc*d);c.height=Math.round(Hc*d)}
-    const b=bg.getContext('2d');b.setTransform(d,0,0,d,0,0);drawRules(b,Wc,Hc);g.setTransform(d,0,0,d,0,0);redraw()};
+    drawBg();g.setTransform(d,0,0,d,0,0);redraw()};
+  // "Note with Question": the question sits at the top of page 1
+  let qb=null,qr=null;
+  const qRect=()=>{if(!qb)return null;let w=Wc-INK_MARGIN-24,h=qb.height*w/qb.width;if(h>Hc*.55){w*=Hc*.55/h;h=Hc*.55}return{x:INK_MARGIN+12,y:8,w,h}};
+  const drawQ=(c,oy=0)=>{const r=qr;if(!r)return;c.fillStyle='#fff';c.fillRect(r.x-6,r.y+oy-4,r.w+12,r.h+8);c.drawImage(qb,r.x,r.y+oy,r.w,r.h);c.strokeStyle='#cfd6e2';c.lineWidth=1;c.strokeRect(r.x-6.5,r.y+oy-4.5,r.w+13,r.h+9)};
+  const drawBg=()=>{if(!Wc)return;const b=bg.getContext('2d');b.setTransform(d,0,0,d,0,0);drawRules(b,Wc,Hc);qr=qRect();if(pi===0)drawQ(b)};
+  if(opt.q)createImageBitmap(opt.q).then(b=>{qb=b;drawBg()}).catch(()=>{});
   const seg=(s,P=s.pts,g=gg)=>{g.globalCompositeOperation=s.erase?'destination-out':'source-over';g.strokeStyle=g.fillStyle=s.color;g.lineCap=g.lineJoin='round';
     for(let i=1;i<P.length;i++){g.lineWidth=s.size*(s.erase?6:1)*(.6+.8*(P[i][2]||.5));g.beginPath();g.moveTo(P[i-1][0],P[i-1][1]);g.lineTo(P[i][0],P[i][1]);g.stroke()}
     if(P.length===1){g.beginPath();g.arc(P[0][0],P[0][1],s.size*(s.erase?3:.7),0,7);g.fill()}g.globalCompositeOperation='source-over'};
@@ -1900,17 +1907,18 @@ function openInk(onSave){
     else if(k==='cancel')close();
     else if(k==='save'){if(timer)doAlign();keep();
       // every page that has writing, each cropped to its written part, one under the other
-      const used=pages.map(P=>{let y1=0;for(const s of P.strokes)if(!s.erase)for(const p of s.pts)y1=Math.max(y1,p[1]);return{P,h:y1?Math.min(Hc,Math.ceil(y1+INK_G*.6)):0}}).filter(x=>x.h);
+      if(!pages.some(P=>P.strokes.some(s=>!s.erase))){toast('Pehle kuch likho — ya Cancel karke Skip karo');return}
+      const used=pages.map((P,n)=>{let y1=0;for(const s of P.strokes)if(!s.erase)for(const p of s.pts)y1=Math.max(y1,p[1]);if(n===0&&qr)y1=Math.max(y1,qr.y+qr.h);return{P,n,h:y1?Math.min(Hc,Math.ceil(y1+INK_G*.6)):0}}).filter(x=>x.h);
       if(!used.length){toast('Pehle kuch likho — ya Cancel karke Skip karo');return}
       const GAP=12,H=used.reduce((t,x)=>t+x.h,0)+GAP*(used.length-1),mk=()=>{const o=document.createElement('canvas');o.width=Math.round(Wc*d);o.height=Math.round(H*d);return o};
       const full=mk(),pen=mk(),cf=full.getContext('2d'),cp=pen.getContext('2d');let y=0;
-      for(const {P,h} of used){const o=document.createElement('canvas');o.width=Math.round(Wc*d);o.height=Math.round(h*d);const c=o.getContext('2d');c.setTransform(d,0,0,d,0,0);P.strokes.forEach(s=>seg(s,s.pts,c));
-        cf.setTransform(d,0,0,d,0,y*d);drawRules(cf,Wc,h);cf.setTransform(1,0,0,1,0,0);cf.drawImage(o,0,Math.round(y*d));cp.drawImage(o,0,Math.round(y*d));y+=h;
+      for(const {P,n,h} of used){const o=document.createElement('canvas');o.width=Math.round(Wc*d);o.height=Math.round(h*d);const c=o.getContext('2d');c.setTransform(d,0,0,d,0,0);P.strokes.forEach(s=>seg(s,s.pts,c));
+        cf.setTransform(d,0,0,d,0,y*d);drawRules(cf,Wc,h);if(n===0&&qr){drawQ(cf);cp.setTransform(d,0,0,d,0,y*d);drawQ(cp);cp.setTransform(1,0,0,1,0,0)}cf.setTransform(1,0,0,1,0,0);cf.drawImage(o,0,Math.round(y*d));cp.drawImage(o,0,Math.round(y*d));y+=h;
         if(y<H){cf.fillStyle='#d7dbe3';cf.fillRect(0,Math.round(y*d),full.width,Math.round(GAP*d));y+=GAP}}
       const png=o=>new Promise(r=>o.toBlob(r,'image/png'));const blob=await png(full),inkPen=await png(pen);close();onSave(blob,inkPen)}};
   // pages: each keeps its own strokes, undo history and align state
   const keep=()=>{pages[pi]={strokes,hist,done,lst}};
-  const goPage=n=>{pi=Math.max(0,Math.min(pages.length-1,n));({strokes,hist,done,lst}=pages[pi]);redraw();
+  const goPage=n=>{pi=Math.max(0,Math.min(pages.length-1,n));({strokes,hist,done,lst}=pages[pi]);drawBg();redraw();
     el.querySelector('.ipg').hidden=pages.length<2;el.querySelector('.ipgn').textContent=`${pi+1}/${pages.length}`;
     el.querySelector('[data-i=pgprev]').disabled=pi===0;el.querySelector('[data-i=pgnext]').disabled=pi===pages.length-1};
   const setErase=m=>{erase=m;el.querySelectorAll('[data-i=erase]').forEach(x=>onBtn(x,x.dataset.m===m));cv.style.cursor=m?'cell':''};
@@ -2180,7 +2188,7 @@ document.addEventListener('click',async e=>{
     case 'q-main':qMain();break;
     case 'q-skip':if(Q&&Q.run.mode==='exam')qPrev();else qNext();break;
     case 'q-self':qSelf(t.dataset.v);break;
-    case 'ml-why':case 'ml-type':case 'ml-cancel':case 'ml-save':case 'ml-skip':case 'ml-ink':if(Q)mlAct(act,t);break;
+    case 'ml-why':case 'ml-type':case 'ml-cancel':case 'ml-save':case 'ml-skip':case 'ml-ink':case 'ml-inkq':if(Q)mlAct(act,t);break;
     case 'q-bm':toggleBookmark();break;
     case 'q-zoom':openZoom($('#qImg').src);break;
     case 'q-size':qSize();break;
