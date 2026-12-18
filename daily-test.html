@@ -138,6 +138,7 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 .nav button.on{color:var(--brand);background:var(--brand-soft)}
 .nav button[data-tab=phy].on{color:var(--phy);background:color-mix(in srgb,var(--phy) 13%,transparent)}
 .nav button[data-tab=chem].on{color:var(--chem);background:color-mix(in srgb,var(--chem) 14%,transparent)}
+.nav button[data-tab=vault].on{color:#b45309;background:rgba(245,158,11,.14)}
 .nav button[data-tab=log].on{color:var(--ok);background:var(--ok-soft)}
 .nav button[data-tab=sched].on{color:var(--sch);background:color-mix(in srgb,var(--sch) 13%,transparent)}
 .nav button[data-tab=bank].on{color:var(--bmc2);background:color-mix(in srgb,var(--bmc2) 13%,transparent)}
@@ -155,6 +156,13 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 @keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
 /* ============ Dashboard ============ */
+.tl-new{padding:14px}.tl-new input[type=text],.tl-new textarea,.tl-new input[type=date]{width:100%;border:1px solid var(--line2);background:var(--card2);color:var(--ink);border-radius:12px;padding:10px 12px;font:inherit;font-weight:600}
+.tl-new textarea{min-height:150px;margin-top:8px;resize:vertical;font-weight:500;line-height:1.5}
+.tl-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}.tl-row label{flex:1;min-width:200px;font-size:12.5px;font-weight:700;color:var(--mut);display:grid;gap:5px}.tl-row input[type=date]{height:44px}
+.tl-c{display:flex;gap:12px;align-items:flex-start;padding:14px}.tl-c .tl-i{font-size:26px;line-height:1}.tl-c .body{flex:1;min-width:0}.tl-c .ttl{font-weight:800}
+.tl-c .tl-when{margin-top:6px;font-size:13px}.tl-c.ready{border-color:#f59e0b;box-shadow:0 0 0 2px rgba(245,158,11,.25),var(--shadow)}.tl-c.click{cursor:pointer}
+.tl-pv{margin-top:6px;font-size:13px;color:var(--ink2);white-space:pre-wrap;overflow-wrap:anywhere}
+.tl-read{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;max-height:60vh;overflow:auto;font-size:15px}
 .vhead{display:flex;align-items:flex-end;gap:16px;margin-bottom:18px}
 .eyebrow{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .vhead h1{font-size:30px;font-weight:800;letter-spacing:-.04em;margin-top:4px}
@@ -597,6 +605,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
       <button data-act="tab" data-tab="sched"><svg class="i" viewBox="0 0 24 24"><use href="#i-clock"/></svg><span>Scheduled</span></button>
       <button data-act="tab" data-tab="bank"><svg class="i" viewBox="0 0 24 24"><use href="#i-stack"/></svg><span>Q. Bank</span></button>
       <button data-act="tab" data-tab="bm"><svg class="i" viewBox="0 0 24 24"><use href="#i-bm"/></svg><span>Bookmarks</span></button>
+      <button data-act="tab" data-tab="vault"><svg class="i" viewBox="0 0 24 24"><use href="#i-lock"/></svg><span>Time Lock</span></button>
       <button data-act="tab" data-tab="log"><svg class="i" viewBox="0 0 24 24"><use href="#i-cal"/></svg><span>Progress</span></button>
     </nav>
     <main class="view" id="view"></main>
@@ -676,6 +685,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
   <symbol id="logo" viewBox="0 0 64 64"><rect x="3" y="3" width="58" height="58" rx="17" fill="url(#lgLogo)"/><ellipse cx="32" cy="32" rx="23" ry="9.5" transform="rotate(-32 32 32)" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2.2"/><circle cx="13.5" cy="43.3" r="2.6" fill="#fff"/><path d="M19.5 33.5l8 8 16.5-18.5" fill="none" stroke="#fff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M47 9.5l1.9 5.6 5.6 1.9-5.6 1.9-1.9 5.6-1.9-5.6-5.6-1.9 5.6-1.9z" fill="#fde68a"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="16" rx="2.5"/><path d="M16 2.5v4M8 2.5v4M3.5 10h17M8 14h2M14 14h2M8 17.5h2"/></symbol>
   <symbol id="i-stack" viewBox="0 0 24 24"><path d="M12 3 2.5 8 12 13l9.5-5z"/><path d="m2.5 12.5 9.5 5 9.5-5M2.5 16.5l9.5 5 9.5-5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
   <symbol id="i-bm" viewBox="0 0 24 24"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></symbol>
@@ -752,7 +762,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.33.1',APP_DATE='2026-12-17';
+const APP_VERSION='1.34.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -818,6 +828,7 @@ async function loadAll(){
   try{await DB.open();[S.papers,S.runs,S.bookmarks,S.srs]=await Promise.all([DB.all('papers'),DB.all('runs'),DB.all('bookmarks'),DB.all('srs')]);for(const r of S.runs)if(migrateRun(r))save('runs',r)}
   catch(e){console.error(e);toast('Offline storage is unavailable — data will not be saved.',4000)}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  await TL.load();
 }
 const save=(store,v)=>DB.put(store,v).catch(e=>{console.error(e);toast('Could not save: '+(e&&e.message||e))});
 function upsert(arr,v){const i=arr.findIndex(x=>x.id===v.id);if(i<0)arr.push(v);else arr[i]=v}
@@ -1013,7 +1024,7 @@ function render(){
   const v=$('#view');
   $$('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
   for(const [sk,tb] of [['phy','phy'],['chem','chem'],['neet','sched']]){const b=$(`#nav [data-tab=${tb}]`);let d=b.querySelector('.dot');const show=!!activeRun(sk);if(show&&!d){d=document.createElement('i');d.className='dot';b.appendChild(d)}if(!show&&d)d.remove()}
-  v.innerHTML=S.tab==='bm'?bookmarksView():S.tab==='log'?logView():S.tab==='bank'?bankView():S.tab==='sched'?schedView():subjectView(S.tab);
+  v.innerHTML=S.tab==='bm'?bookmarksView():S.tab==='log'?logView():S.tab==='vault'?vaultView():S.tab==='bank'?bankView():S.tab==='sched'?schedView():subjectView(S.tab);
   const canUpd='serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!document.getElementById('pdfjs-worker');
   v.insertAdjacentHTML('beforeend',`<div class="appfoot"><span>Be Phaedra v${APP_VERSION} · updated ${fmtDay(APP_DATE)}</span>${canUpd?`<button class="btn sm ghost" data-act="check-update">${ic('refresh')}Check for update</button>`:''}<button class="btn sm ghost" data-act="reset-app" style="color:var(--bad)">${ic('trash')}Reset app</button></div>`);
   v.classList.remove('view-enter');void v.offsetWidth;v.classList.add('view-enter');
@@ -1090,6 +1101,66 @@ function resultRow(r){const s=r.summary||{},p=S.papers.find(x=>x.id===r.paperId)
 /* =====================================================================
    UPLOAD + VERIFY & EDIT KEYS
    ===================================================================== */
+/* =====================================================================
+   TIME LOCK — write something, lock it until a date; it cannot be read, changed or deleted before then.
+   Kept in its own database ('be-phaedra-vault'), so "Reset app" (which deletes 'daily-test' and the dt.* keys)
+   leaves it alone. Only clearing the browser's site data or uninstalling removes it.
+   The phone's clock can be moved forward, so opening is checked against the server's clock (the Date header
+   of a request to this site): the first opening needs internet once; after that it stays open offline.
+   The highest time ever seen is kept too, so moving the clock back changes nothing.
+   ===================================================================== */
+const TL={list:[],hi:0,db:null,
+  open(){return this.db||(this.db=new Promise((res,rej)=>{const q=indexedDB.open('be-phaedra-vault',1);
+    q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('caps'))d.createObjectStore('caps',{keyPath:'id'});if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'id'})};
+    q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}))},
+  async tx(store,mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction(store,mode),o=fn(t.objectStore(store));t.oncomplete=()=>res(o&&o.result);t.onerror=()=>rej(t.error)})},
+  async load(){try{this.list=await this.tx('caps','readonly',s=>s.getAll())||[];const m=await this.tx('meta','readonly',s=>s.get('clock'));this.hi=Math.max(m?m.hi:0,Date.now());this.saveHi()}catch(e){console.error(e)}},
+  put(c){upsert(this.list,c);return this.tx('caps','readwrite',s=>s.put(c))},
+  del(id){this.list=this.list.filter(x=>x.id!==id);return this.tx('caps','readwrite',s=>s.delete(id))},
+  saveHi(){return this.tx('meta','readwrite',s=>s.put({id:'clock',hi:this.hi})).catch(()=>{})},
+  now(){this.hi=Math.max(this.hi,Date.now());return this.hi},
+  // the server's time, or null when offline
+  async serverNow(){try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),7000);
+      const r=await fetch('manifest.webmanifest?tl='+Date.now(),{method:'HEAD',cache:'no-store',signal:ac.signal});clearTimeout(tm);
+      const t=Date.parse(r.headers.get('date')||'');if(!isFinite(t))return null;this.hi=Math.max(this.hi,t);this.saveHi();return t}catch(_){return null}}
+};
+const tlDayMs=d=>{const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd).getTime()};
+const tlFmt=ms=>new Date(ms).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});
+function tlLeft(ms){const s=Math.max(0,ms-TL.now())/1000,d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
+  return d>=1?`${d} din${h?` ${h} ghante`:''} baaki`:h>=1?`${h} ghante ${m} min baaki`:`${Math.max(1,m)} min baaki`}
+function vaultView(){
+  const now=TL.now(),L=[...TL.list].sort((a,b)=>a.unlockAt-b.unlockAt),tm=new Date(now+86400000),min=dayStr(tm);
+  const locked=L.filter(c=>!c.opened),open=L.filter(c=>c.opened).sort((a,b)=>b.openedAt-a.openedAt);
+  const card=c=>{const ready=now>=c.unlockAt;
+    return c.opened?`<div class="card tl-c open click" data-act="tl-read" data-id="${c.id}"><div class="tl-i">📖</div><div class="body"><div class="ttl">${esc(c.title||'Bina naam')}</div><div class="mut xs">Likha ${esc(tlFmt(c.created))} · khula ${esc(tlFmt(c.unlockAt))}</div><div class="tl-pv">${esc(c.text.slice(0,140))}${c.text.length>140?'…':''}</div></div></div>`
+      :`<div class="card tl-c ${ready?'ready click':''}" ${ready?`data-act="tl-open" data-id="${c.id}"`:''}><div class="tl-i">${ready?'🔓':'🔒'}</div><div class="body"><div class="ttl">${esc(c.title||'Bina naam')}</div>
+        <div class="mut xs">Likha ${esc(tlFmt(c.created))}</div><div class="tl-when">${ready?'<b>Khul sakta hai — tap karo</b>':`Khulega <b>${esc(tlFmt(c.unlockAt))}</b> · ${tlLeft(c.unlockAt)}`}</div></div></div>`};
+  return `<div class="vhead"><div><p class="eyebrow">Apne liye, aage ke liye</p><h1>Time Lock</h1></div></div>
+  <div class="card tl-new"><input id="tlTitle" type="text" maxlength="80" placeholder="Naam (optional) — e.g. NEET ke baad padhna">
+    <textarea id="tlText" placeholder="Yaha likho…"></textarea>
+    <div class="tl-row"><label>Kab khulega? <input id="tlDate" type="date" min="${min}"></label><button class="btn pri" data-act="tl-save">${ic('lock')}Lock karo</button></div>
+    <p class="mut xs" style="margin:8px 2px 0">Lock hone ke baad us date se pehle na padh sakte ho, na badal sakte ho, na delete kar sakte ho. App ka <b>Reset</b> bhi ise nahi mitata.</p></div>
+  ${locked.length?`<h3 class="sec">Locked <span class="chip">${locked.length}</span></h3><div class="list">${locked.map(card).join('')}</div>`:''}
+  ${open.length?`<h3 class="sec">Khul chuke <span class="chip">${open.length}</span></h3><div class="list">${open.map(card).join('')}</div>`:''}
+  ${L.length?'':`<div class="card empty" style="margin-top:14px">${ic('lock')}<div>Abhi kuch lock nahi hai. Upar likho, date chuno aur lock karo.</div></div>`}`}
+async function tlSave(){const text=($('#tlText').value||'').trim(),title=($('#tlTitle').value||'').trim(),d=$('#tlDate').value;
+  if(!text){toast('Pehle kuch likho');return}if(!d){toast('Khulne ki date chuno');return}
+  const at=tlDayMs(d);if(at<=TL.now()){toast('Aage ki date chuno');return}
+  const ok=await modal({title:'Lock kar dein?',body:`Ye <b>${esc(tlFmt(at))}</b> tak lock rahega (${tlLeft(at)}).<br><br>Us date se pehle ise <b>padh, badal ya delete nahi</b> kar paoge — app reset karne par bhi nahi.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'🔒 Lock karo',value:true,cls:'pri'}],dismiss:false});if(!ok)return;
+  const c={id:newId('tl'),title,text,created:Date.now(),unlockAt:at,unlockDay:d};
+  try{await TL.put(c)}catch(e){toast('Save nahi hua: '+(e&&e.message||e));return}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
+  toast('🔒 Lock ho gaya — '+tlFmt(at)+' ko khulega',3000);render()}
+async function tlOpen(id){const c=TL.list.find(x=>x.id===id);if(!c)return;if(c.opened)return tlRead(id);
+  if(TL.now()<c.unlockAt){toast('Abhi lock hai — '+tlLeft(c.unlockAt));return}
+  busy(true,'Date check ho rahi hai…','',.5);const t=await TL.serverNow();busy(false);
+  if(t==null){await modal({title:'Internet chahiye',body:'Pehli baar kholne ke liye sahi date internet se check hoti hai (phone ki date badal kar koi pehle na khole). Internet on karke dobara tap karo — uske baad ye bina internet bhi khulega.'});return}
+  if(t<c.unlockAt){await modal({title:'Abhi time nahi aaya',body:`Asli date ke hisaab se ye <b>${esc(tlFmt(c.unlockAt))}</b> ko khulega — ${tlLeft(c.unlockAt)}. (Phone ki date aage ki hui hai.)`});render();return}
+  c.opened=true;c.openedAt=t;await TL.put(c);render();tlRead(id)}
+async function tlRead(id){const c=TL.list.find(x=>x.id===id);if(!c||!c.opened)return;
+  const v=await modal({title:esc(c.title||'Time Lock'),body:`<div class="mut xs" style="margin-bottom:10px">Likha ${esc(tlFmt(c.created))} · khula ${esc(tlFmt(c.unlockAt))}</div><div class="tl-read">${esc(c.text)}</div>`,actions:[{label:`${ic('trash')}Delete`,value:'del',cls:'ghost'},{label:'Band karo',value:false,cls:'pri'}],dismiss:false});
+  if(v==='del'&&await modal({title:'Delete karein?',body:'Ye hamesha ke liye mit jayega.',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Delete',value:true,cls:'danger'}],dismiss:false})){await TL.del(id);render()}}
+
 let uploadSubject='phy';
 let uploadKind='daily';
 function pickFile(kind){uploadKind=kind||'daily';uploadSubject=uploadKind==='bank'?S.bankSub:uploadKind==='sched'?'neet':(S.tab==='chem'?'chem':'phy');$('#fileIn').value='';$('#fileIn').click()}
@@ -2606,6 +2677,7 @@ function openZoom(src){
 document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-act]');if(!t)return;const act=t.dataset.act,id=t.dataset.id;
   switch(act){
+    case 'tl-save':tlSave();break;case 'tl-open':tlOpen(id);break;case 'tl-read':tlRead(id);break;
     case 'tab':S.tab=t.dataset.tab;render();scrollTo({top:0,behavior:reduced?'auto':'smooth'});break;
     case 'upload':e.preventDefault();pickFile(t.dataset.kind);break;
     case 'solve-skipped':solveSkipped(lastSummaryRun);break;

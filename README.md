@@ -82,6 +82,16 @@ Main questions are shown in order. Answer a parent question **correctly** and it
 
 Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` zoom.
 
+## Time Lock
+
+The **Time Lock** tab lets you write something, pick a date, and lock it. Until that date it cannot be read, edited or deleted. Each locked note shows the unlock date and the time left; once it is open you can read or delete it.
+
+- **Reset app** does not remove it. Time Lock is stored in its own browser database (`be-phaedra-vault`), separate from the app's data.
+- It is removed only if you clear the browser's site data or uninstall the app.
+- **First opening needs internet.** The date is checked once against the site's server clock, so moving the phone's date forward does not open it. After that it opens offline too.
+- **Moving the clock back changes nothing.** The highest time ever seen is remembered.
+- The text is stored on the device, not encrypted, so someone with developer tools could still read it.
+
 ## Notes app (`notes/`)
 
 A separate handwritten-notes app, like GoodNotes. Open it with the **Notes** button (pen icon on phones) at the top of the test app, or open `<your Pages URL>/notes/` and install it from the browser menu ("Add to Home screen"); it works offline and keeps its notebooks on the device.
