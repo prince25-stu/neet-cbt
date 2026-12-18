@@ -115,6 +115,22 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
    - Only NEET / JEE study videos. With **Notification access** the app sees the playing video's title and channel. If neither has a study word (`StudyFilter.kt`: subjects, chapters, exams, coaching channels, Hindi words, plus your own words), the video is paused and left. This also covers YouTube Music and youtube.com in a browser.
    - Shorts can be blocked as well.
 
+**🔞 Adult & private filter** (`ContentFilter.kt`, `ImageGuard.kt`):
+- **Adult content** is always blocked while Focus mode is on; there is no switch for it.
+  - It covers explicit words (English, Hinglish, Hindi) and adult site names on any app's screen: searches, pages, chats and AI.
+  - There is no study exception. Clinical words such as "sex chromosome" or "reproduction" are not on the list.
+- **Ladki / girl wali search** (`girlText`, on by default):
+  - What it looks for: girl words ("girl", "ladki", "mahila", "girlfriend", "actress"…), 200+ common girls' names and actresses, plus the user's own names. Names are whole words, and everyday Hindi words like *diya* or *sapna* are left out.
+  - Where it looks: the address bar and search boxes of browsers, YouTube, Instagram and other social apps, and every message in AI apps (ChatGPT, Gemini, Copilot, Perplexity, Claude and more).
+  - A text that looks like a study question passes: study words, or question / unit patterns such as "throws … 10 m/s". So "A girl throws a ball at 10 m/s…" or the female reproductive system passes, and "girls photos" doesn't.
+- **Block (Private)** (`imgBlock`):
+  - Every 3 s the blocker takes a screenshot (Android 11+, held only in memory) and checks it on the phone with NudeNet's 320n detector, run with ONNX Runtime.
+  - It always checks browsers, AI apps, YouTube and social apps; other apps only while their screen changes.
+  - The screen is cut into square tiles. It blocks on a woman's face (score ≥ 0.4), on nudity (≥ 0.5) or on revealing photos (≥ 0.6).
+  - The model's licence is AGPL-3.0, so it is **not** in the APK or this repository. The app downloads the official `nudenet-3.4.2` wheel from PyPI once, takes `320n.onnx` out of it and checks its SHA-256.
+  - It can miss photos and can block without reason, e.g. a female teacher's lecture.
+- The APK is built for 64-bit ARM phones only (`arm64-v8a`), because ONNX Runtime is native.
+
 **How it works:**
 - It runs through an **Accessibility service** (`FocusService`), which reads the text of the screen in front.
 - Nothing it reads is stored or sent; it is only compared with the rules.

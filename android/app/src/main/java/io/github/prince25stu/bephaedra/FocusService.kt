@@ -99,10 +99,60 @@ class FocusService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         refreshLists()
+        h.postDelayed(imgTick, 3000)
+    }
+
+    // ---------- Block (Private): what is on screen, checked on the phone every few seconds ----------
+
+    @Volatile private var fgPkg = ""
+    @Volatile private var lastEventAt = 0L
+    @Volatile private var imgBusy = false
+    private val imgWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    private val imgTick = object : Runnable {
+        override fun run() {
+            runCatching { imgCheck() }
+            h.postDelayed(this, 3000)
+        }
+    }
+
+    private fun imgCheck() {
+        if (Build.VERSION.SDK_INT < 30 || imgBusy || overlay != null) return
+        val cfg = FocusConfig.load(this)
+        if (!cfg.enabled || !cfg.imgBlock) return
+        if (!ImageGuard.ready(this)) { ImageGuard.download(this); return }
+        val pkg = fgPkg
+        if (pkg.isEmpty() || pkg == packageName || pkg in noKeywords || isSettingsPkg(pkg) || pkg in INSTALLERS) return
+        if (!(getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive) return
+        // browsers, AI, YouTube and social apps are watched all the time (videos change without events);
+        // other apps only while their screen is changing
+        val watched = pkg in BROWSERS || pkg in ContentFilter.AI_APPS || pkg in ContentFilter.SEARCH_APPS
+        if (!watched && System.currentTimeMillis() - lastEventAt > 5000) return
+        imgBusy = true
+        takeScreenshot(android.view.Display.DEFAULT_DISPLAY, imgWorker, object : TakeScreenshotCallback {
+            override fun onSuccess(r: ScreenshotResult) {
+                val kind = runCatching {
+                    val hb = r.hardwareBuffer
+                    val hw = android.graphics.Bitmap.wrapHardwareBuffer(hb, r.colorSpace)
+                    val soft = hw?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                    hw?.recycle(); hb.close()
+                    soft?.let { b -> ImageGuard.analyze(this@FocusService, b).also { b.recycle() } }
+                }.getOrNull()
+                h.post {
+                    imgBusy = false
+                    if (kind != null && fgPkg == pkg && overlay == null && FocusConfig.load(this@FocusService).imgBlock) {
+                        note("$pkg → photo: ${kind.name.lowercase()} → Block (Private)")
+                        block("Block (Private)\nIs screen par aisi photo thi jo Focus mode mein band hai", Leave.BACK)
+                    }
+                }
+            }
+            override fun onFailure(errorCode: Int) { h.post { imgBusy = false } }
+        })
     }
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        h.removeCallbacks(imgTick)
         hideOverlay()
         // switched off in Settings: switch it back on (only with the one-time computer permission)
         val app = applicationContext
@@ -137,6 +187,8 @@ class FocusService : AccessibilityService() {
         if (overlay != null) return
         val pkg = e.packageName?.toString() ?: return
         if (pkg == packageName) return
+        lastEventAt = System.currentTimeMillis()
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg !in noKeywords) fgPkg = pkg
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             if (cfg.tapBlock && isSettingsPkg(pkg)) tapCheck(e, pkg, cfg)
             return
@@ -163,7 +215,8 @@ class FocusService : AccessibilityService() {
     }
 
     private class Seen(val texts: StringBuilder = StringBuilder(), val title: StringBuilder = StringBuilder(),
-                       val ids: MutableList<String> = mutableListOf(), var url: String? = null, var count: Int = 0)
+                       val ids: MutableList<String> = mutableListOf(), var url: String? = null, var count: Int = 0,
+                       val nodes: MutableList<Pair<String, Boolean>> = mutableListOf())   // each text and whether it is an input box
 
     private fun collect(n: AccessibilityNodeInfo?, s: Seen, inClickable: Boolean, topLimit: Int, urlId: String?, depth: Int) {
         if (n == null || s.count > 2500 || depth > 60) return
@@ -172,7 +225,7 @@ class FocusService : AccessibilityService() {
         val t = n.text?.toString()
         val d = n.contentDescription?.toString()
         val id = n.viewIdResourceName
-        if (!t.isNullOrBlank()) s.texts.append(t).append('\n')
+        if (!t.isNullOrBlank()) { s.texts.append(t).append('\n'); s.nodes += t to n.isEditable }
         if (!d.isNullOrBlank()) s.texts.append(d).append('\n')
         if (id != null) {
             s.ids += id
@@ -195,6 +248,7 @@ class FocusService : AccessibilityService() {
         val pkg = root.packageName?.toString() ?: return
         if (pkg == packageName) return
         val cls = stateClass[pkg].orEmpty().substringAfterLast('.')
+        if (pkg !in noKeywords) fgPkg = pkg
         val sys = pkg in never
         if (sys && pkg != "android" && pkg != "com.android.systemui") return
         if (!sys && pkg in cfg.apps && !isSettingsPkg(pkg)) { note("$pkg → app BLOCK"); block("${labelOf(pkg)} abhi band hai\nFocus ke time ye app nahi khulegi", Leave.HOME); return }
@@ -241,6 +295,34 @@ class FocusService : AccessibilityService() {
         // 5) YouTube Shorts
         if ((pkg == YT && cfg.ytShorts) && s.ids.any { it.contains(":id/reel_") }) {
             note("$pkg → Shorts BLOCK"); block("Shorts band hain\nLecture dekho, Shorts nahi", Leave.BACK); return
+        }
+
+        // adult content: always blocked while Focus mode is on, in every app
+        if (pkg !in noKeywords) {
+            val a = ContentFilter.adult(all)
+            if (a != null) {
+                note("$pkg → adult “$a” BLOCK")
+                block("Ye content band hai\nAdult content Focus mode mein hamesha band hai", if (urlId != null || pkg == YT) Leave.BACK else Leave.BACK_HOME)
+                return
+            }
+        }
+
+        // girl words / girls' names in searches and AI chats, unless it is a study question
+        if (cfg.girlText) {
+            val ai = pkg in ContentFilter.AI_APPS
+            val checks = when {
+                ai -> s.nodes.map { it.first }                                     // every message in an AI chat
+                urlId != null || pkg in ContentFilter.SEARCH_APPS ->                // search boxes and the address bar
+                    s.nodes.filter { it.second }.map { it.first } + listOfNotNull(s.url)
+                else -> emptyList()
+            }
+            for (t in checks) {
+                val g = ContentFilter.girl(t, cfg.names) ?: continue
+                if (ContentFilter.looksLikeStudy(t)) continue
+                note("$pkg → “$g” (${t.take(30)}) BLOCK")
+                block("Ye search band hai\nFocus mode mein sirf padhai wale sawaal", Leave.BACK)
+                return
+            }
         }
 
         // 2) keywords
