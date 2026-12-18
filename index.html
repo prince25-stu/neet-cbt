@@ -721,10 +721,11 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 </svg>
 
 <script src="pdf.min.js"></script>
+<script src="tlock.min.js"></script>
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.34.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.35.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1067,6 +1068,9 @@ function resultRow(r){const s=r.summary||{},p=S.papers.find(x=>x.id===r.paperId)
    TIME LOCK — write something, lock it until a date; it cannot be read, changed or deleted before then.
    Kept in its own database ('be-phaedra-vault'), so "Reset app" (which deletes 'daily-test' and the dt.* keys)
    leaves it alone. Only clearing the browser's site data or uninstalling removes it.
+   The text is time-lock encrypted (drand "tlock", tlock.min.js): the key for the unlock date does not exist
+   until the drand network publishes that round's signature, so nothing — not the app, not a code change —
+   can read it early; opening needs internet once (api.drand.sh). Notes from before that only had a clock check:
    The phone's clock can be moved forward, so opening is checked against the server's clock (the Date header
    of a request to this site): the first opening needs internet once; after that it stays open offline.
    The highest time ever seen is kept too, so moving the clock back changes nothing.
@@ -1076,7 +1080,9 @@ const TL={list:[],hi:0,db:null,
     q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains('caps'))d.createObjectStore('caps',{keyPath:'id'});if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'id'})};
     q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}))},
   async tx(store,mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction(store,mode),o=fn(t.objectStore(store));t.oncomplete=()=>res(o&&o.result);t.onerror=()=>rej(t.error)})},
-  async load(){try{this.list=await this.tx('caps','readonly',s=>s.getAll())||[];const m=await this.tx('meta','readonly',s=>s.get('clock'));this.hi=Math.max(m?m.hi:0,Date.now());this.saveHi()}catch(e){console.error(e)}},
+  async load(){try{this.list=await this.tx('caps','readonly',s=>s.getAll())||[];const m=await this.tx('meta','readonly',s=>s.get('clock'));this.hi=Math.max(m?m.hi:0,Date.now());this.saveHi()}catch(e){console.error(e)}
+    // notes locked before encryption existed: encrypt them now and drop the readable text (needs no internet)
+    for(const c of this.list)if(!c.opened&&!c.enc&&c.text&&window.TLOCK){try{const e=await TLOCK.lock(c.text,c.unlockAt);c.enc=e.ct;c.round=e.round;delete c.text;await this.put(c)}catch(e){console.error(e)}}},
   put(c){upsert(this.list,c);return this.tx('caps','readwrite',s=>s.put(c))},
   del(id){this.list=this.list.filter(x=>x.id!==id);return this.tx('caps','readwrite',s=>s.delete(id))},
   saveHi(){return this.tx('meta','readwrite',s=>s.put({id:'clock',hi:this.hi})).catch(()=>{})},
@@ -1096,12 +1102,12 @@ function vaultView(){
   const card=c=>{const ready=now>=c.unlockAt;
     return c.opened?`<div class="card tl-c open click" data-act="tl-read" data-id="${c.id}"><div class="tl-i">📖</div><div class="body"><div class="ttl">${esc(c.title||'Bina naam')}</div><div class="mut xs">Likha ${esc(tlFmt(c.created))} · khula ${esc(tlFmt(c.unlockAt))}</div><div class="tl-pv">${esc(c.text.slice(0,140))}${c.text.length>140?'…':''}</div></div></div>`
       :`<div class="card tl-c ${ready?'ready click':''}" ${ready?`data-act="tl-open" data-id="${c.id}"`:''}><div class="tl-i">${ready?'🔓':'🔒'}</div><div class="body"><div class="ttl">${esc(c.title||'Bina naam')}</div>
-        <div class="mut xs">Likha ${esc(tlFmt(c.created))}</div><div class="tl-when">${ready?'<b>Khul sakta hai — tap karo</b>':`Khulega <b>${esc(tlFmt(c.unlockAt))}</b> · ${tlLeft(c.unlockAt)}`}</div></div></div>`};
+        <div class="mut xs">Likha ${esc(tlFmt(c.created))}${c.enc?' · 🔐 encrypted':''}</div><div class="tl-when">${ready?'<b>Khul sakta hai — tap karo</b>':`Khulega <b>${esc(tlFmt(c.unlockAt))}</b> · ${tlLeft(c.unlockAt)}`}</div></div></div>`};
   return `<div class="sum"><div class="sum-top"><button class="ibtn" data-act="tl-close" aria-label="Back">${ic('back')}</button><div><div class="eyebrow">Apne liye, aage ke liye</div><b style="font-size:20px">🔒 Time Lock</b></div></div>
   <div class="card tl-new"><input id="tlTitle" type="text" maxlength="80" placeholder="Naam (optional) — e.g. NEET ke baad padhna">
     <textarea id="tlText" placeholder="Yaha likho…"></textarea>
     <div class="tl-row"><label>Kab khulega? <input id="tlDate" type="date" min="${min}"></label><button class="btn pri" data-act="tl-save">${ic('lock')}Lock karo</button></div>
-    <p class="mut xs" style="margin:8px 2px 0">Lock hone ke baad us date se pehle na padh sakte ho, na badal sakte ho, na delete kar sakte ho. App ka <b>Reset</b> bhi ise nahi mitata.</p></div>
+    <p class="mut xs" style="margin:8px 2px 0">Message <b>time-lock encrypt</b> hota hai: uski chaabi us date ko hi banti hai, isliye pehle koi nahi padh sakta — app ka code badal kar bhi nahi. Na badal sakte ho, na delete; app ka <b>Reset</b> bhi nahi mitata. Naam sabko dikhega. Kholne wale din internet chahiye.</p></div>
   ${locked.length?`<h3 class="sec">Locked <span class="chip">${locked.length}</span></h3><div class="list">${locked.map(card).join('')}</div>`:''}
   ${open.length?`<h3 class="sec">Khul chuke <span class="chip">${open.length}</span></h3><div class="list">${open.map(card).join('')}</div>`:''}
   ${L.length?'':`<div class="card empty" style="margin-top:14px">${ic('lock')}<div>Abhi kuch lock nahi hai. Upar likho, date chuno aur lock karo.</div></div>`}</div>`}
@@ -1112,12 +1118,20 @@ async function tlSave(){const text=($('#tlText').value||'').trim(),title=($('#tl
   if(!text){toast('Pehle kuch likho');return}if(!d){toast('Khulne ki date chuno');return}
   const at=tlDayMs(d);if(at<=TL.now()){toast('Aage ki date chuno');return}
   const ok=await modal({title:'Lock kar dein?',body:`Ye <b>${esc(tlFmt(at))}</b> tak lock rahega (${tlLeft(at)}).<br><br>Us date se pehle ise <b>padh, badal ya delete nahi</b> kar paoge — app reset karne par bhi nahi.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'🔒 Lock karo',value:true,cls:'pri'}],dismiss:false});if(!ok)return;
-  const c={id:newId('tl'),title,text,created:Date.now(),unlockAt:at,unlockDay:d};
+  if(!window.TLOCK){toast('Encryption load nahi hua — app reload karke dekho');return}
+  let e;try{e=await TLOCK.lock(text,at)}catch(err){toast('Encrypt nahi hua: '+(err&&err.message||err));return}
+  const c={id:newId('tl'),title,enc:e.ct,round:e.round,created:Date.now(),unlockAt:at,unlockDay:d};
   try{await TL.put(c)}catch(e){toast('Save nahi hua: '+(e&&e.message||e));return}
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(_){}
   $('#tlText').value='';$('#tlTitle').value='';$('#tlDate').value='';toast('🔒 Lock ho gaya — '+tlFmt(at)+' ko khulega',3000);tlPaint()}
 async function tlOpen(id){const c=TL.list.find(x=>x.id===id);if(!c)return;if(c.opened)return tlRead(id);
   if(TL.now()<c.unlockAt){toast('Abhi lock hai — '+tlLeft(c.unlockAt));return}
+  if(c.enc){if(!window.TLOCK){toast('Encryption load nahi hua — app reload karke dekho');return}
+    if(c.round&&Date.now()<TLOCK.roundTime(c.round)){await modal({title:'Abhi time nahi aaya',body:`Iski chaabi <b>${esc(tlFmt(c.unlockAt))}</b> ko hi banegi — ${tlLeft(c.unlockAt)}.`});return}
+    busy(true,'Chaabi aa rahi hai…','drand network se',.5);let text=null,err=null;try{text=await TLOCK.unlock(c.enc)}catch(e){err=e}busy(false);
+    if(text==null){const early=/too early/i.test(err&&err.message||'');
+      await modal(early?{title:'Abhi time nahi aaya',body:`Iski chaabi <b>${esc(tlFmt(c.unlockAt))}</b> ko hi banegi. Phone ki date sahi hai na?`}:{title:'Internet chahiye',body:'Kholne ki chaabi drand network se aati hai — internet on karke dobara tap karo. Ek baar khulne ke baad ye bina internet bhi khulega.'});return}
+    c.text=text;delete c.enc;c.opened=true;c.openedAt=TL.now();await TL.put(c);tlPaint();tlRead(id);return}
   busy(true,'Date check ho rahi hai…','',.5);const t=await TL.serverNow();busy(false);
   if(t==null){await modal({title:'Internet chahiye',body:'Pehli baar kholne ke liye sahi date internet se check hoti hai (phone ki date badal kar koi pehle na khole). Internet on karke dobara tap karo — uske baad ye bina internet bhi khulega.'});return}
   if(t<c.unlockAt){await modal({title:'Abhi time nahi aaya',body:`Asli date ke hisaab se ye <b>${esc(tlFmt(c.unlockAt))}</b> ko khulega — ${tlLeft(c.unlockAt)}. (Phone ki date aage ki hui hai.)`});tlPaint();return}
