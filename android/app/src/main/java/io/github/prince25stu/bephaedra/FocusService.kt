@@ -1,0 +1,286 @@
+package io.github.prince25stu.bephaedra
+
+import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * The Focus mode blocker. It reads the screen of the app in front (the system lets an accessibility
+ * service do this) and, when something on it is blocked, leaves it and shows a full-screen notice.
+ * Nothing it reads is stored or sent anywhere; it is only compared with the rules in [FocusConfig].
+ */
+class FocusService : AccessibilityService() {
+
+    companion object {
+        @Volatile var instance: FocusService? = null
+        /** host of the page the browser in front shows (MediaWatch uses it for youtube.com) */
+        @Volatile var lastHost: String = ""
+        /** a settings page the user opened from Be Phaedra to switch something on, allowed for a while */
+        @Volatile var grace: Pair<String, Long>? = null
+
+        const val YT = "com.google.android.youtube"
+        const val YT_MUSIC = "com.google.android.apps.youtube.music"
+
+        /** browser → id of its address bar */
+        val BROWSERS = mapOf(
+            "com.android.chrome" to "url_bar", "com.chrome.beta" to "url_bar", "com.chrome.dev" to "url_bar",
+            "com.chrome.canary" to "url_bar", "com.kiwibrowser.browser" to "url_bar", "com.brave.browser" to "url_bar",
+            "com.microsoft.emmx" to "url_bar", "com.vivaldi.browser" to "url_bar", "com.yandex.browser" to "bro_omnibar_address_title_text",
+            "com.sec.android.app.sbrowser" to "location_bar_edit_text", "org.mozilla.firefox" to "mozac_browser_toolbar_url_view",
+            "org.mozilla.firefox_beta" to "mozac_browser_toolbar_url_view", "org.mozilla.focus" to "display_url",
+            "com.opera.browser" to "url_field", "com.opera.mini.native" to "url_field", "com.duckduckgo.mobile.android" to "omnibarTextInput",
+            "com.heytap.browser" to "url_bar", "com.coloros.browser" to "url_bar", "com.oplus.browser" to "url_bar",
+            "com.mi.globalbrowser" to "url", "com.android.browser" to "url", "com.UCMobile.intl" to "url", "com.uc.browser.en" to "url",
+        )
+
+        val SETTINGS_PKGS = setOf(
+            "com.android.settings", "com.samsung.accessibility", "com.samsung.android.accessibility",
+            "com.google.android.permissioncontroller", "com.android.permissioncontroller",
+            "com.miui.securitycenter", "com.coloros.safecenter", "com.oplus.safecenter", "com.coloros.securitypermission",
+            "com.oplus.securitypermission", "com.oneplus.security", "com.huawei.systemmanager", "com.vivo.permissionmanager",
+            "com.iqoo.secure", "com.samsung.android.lool", "com.android.tv.settings",
+        )
+        val INSTALLERS = setOf("com.google.android.packageinstaller", "com.android.packageinstaller", "com.samsung.android.packageinstaller")
+
+        fun accessibilityOn(c: android.content.Context): Boolean {
+            val s = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+            return s.split(':').any { it.startsWith(c.packageName + "/") }
+        }
+    }
+
+    private val h = Handler(Looper.getMainLooper())
+    private var scanJob: Runnable? = null
+    private var overlay: View? = null
+    private var lastBlockAt = 0L
+    private var lastStateClass = ""
+    private val never = mutableSetOf<String>()      // never blocked: this app, system UI, phone, home screen
+    private val noKeywords = mutableSetOf<String>() // keyboards and home screens: no keyword check (they show every app's name)
+    private val appLabel by lazy { applicationInfo.loadLabel(packageManager).toString().lowercase() }
+
+    override fun onServiceConnected() {
+        instance = this
+        refreshLists()
+    }
+
+    override fun onDestroy() {
+        if (instance === this) instance = null
+        hideOverlay()
+        super.onDestroy()
+    }
+
+    override fun onInterrupt() {}
+
+    private fun refreshLists() {
+        never.clear(); noKeywords.clear()
+        never += listOf(packageName, "com.android.systemui", "com.android.dialer", "com.google.android.dialer",
+            "com.samsung.android.dialer", "com.android.phone", "com.android.server.telecom", "com.android.emergency",
+            "com.google.android.apps.safetyhub", "android")
+        runCatching {
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            packageManager.queryIntentActivities(home, 0).forEach { never += it.activityInfo.packageName }
+        }
+        runCatching {
+            (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                .enabledInputMethodList.forEach { noKeywords += it.packageName }
+        }
+        noKeywords += never
+    }
+
+    override fun onAccessibilityEvent(e: AccessibilityEvent?) {
+        e ?: return
+        val cfg = FocusConfig.load(this)
+        if (!cfg.enabled || overlay != null) return
+        val pkg = e.packageName?.toString() ?: return
+        if (pkg == packageName) return
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            lastStateClass = e.className?.toString() ?: ""
+            if (pkg in cfg.apps && pkg !in never && pkg !in SETTINGS_PKGS) {
+                block("${labelOf(pkg)} abhi band hai", Leave.HOME)
+                return
+            }
+        }
+        // read the screen a moment after it settles (screens send many events while they draw)
+        scanJob?.let { h.removeCallbacks(it) }
+        val delay = if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) 120L else 350L
+        scanJob = Runnable { scan() }.also { h.postDelayed(it, delay) }
+    }
+
+    private class Seen(val texts: StringBuilder = StringBuilder(), val title: StringBuilder = StringBuilder(),
+                       val ids: MutableList<String> = mutableListOf(), var url: String? = null, var count: Int = 0)
+
+    private fun collect(n: AccessibilityNodeInfo?, s: Seen, inClickable: Boolean, topLimit: Int, urlId: String?, depth: Int) {
+        if (n == null || s.count > 2500 || depth > 60) return
+        s.count++
+        val click = inClickable || n.isClickable
+        val t = n.text?.toString()
+        val d = n.contentDescription?.toString()
+        val id = n.viewIdResourceName
+        if (!t.isNullOrBlank()) s.texts.append(t).append('\n')
+        if (!d.isNullOrBlank()) s.texts.append(d).append('\n')
+        if (id != null) {
+            s.ids += id
+            if (urlId != null && s.url == null && id.endsWith(":id/$urlId") && !t.isNullOrBlank()) s.url = t
+        }
+        if (!click && !t.isNullOrBlank()) {
+            val r = Rect(); n.getBoundsInScreen(r)
+            if (r.top in 0 until topLimit) s.title.append(t).append('\n')
+        }
+        for (i in 0 until n.childCount) collect(n.getChild(i), s, click, topLimit, urlId, depth + 1)
+    }
+
+    private fun scan() {
+        scanJob = null
+        val cfg = FocusConfig.load(this)
+        if (!cfg.enabled || overlay != null) return
+        val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
+        val pkg = root.packageName?.toString() ?: return
+        if (pkg == packageName || pkg in never) return
+        if (pkg in cfg.apps && pkg !in SETTINGS_PKGS) { block("${labelOf(pkg)} abhi band hai", Leave.HOME); return }
+
+        val s = Seen()
+        val topLimit = (resources.displayMetrics.heightPixels * 0.30).toInt()
+        val urlId = BROWSERS[pkg]
+        collect(root, s, false, topLimit, urlId, 0)
+        val all = s.texts.toString()
+
+        // 4) settings pages
+        if (pkg in SETTINGS_PKGS || pkg in INSTALLERS) {
+            val page = settingsPage(pkg, all.lowercase(), s.title.toString().lowercase()) ?: return
+            val g = grace
+            if (g != null && g.first == page && g.second > System.currentTimeMillis()) return
+            if (page in cfg.settingsBlocked()) block("Ye settings page Focus mode mein band hai", Leave.BACK_HOME)
+            return
+        }
+
+        // 3) websites
+        if (urlId != null) {
+            val host = s.url?.let { FocusConfig.normSite(it) }.orEmpty()
+            if (host.isNotEmpty() && host.contains('.')) lastHost = host
+            val bad = cfg.sites.firstOrNull { host == it || host.endsWith(".$it") }
+            if (bad != null) { block("$bad Focus mode mein band hai", Leave.BACK_HOME); return }
+        }
+
+        // 5) YouTube Shorts
+        if ((pkg == YT && cfg.ytShorts) && s.ids.any { it.contains(":id/reel_") }) {
+            block("YouTube Shorts band hain", Leave.BACK); return
+        }
+
+        // 2) keywords
+        if (pkg !in noKeywords) {
+            val k = firstMatch(all, cfg.keywords)
+            if (k != null) { block("“$k” wala content band hai", if (pkg == YT || urlId != null) Leave.BACK else Leave.BACK_HOME) }
+        }
+    }
+
+    /** which protected settings page is on screen, by the screen's class name and its title */
+    private fun settingsPage(pkg: String, all: String, title: String): String? {
+        val c = lastStateClass.lowercase()
+        fun t(vararg w: String) = w.any { title.contains(it) }
+        if (pkg in INSTALLERS) return if (all.contains(appLabel)) "appinfo" else null
+        if (all.contains(appLabel) && (all.contains("force stop") || all.contains("uninstall") || all.contains("जबरदस्ती बंद")
+                    || all.contains("अनइंस्टॉल"))) return "appinfo"
+        if (pkg.contains("accessibility") || c.contains("accessibility") || t("accessibility", "सुलभता", "पहुंच-योग्यता", "पहुँच")) return "accessibility"
+        if (c.contains("notificationaccess") || c.contains("notification_access") || c.contains("notificationlistener")
+            || t("notification access", "device & app notifications", "device and app notifications", "नोटिफ़िकेशन का ऐक्सेस")) return "notifaccess"
+        if (c.contains("datetime") || c.contains("date_time") || t("date & time", "date and time", "तारीख और समय", "दिनांक और समय")) return "datetime"
+        if (c.contains("development") || c.contains("developer") || t("developer options", "डेवलपर")) return "developer"
+        if (c.contains("masterclear") || c.contains("factoryreset") || c.contains("resetdashboard")
+            || t("reset options", "factory data reset", "erase all data", "back up and reset", "backup and reset", "reset phone", "रीसेट")) return "reset"
+        if (c.contains("security") || c.contains("privacy") || c.contains("deviceadmin") || c.contains("permission")
+            || pkg != "com.android.settings"
+            || t("security", "privacy", "permission manager", "device admin", "सुरक्षा", "निजता", "गोपनीयता")) return "security"
+        return null
+    }
+
+    private fun labelOf(pkg: String): String =
+        runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+
+    enum class Leave { HOME, BACK, BACK_HOME, NONE }
+
+    /** a YouTube video that isn't study material (from MediaWatch) */
+    fun blockVideo(title: String) = h.post { block("Ye video padhai ka nahi lag raha:\n“${title.take(90)}”", Leave.BACK) }
+
+    private fun block(msg: String, leave: Leave) {
+        val now = System.currentTimeMillis()
+        if (overlay != null || now - lastBlockAt < 1500) return
+        lastBlockAt = now
+        when (leave) {
+            Leave.HOME -> performGlobalAction(GLOBAL_ACTION_HOME)
+            Leave.BACK -> performGlobalAction(GLOBAL_ACTION_BACK)
+            Leave.BACK_HOME -> { performGlobalAction(GLOBAL_ACTION_BACK); h.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 250) }
+            Leave.NONE -> {}
+        }
+        h.postDelayed({ showOverlay(msg) }, 300)
+    }
+
+    private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
+
+    private fun showOverlay(msg: String) {
+        if (overlay != null) return
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(28), dp(28), dp(28))
+            setBackgroundColor(Color.parseColor("#F20B1020"))
+            isClickable = true
+        }
+        fun text(s: String, size: Float, color: String, bold: Boolean = false) = TextView(this).apply {
+            text = s; textSize = size; setTextColor(Color.parseColor(color)); gravity = Gravity.CENTER
+            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        box.addView(text("🛡️", 54f, "#FFFFFF"))
+        box.addView(text("Focus mode", 24f, "#FFFFFF", true))
+        box.addView(text(msg, 17f, "#D6DBF5"))
+        val cfg = FocusConfig.load(this)
+        if (cfg.locked()) box.addView(text("Lock: " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
+            .format(java.util.Date(cfg.lockUntil)) + " tak", 13f, "#9AA3C7"))
+        fun btn(label: String, fill: String, click: () -> Unit) = Button(this).apply {
+            text = label; isAllCaps = false; textSize = 16f; setTextColor(Color.WHITE)
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.parseColor(fill)) }
+            setPadding(dp(22), dp(12), dp(22), dp(12))
+            setOnClickListener { click() }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) }
+        }
+        box.addView(btn("📘 Be Phaedra kholo", "#4F46E5") {
+            hideOverlay()
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        })
+        box.addView(btn("Theek hai", "#33384F") { hideOverlay() })
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        )
+        if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        runCatching { wm.addView(box, lp); overlay = box }
+        h.postDelayed({ if (overlay === box) hideOverlay() }, 12000)
+    }
+
+    private fun hideOverlay() {
+        val v = overlay ?: return
+        overlay = null
+        runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) }
+        lastBlockAt = System.currentTimeMillis()
+        // look again: if the blocked thing is still in front, it is blocked again
+        h.postDelayed({ scan() }, 400)
+    }
+}

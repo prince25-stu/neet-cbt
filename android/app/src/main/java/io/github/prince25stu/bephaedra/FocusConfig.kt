@@ -1,0 +1,100 @@
+package io.github.prince25stu.bephaedra
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Focus mode settings, saved in the app (not in the web page), so clearing site data or the
+ * app's Reset does not turn the blocker off.
+ *
+ * While [lockUntil] is in the future the rules can only get stricter: nothing can be removed or
+ * switched off, and the lock can only be extended.
+ */
+data class FocusConfig(
+    val enabled: Boolean = false,
+    val apps: Set<String> = emptySet(),          // package names
+    val keywords: Set<String> = emptySet(),      // lower case
+    val sites: Set<String> = emptySet(),         // domains, lower case, no www.
+    val settings: Set<String> = emptySet(),      // ids from SETTINGS_PAGES
+    val ytStudy: Boolean = false,                // YouTube: only NEET/JEE study videos
+    val ytShorts: Boolean = false,               // YouTube: block Shorts
+    val ytAllow: Set<String> = emptySet(),       // extra words that count as study
+    val lockUntil: Long = 0L,
+) {
+    fun locked(now: Long = System.currentTimeMillis()) = enabled && lockUntil > now
+
+    /** settings pages that are blocked right now (a lock always protects the blocker itself) */
+    fun settingsBlocked(now: Long = System.currentTimeMillis()): Set<String> =
+        if (!enabled) emptySet() else if (locked(now)) settings + LOCK_PAGES else settings
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("enabled", enabled)
+        .put("apps", JSONArray(apps.sorted()))
+        .put("keywords", JSONArray(keywords.sorted()))
+        .put("sites", JSONArray(sites.sorted()))
+        .put("settings", JSONArray(settings.sorted()))
+        .put("ytStudy", ytStudy)
+        .put("ytShorts", ytShorts)
+        .put("ytAllow", JSONArray(ytAllow.sorted()))
+        .put("lockUntil", lockUntil)
+
+    /** "" if [next] may replace this config now, otherwise the reason (in Hinglish, shown to the user) */
+    fun whyNot(next: FocusConfig, now: Long = System.currentTimeMillis()): String {
+        if (next.lockUntil > now + MAX_LOCK_MS) return "Lock zyada se zyada 30 din ka ho sakta hai"
+        if (!locked(now)) return ""
+        return when {
+            !next.enabled -> "Lock laga hai: blocker band nahi ho sakta"
+            next.lockUntil < lockUntil -> "Lock laga hai: lock ka time kam nahi ho sakta"
+            !next.apps.containsAll(apps) -> "Lock laga hai: blocked apps hataye nahi ja sakte"
+            !next.keywords.containsAll(keywords) -> "Lock laga hai: keywords hataye nahi ja sakte"
+            !next.sites.containsAll(sites) -> "Lock laga hai: websites hatayi nahi ja sakti"
+            !next.settings.containsAll(settings) -> "Lock laga hai: settings pages hataye nahi ja sakte"
+            ytStudy && !next.ytStudy -> "Lock laga hai: YouTube study filter band nahi ho sakta"
+            ytShorts && !next.ytShorts -> "Lock laga hai: Shorts block band nahi ho sakta"
+            !ytAllow.containsAll(next.ytAllow) -> "Lock laga hai: naye allowed words nahi jud sakte"
+            else -> ""
+        }
+    }
+
+    companion object {
+        const val MAX_LOCK_MS = 30L * 24 * 60 * 60 * 1000
+        /** blocked whenever a lock is on, so the blocker can't be switched off or removed */
+        val LOCK_PAGES = setOf("accessibility", "appinfo", "datetime", "notifaccess")
+        val SETTINGS_PAGES = listOf("accessibility", "security", "appinfo", "notifaccess", "datetime", "developer", "reset")
+
+        private const val PREFS = "focus"
+        @Volatile private var cached: FocusConfig? = null
+
+        fun load(c: Context): FocusConfig = cached ?: run {
+            val s = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("cfg", null)
+            (s?.let { runCatching { parse(JSONObject(it)) }.getOrNull() } ?: FocusConfig()).also { cached = it }
+        }
+
+        fun save(c: Context, f: FocusConfig) {
+            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("cfg", f.toJson().toString()).commit()
+            cached = f
+        }
+
+        private fun set(o: JSONObject, k: String, norm: (String) -> String = { it.trim().lowercase() }): Set<String> {
+            val a = o.optJSONArray(k) ?: return emptySet()
+            return (0 until a.length()).map { norm(a.optString(it)) }.filter { it.isNotEmpty() }.toSet()
+        }
+
+        fun normSite(s: String): String = s.trim().lowercase()
+            .removePrefix("https://").removePrefix("http://").removePrefix("www.")
+            .substringBefore('/').substringBefore('?').substringBefore(':').trim('.')
+
+        fun parse(o: JSONObject) = FocusConfig(
+            enabled = o.optBoolean("enabled"),
+            apps = set(o, "apps") { it.trim() },
+            keywords = set(o, "keywords"),
+            sites = set(o, "sites", ::normSite),
+            settings = set(o, "settings").filter { it in SETTINGS_PAGES }.toSet(),
+            ytStudy = o.optBoolean("ytStudy"),
+            ytShorts = o.optBoolean("ytShorts"),
+            ytAllow = set(o, "ytAllow"),
+            lockUntil = o.optLong("lockUntil"),
+        )
+    }
+}
