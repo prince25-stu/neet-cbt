@@ -82,6 +82,27 @@ Main questions are shown in order. Answer a parent question **correctly** and it
 
 Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` zoom.
 
+## Backup / Restore
+
+**Backup** and **Restore** are at the bottom of every page, next to *Check for update* and *Reset app*.
+
+**Backup** saves everything on the device into one `.bpbak` file:
+- the app's data: PDFs, question images, tests, mistake notes, bookmarks with their notes, revision;
+- the Time Lock notes, still encrypted, so a backup cannot open a note early;
+- the Notes app's notebooks;
+- the settings.
+
+You can **Download** the file, or use **Drive / Share** where the browser supports it. Keep it in Google Drive, email or a pen drive.
+
+**Restore** asks for a backup file, shows what it holds, and asks for confirmation.
+- It replaces the app's and the Notes app's data on this device with the backup's.
+- Time Lock notes are only added, never removed.
+- The app then reloads.
+
+Use it to move to a new phone or to the Android (APK) version, or to recover after the browser's data is cleared.
+
+File format: one line `BEPHAEDRA-BACKUP 1 <header length>`, then a JSON header (each database's stores and records), then the raw bytes of every file and blob.
+
 ## Time Lock
 
 The **🔒 Time Lock** button at the top, next to **Notes**, opens a panel that lets you write something, pick a date **and a time** (e.g. 1 May 2027, 6:30 am; 12:00 am if left as it is), and lock it. Until that moment it cannot be read, edited or deleted. Each locked note shows the unlock date and time and the time left, which counts down while the panel is open; once it is open you can read or delete it.

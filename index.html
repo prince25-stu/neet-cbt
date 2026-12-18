@@ -725,7 +725,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.36.1',APP_DATE='2026-12-17';
+const APP_VERSION='1.37.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -989,7 +989,7 @@ function render(){
   for(const [sk,tb] of [['phy','phy'],['chem','chem'],['neet','sched']]){const b=$(`#nav [data-tab=${tb}]`);let d=b.querySelector('.dot');const show=!!activeRun(sk);if(show&&!d){d=document.createElement('i');d.className='dot';b.appendChild(d)}if(!show&&d)d.remove()}
   v.innerHTML=S.tab==='bm'?bookmarksView():S.tab==='log'?logView():S.tab==='bank'?bankView():S.tab==='sched'?schedView():subjectView(S.tab);
   const canUpd='serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!document.getElementById('pdfjs-worker');
-  v.insertAdjacentHTML('beforeend',`<div class="appfoot"><span>Be Phaedra v${APP_VERSION} · updated ${fmtDay(APP_DATE)}</span>${canUpd?`<button class="btn sm ghost" data-act="check-update">${ic('refresh')}Check for update</button>`:''}<button class="btn sm ghost" data-act="reset-app" style="color:var(--bad)">${ic('trash')}Reset app</button></div>`);
+  v.insertAdjacentHTML('beforeend',`<div class="appfoot"><span>Be Phaedra v${APP_VERSION} · updated ${fmtDay(APP_DATE)}</span>${canUpd?`<button class="btn sm ghost" data-act="check-update">${ic('refresh')}Check for update</button>`:''}<button class="btn sm ghost" data-act="bk-save">${ic('download')}Backup</button><button class="btn sm ghost" data-act="bk-restore">${ic('upload')}Restore</button><button class="btn sm ghost" data-act="reset-app" style="color:var(--bad)">${ic('trash')}Reset app</button></div>`);
   v.classList.remove('view-enter');void v.offsetWidth;v.classList.add('view-enter');
   animateRings(v);
 }
@@ -1146,6 +1146,90 @@ async function tlOpen(id){const c=TL.list.find(x=>x.id===id);if(!c)return;if(c.o
 async function tlRead(id){const c=TL.list.find(x=>x.id===id);if(!c||!c.opened)return;
   const v=await modal({title:esc(c.title||'Time Lock'),body:`<div class="mut xs" style="margin-bottom:10px">Likha ${esc(tlFmt(c.created))} · khula ${esc(tlFmtT(c.unlockAt))}</div><div class="tl-read">${esc(c.text)}</div>`,actions:[{label:`${ic('trash')}Delete`,value:'del',cls:'ghost'},{label:'Band karo',value:false,cls:'pri'}],dismiss:false});
   if(v==='del'&&await modal({title:'Delete karein?',body:'Ye hamesha ke liye mit jayega.',actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Delete',value:true,cls:'danger'}],dismiss:false})){await TL.del(id);tlPaint()}}
+
+/* =====================================================================
+   BACKUP / RESTORE — everything on this device in one file: the app (PDFs, questions, tests, notes, bookmarks,
+   revision), Time Lock (still encrypted — a backup cannot open a note early) and the Notes app's notebooks,
+   plus the settings. Format (.bpbak): a text line "BEPHAEDRA-BACKUP 1 <header bytes>", a JSON header with
+   every database's stores and records, then the raw bytes of every file/blob (PDFs, question images, ink).
+   Restore replaces the app's and Notes' data with the backup's; Time Lock notes are only ever added, never removed.
+   ===================================================================== */
+const BK_DBS=['daily-test','phaedra-notes','be-phaedra-vault'],BK_MAGIC='BEPHAEDRA-BACKUP';
+const BK_LS=k=>(k.startsWith('dt.')&&k!=='dt.theme')||k.startsWith('pn.');
+const idbReq=r=>new Promise((res,rej)=>{r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
+// opens an existing database without creating it (null when it does not exist)
+function idbOpenExisting(name){return new Promise(res=>{const r=indexedDB.open(name);
+  r.onupgradeneeded=()=>{r.transaction.abort()};r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>{}})}
+// opens (creating if needed) a database with the backup's stores; never asks for a lower version than the one here
+async function idbOpenFor(name,ver,stores){const ex=await idbOpenExisting(name);
+  if(ex){const miss=stores.some(s=>!ex.objectStoreNames.contains(s.name));ver=miss?ex.version+1:ex.version;ex.close()}
+  return new Promise((res,rej)=>{const r=indexedDB.open(name,ver);
+  r.onupgradeneeded=()=>{const d=r.result;for(const s of stores)if(!d.objectStoreNames.contains(s.name)){const os=d.createObjectStore(s.name,{keyPath:s.keyPath,autoIncrement:!!s.autoIncrement});for(const ix of s.indexes||[])os.createIndex(ix.name,ix.keyPath,{unique:!!ix.unique,multiEntry:!!ix.multiEntry})}};
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('Notes app ya app ka dusra tab khula hai — use band karke dobara try karo'))})}
+async function makeBackup(){
+  const parts=[],sizes=[];let off=0;
+  const enc=v=>{if(v==null||typeof v!=='object')return v;
+    if(v instanceof Blob){const i=parts.length;parts.push(v);sizes.push({off,size:v.size,type:v.type,name:v instanceof File?v.name:undefined,lm:v instanceof File?v.lastModified:undefined});off+=v.size;return{$$bp:'blob',i}}
+    if(v instanceof ArrayBuffer||ArrayBuffer.isView(v)){const b=new Blob([v]),i=parts.length;parts.push(b);sizes.push({off,size:b.size});off+=b.size;return{$$bp:v instanceof ArrayBuffer?'ab':v.constructor.name,i}}
+    if(v instanceof Date)return{$$bp:'date',t:v.getTime()};
+    if(v instanceof Map)return{$$bp:'map',e:[...v].map(([k,x])=>[enc(k),enc(x)])};
+    if(v instanceof Set)return{$$bp:'set',e:[...v].map(enc)};
+    if(Array.isArray(v))return v.map(enc);
+    const o={};for(const k in v)if(Object.prototype.hasOwnProperty.call(v,k))o[k]=enc(v[k]);return o};
+  const dbs=[],count={};
+  for(const name of BK_DBS){const d=await idbOpenExisting(name);if(!d)continue;
+    const stores=[];try{for(const sn of d.objectStoreNames){const t=d.transaction(sn,'readonly'),os=t.objectStore(sn);
+      const recs=await idbReq(os.getAll());count[name+'/'+sn]=recs.length;
+      stores.push({name:sn,keyPath:os.keyPath,autoIncrement:os.autoIncrement,indexes:[...os.indexNames].map(n=>{const ix=os.index(n);return{name:n,keyPath:ix.keyPath,unique:ix.unique,multiEntry:ix.multiEntry}}),
+        keys:os.keyPath==null?(await idbReq(os.getAllKeys())).map(enc):undefined,records:recs.map(enc)})}}finally{d.close()}
+    dbs.push({name,version:d.version,stores})}
+  const ls={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(BK_LS(k))ls[k]=localStorage.getItem(k)}}catch(_){}
+  const head=new TextEncoder().encode(JSON.stringify({v:1,app:'Be Phaedra',appVersion:APP_VERSION,created:Date.now(),count,dbs,ls,parts:sizes}));
+  return new Blob([`${BK_MAGIC} 1 ${String(head.length).padStart(12,'0')}\n`,head,...parts],{type:'application/octet-stream'})}
+async function readBackup(file){
+  const first=await file.slice(0,64).text(),m=/^BEPHAEDRA-BACKUP (\d+) (\d{12})\n/.exec(first);if(!m)throw new Error('Ye Be Phaedra ki backup file nahi hai');
+  const hs=m[0].length,hl=+m[2],H=JSON.parse(await file.slice(hs,hs+hl).text()),base=hs+hl;
+  const ab=new Map();for(const r of [...(function*w(v){if(v&&typeof v==='object'){if(v.$$bp&&v.$$bp!=='blob'&&v.$$bp!=='date'&&v.i!=null)yield v;for(const k in v)yield*w(v[k])}})(H.dbs)])ab.set(r.i,null);
+  for(const i of ab.keys()){const p=H.parts[i];ab.set(i,await file.slice(base+p.off,base+p.off+p.size).arrayBuffer())}
+  const dec=v=>{if(v==null||typeof v!=='object')return v;if(Array.isArray(v))return v.map(dec);
+    if(v.$$bp){const p=H.parts[v.i];switch(v.$$bp){
+      case 'blob':{const b=file.slice(base+p.off,base+p.off+p.size,p.type||'');return p.name!=null?new File([b],p.name,{type:p.type||'',lastModified:p.lm||Date.now()}):b}
+      case 'date':return new Date(v.t);case 'map':return new Map(v.e.map(([k,x])=>[dec(k),dec(x)]));case 'set':return new Set(v.e.map(dec));
+      case 'ab':return ab.get(v.i);default:{const C=globalThis[v.$$bp];return C?new C(ab.get(v.i)):ab.get(v.i)}}}
+    const o={};for(const k in v)o[k]=dec(v[k]);return o};
+  return{H,dec}}
+async function bkSave(){
+  busy(true,'Backup ban raha hai…','Sab data ek file mein',.4);let blob;
+  try{blob=await makeBackup()}catch(e){busy(false);toast('Backup nahi bana: '+(e&&e.message||e),4000);return}busy(false);
+  const name=`be-phaedra-backup-${dayStr()}.bpbak`,mb=(blob.size/1048576).toFixed(1);
+  const file=new File([blob],name,{type:'application/octet-stream'}),canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+  const how=await modal({title:'Backup taiyaar ✓',body:`<b>${esc(name)}</b> · ${mb} MB<br><br>Ise Google Drive, email ya pen drive mein sambhal kar rakho — phone/tablet kharab ho ya data mit jaye, to <b>Restore</b> se sab wapas aa jayega. Time Lock notes isme bhi encrypted rehte hain.`,
+    actions:[{label:'Cancel',value:false,cls:'ghost'},...(canShare?[{label:`${ic('upload')}Drive / Share`,value:'share',cls:''}]:[]),{label:`${ic('download')}Download`,value:'dl',cls:'pri'}],dismiss:false});
+  if(how==='share'){try{await navigator.share({files:[file],title:name});localStorage.setItem('dt.lastBackup',String(Date.now()))}catch(e){if(e&&e.name!=='AbortError')toast('Share nahi hua — Download use karo')}return}
+  if(how==='dl'){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);
+    try{localStorage.setItem('dt.lastBackup',String(Date.now()))}catch(_){}toast('Backup download ho gaya — Downloads folder dekho',3200)}}
+function bkPick(){const i=document.createElement('input');i.type='file';i.hidden=true; /* no accept filter: Android greys out files of an unknown type like .bpbak; readBackup checks the file */document.body.appendChild(i);i.onchange=()=>{const f=i.files&&i.files[0];i.remove();if(f)bkRestore(f)};i.click()}
+async function bkRestore(file){
+  let B;try{B=await readBackup(file)}catch(e){await modal({title:'Restore nahi ho sakta',body:esc(e&&e.message||String(e))});return}
+  const {H,dec}=B,c=H.count||{},n=k=>c[k]||0;
+  const ok=await modal({title:'Backup restore karein?',body:`Backup: <b>${esc(new Date(H.created).toLocaleString())}</b> (v${esc(H.appVersion||'?')})<br>
+    ${n('daily-test/papers')} PDFs · ${n('daily-test/runs')} tests · ${n('daily-test/bookmarks')} bookmarks · ${n('phaedra-notes/books')} notebooks · ${n('be-phaedra-vault/caps')} Time Lock notes<br><br>
+    Is device par abhi jo app aur Notes ka data hai, woh <b>hat jayega</b> aur backup wala aa jayega. Time Lock ke notes sirf <b>jude</b>nge — koi hatega nahi.`,
+    actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Restore karo',value:true,cls:'danger'}],dismiss:false});if(!ok)return;
+  busy(true,'Restore ho raha hai…','Data wapas aa raha hai',.5);
+  try{if(Q){clearInterval(Q.tick);Q=null}DB.close();if(TL.db){(await TL.db).close();TL.db=null}
+    for(const D of H.dbs){const d=await idbOpenFor(D.name,D.version,D.stores);
+      try{const names=D.stores.map(s=>s.name).filter(s=>d.objectStoreNames.contains(s));if(!names.length)continue;
+        await new Promise((res,rej)=>{const t=d.transaction(names,'readwrite');t.oncomplete=res;t.onerror=t.onabort=()=>rej(t.error);
+          for(const s of D.stores){if(!d.objectStoreNames.contains(s.name))continue;const os=t.objectStore(s.name),recs=s.records.map(dec),keys=s.keys&&s.keys.map(dec);
+            if(D.name==='be-phaedra-vault'){ // Time Lock: add what is missing, keep what is here (never removes a note)
+              if(s.name==='meta'){for(const r of recs){const g=os.get(r.id);g.onsuccess=()=>{const o=g.result;os.put(o&&o.hi>r.hi?o:r)}}}
+              else for(const r of recs){const g=os.get(r.id);g.onsuccess=()=>{const o=g.result;if(!o||(!o.opened&&r.opened))os.put(r)}}
+              continue}
+            os.clear();recs.forEach((r,i)=>keys?os.put(r,keys[i]):os.put(r))}})}finally{d.close()}}
+    try{for(const k of Object.keys(localStorage))if(BK_LS(k))localStorage.removeItem(k);for(const [k,v] of Object.entries(H.ls||{}))localStorage.setItem(k,v)}catch(_){}
+    busy(false);await modal({title:'Restore ho gaya ✓',body:'App ab dobara khulegi.'});location.reload()}
+  catch(e){busy(false);await modal({title:'Restore poora nahi hua',body:esc(e&&e.message||String(e))+'<br><br>App reload karke dobara try karo.'});location.reload()}}
 
 let uploadSubject='phy';
 let uploadKind='daily';
@@ -2104,8 +2188,12 @@ function neatInk(strokes,st={}){ // st remembers the writer's size between calls
    Phones (shorter side under 600 px) stay like any other app, with the status and navigation bars. */
 const isPhone=()=>Math.min(screen.width,screen.height)<600;
 const fullOn=()=>!!document.fullscreenElement||matchMedia('(display-mode: fullscreen)').matches;
-addEventListener('pointerup',()=>{const de=document.documentElement;if(isPhone()||fullOn()||!de.requestFullscreen)return;
-  de.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},true);
+// on 'click', after the page's own handlers (window, bubbling): a tap that opens a file picker uses the tap first —
+// asking for full screen uses it up, and the picker would then not open
+// …and a tap that opens a file picker never asks for full screen: the browser opens only one of the two
+let pickerTap=false;{const ic=HTMLInputElement.prototype.click;HTMLInputElement.prototype.click=function(){if(this.type==='file')pickerTap=true;return ic.call(this)}}
+addEventListener('click',e=>{const de=document.documentElement;if(pickerTap||e.target.closest&&e.target.closest('input[type=file],label')){pickerTap=false;return}if(isPhone()||fullOn()||!de.requestFullscreen)return;
+  de.requestFullscreen({navigationUI:'hide'}).catch(()=>{})});
 let INK_CLIP=null; // copied handwriting: stays while the app is open, so it can be pasted into another note too
 function openInk(onSave,opt={}){
   const el=$('#ink'),dark=document.documentElement.dataset.theme==='dark';const LS=(k,v)=>{try{const x=localStorage.getItem('dt.ink.'+k);return x==null?v:JSON.parse(x)}catch(_){return v}},SV=(k,v)=>{try{localStorage.setItem('dt.ink.'+k,JSON.stringify(v))}catch(_){}};
@@ -2734,7 +2822,7 @@ document.addEventListener('click',async e=>{
     case 'omr-steps':O.view='steps';renderOmr();$('#omr').scrollTop=0;break;
     case 'omr-set':omrSet(+t.dataset.row,+t.dataset.o);break;
     case 'omr-submit':omrSubmit();break;
-    case 'reset-app':resetApp();break;
+    case 'reset-app':resetApp();break;case 'bk-save':bkSave();break;case 'bk-restore':bkPick();break;
     case 'bank-sub':S.bankSub=t.dataset.f;render();break;
     case 'bank-star':{const p=S.papers.find(x=>x.id===id);if(!p)break;p.starred=!p.starred;save('papers',p);render();toast(p.starred?'Starred ⭐':'Unstarred');break}
     case 'bm-practice':startBookmarks();break;
