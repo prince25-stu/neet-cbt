@@ -725,7 +725,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.38.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.38.1',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1029,7 +1029,7 @@ function subjectView(sk){
     <div class="card stat"><div class="k">${ic('trophy')}Tests done</div><b class="num">${done.length}</b></div>
     <div class="card stat"><div class="k">${ic('target')}Avg accuracy</div><b class="num">${avg==null?'–':avg+'%'}</b></div>
   </div>
-  ${chapters.length?`<h3 class="sec">Chapterwise Practice <span class="chip">${chapters.length}</span></h3><div class="list">${chapters.map(p=>paperRow(p,act,best.get(p.id))).join('')}</div>`:''}
+  ${(()=>{const pend=builtinStatusHtml(sk);return chapters.length||pend?`<h3 class="sec">Chapterwise Practice <span class="chip">${chapters.length}</span></h3><div class="list">${chapters.map(p=>paperRow(p,act,best.get(p.id))).join('')}${pend}</div>`:''})()}
   <h3 class="sec">Daily PDFs <span class="chip">${papers.length}</span>${papers.length?'<span class="sp"></span><button class="btn sm ghost" data-act="upload">'+ic('upload')+'Upload PDF</button>':''}</h3>
   <div class="list">${papers.length?papers.map(p=>paperRow(p,act,best.get(p.id))).join(''):`<div class="card empty">${ic('file')}<div>No PDFs yet. Upload today's ${sub.short} paper to begin.</div></div>`}</div>
   ${recent.length?`<h3 class="sec">Recent results</h3><div class="list">${recent.slice(0,12).map(resultRow).join('')}</div>`:''}`;
@@ -1241,6 +1241,12 @@ const BUILTINS=[{id:'builtin-sbc',name:'Some Basic Concepts of Chemistry',subjec
 // built-ins taken out of the app: removed from every device like a deleted PDF (past results and bookmarks stay)
 const RETIRED_BUILTINS=['builtin-mole'];
 let builtinBusy=false;
+// what the built-in chapters are doing, shown in Chapterwise Practice: {id:{msg, err}} — a failure is not silent
+const BI_STATE={};
+function biNote(id,msg,err){BI_STATE[id]={msg,err:!!err};if(!$('#verify')||$('#verify').hidden){const el=document.getElementById('bi-'+id);if(el&&!err)el.querySelector('.bim').textContent=msg;else render()}}
+function builtinStatusHtml(sk){return BUILTINS.filter(b=>b.subject===sk&&!S.papers.some(p=>p.id===b.id)).map(b=>{const st=BI_STATE[b.id]||{msg:'Taiyaar ho rahi hai…'};
+  return `<div class="card li" id="bi-${b.id}"><div class="dt" style="font-size:22px">${st.err?'⚠️':'⏳'}</div><div class="body"><div class="ttl">${esc(b.name)}</div><div class="mut sm bim" style="margin-top:4px">${esc(st.msg)}</div>
+    ${st.err?`<button class="btn sm" data-act="bi-retry" style="margin-top:8px">${ic('refresh')}Dobara try karo</button>`:''}</div></div>`}).join('')}
 const builtinDl=p=>p.builtin&&(BUILTINS.find(b=>b.id===p.id)||{}).download;
 async function downloadBuiltin(id){const b=BUILTINS.find(x=>x.id===id);if(!b||!b.download)return;
   try{const r=await fetch(b.download);if(!r.ok)throw 0;downloadBlob(await r.blob(),b.name+' - Questions.pdf');toast('Downloading '+b.name+' PDF…')}
@@ -1254,15 +1260,19 @@ async function ensureBuiltins(){
       if(!$('#verify')||$('#verify').hidden)render()}
     for(const b of BUILTINS){const ex=S.papers.find(p=>p.id===b.id);
     if(ex){if(ex.kind!==b.kind){ex.kind=b.kind;await save('papers',ex);render()}continue}
-    let blob;try{const r=await fetch(b.file);if(!r.ok)continue;blob=await r.blob()}catch(e){continue}
+    biNote(b.id,'PDF aa rahi hai…');
+    let blob;try{const r=await fetch(b.file);if(!r.ok){biNote(b.id,`PDF nahi mili (HTTP ${r.status}) — internet on karke dobara try karo`,1);continue}blob=await r.blob()}
+    catch(e){biNote(b.id,'PDF download nahi hui — internet on karke dobara try karo ('+(e&&e.message||e)+')',1);continue}
     const file=new File([blob],b.name+'.pdf',{type:'application/pdf'});
-    const res=await parsePdf(file,()=>{});if(!res.questions.length)continue;
+    let res;try{res=await parsePdf(file,(pg,n,f)=>biNote(b.id,`Questions nikal rahe hain… page ${pg} / ${n} · ${f} questions`))}
+    catch(e){console.error(e);biNote(b.id,'PDF padhne mein dikkat: '+(e&&e.message||e),1);continue}
+    if(!res.questions.length){biNote(b.id,'Is PDF mein questions nahi mile',1);continue}
     const p={id:b.id,builtin:true,kind:b.kind,starred:false,subject:b.subject,date:dayStr(),name:b.name,created:Date.now(),pages:res.pages,questions:sortQs(res.questions),fileId:'f-'+b.id};
     if(S.papers.some(x=>x.id===b.id))continue;
     await save('files',{id:p.fileId,paperId:p.id,name:file.name,blob:file,date:p.date,added:Date.now()});
-    await save('papers',p);upsert(S.papers,p);
+    await save('papers',p);upsert(S.papers,p);delete BI_STATE[b.id];
     if(!$('#verify')||$('#verify').hidden)render();toast(`📘 ${b.name} added to ${SUBJ[b.subject].short}`)}}
-  catch(e){console.error(e)}finally{builtinBusy=false}
+  catch(e){console.error(e);for(const b of BUILTINS)if(!S.papers.some(p=>p.id===b.id))biNote(b.id,'Dikkat: '+(e&&e.message||e),1)}finally{builtinBusy=false}
 }
 async function handleFile(file){
   if(!file)return;
@@ -2822,7 +2832,7 @@ document.addEventListener('click',async e=>{
     case 'omr-steps':O.view='steps';renderOmr();$('#omr').scrollTop=0;break;
     case 'omr-set':omrSet(+t.dataset.row,+t.dataset.o);break;
     case 'omr-submit':omrSubmit();break;
-    case 'reset-app':resetApp();break;case 'bk-save':bkSave();break;case 'bk-restore':bkPick();break;
+    case 'reset-app':resetApp();break;case 'bi-retry':for(const k in BI_STATE)delete BI_STATE[k];render();ensureBuiltins();break;case 'bk-save':bkSave();break;case 'bk-restore':bkPick();break;
     case 'bank-sub':S.bankSub=t.dataset.f;render();break;
     case 'bank-star':{const p=S.papers.find(x=>x.id===id);if(!p)break;p.starred=!p.starred;save('papers',p);render();toast(p.starred?'Starred ⭐':'Unstarred');break}
     case 'bm-practice':startBookmarks();break;
