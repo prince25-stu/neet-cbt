@@ -1,0 +1,40 @@
+# Builds the Android app (android/) and publishes it as the "android" release:
+#   https://github.com/prince25-stu/neet-cbt/releases/latest/download/be-phaedra.apk
+# Runs when the Android code changes on main, or by hand (Actions → Android APK → Run workflow).
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Build APK
+        working-directory: android
+        env:
+          BP_VERSION_CODE: ${{ github.run_number }}0
+          BP_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../be-phaedra.apk
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android --yes --cleanup-tag || true
+          gh release create android be-phaedra.apk --title "Be Phaedra Android app (1.0.${{ github.run_number }})" --latest \
+            --notes "Install: download be-phaedra.apk on the phone/tablet, open it and allow installing from this source. It opens the hosted app, so app updates arrive by themselves; a new APK is needed only when the Android part changes."

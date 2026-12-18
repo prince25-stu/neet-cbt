@@ -1,0 +1,49 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+// The app's signing key lives in the repository (signing/bephaedra.jks) on purpose: every build — here, in a
+// cloud session or on GitHub — is signed the same way, so a new APK always installs over the old one.
+// The repository is public, so anyone could sign an APK with it: only install Be Phaedra APKs from this
+// repository's Releases page.
+android {
+    namespace = "io.github.prince25stu.bephaedra"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "io.github.prince25stu.bephaedra"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = (System.getenv("BP_VERSION_CODE") ?: "1").toInt()
+        versionName = System.getenv("BP_VERSION_NAME") ?: "1.0"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file("signing/bephaedra.jks")
+            storePassword = "bephaedra-public"
+            keyAlias = "bephaedra"
+            keyPassword = "bephaedra-public"
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { buildConfig = true }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.webkit:webkit:1.12.1")
+}

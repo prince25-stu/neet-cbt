@@ -82,6 +82,23 @@ Main questions are shown in order. Answer a parent question **correctly** and it
 
 Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` zoom.
 
+## Android app (APK)
+
+`android/` is a small native Android app: a WebView that opens the hosted app (`https://prince25-stu.github.io/neet-cbt/`).
+- **Updates:** changes to the site reach the app by themselves. The site's service worker keeps it working offline.
+- **What the app adds** (`android/app/src/main/assets/shim.js` and the `BPApp` bridge), the things a page cannot do there on its own:
+  - saving files to **Downloads**;
+  - sharing files to **Drive** and other apps;
+  - picking PDFs and photos, including the camera for OMR;
+  - full screen on tablets, with the status and navigation bars kept on phones;
+  - the portrait lock for notes;
+  - the back button closing an open dialog.
+- **Download:** **📱 Android app** in the footer, or [the latest release](https://github.com/prince25-stu/neet-cbt/releases/latest/download/be-phaedra.apk).
+- **Install:** open the downloaded APK and allow installing from that source.
+- **Your data:** the app's data is separate from the browser's. Move it with **Backup** in the browser and **Restore** in the app.
+- **Build:** the APK is built by `.github/workflows/android.yml` when `android/` changes on `main`, or with `cd android && ./gradlew assembleRelease` (Android SDK 35, JDK 17+).
+- **Signing:** it is signed with `android/signing/bephaedra.jks`, which is kept in the repository on purpose so every build installs over the last. The repository is public, so only install Be Phaedra APKs from this repository's Releases.
+
 ## Backup / Restore
 
 **Backup** and **Restore** are at the bottom of every page, next to *Check for update* and *Reset app*.
