@@ -31,7 +31,17 @@ class MediaWatch : NotificationListenerService() {
 
     private val sessions = MediaSessionManager.OnActiveSessionsChangedListener { list -> update(list ?: emptyList()) }
 
+    /** the blocker being switched off in Settings is noticed here (this service keeps running) */
+    private val accWatch = object : android.database.ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) { Keeper.ensure(this@MediaWatch) }
+    }
+
     override fun onListenerConnected() {
+        runCatching {
+            contentResolver.registerContentObserver(android.provider.Settings.Secure.getUriFor(android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, accWatch)
+            contentResolver.registerContentObserver(android.provider.Settings.Secure.getUriFor(android.provider.Settings.Secure.ACCESSIBILITY_ENABLED), false, accWatch)
+        }
+        Keeper.ensure(this)
         val m = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         msm = m
         val me = ComponentName(this, MediaWatch::class.java)
@@ -63,6 +73,7 @@ class MediaWatch : NotificationListenerService() {
     }
 
     override fun onListenerDisconnected() {
+        runCatching { contentResolver.unregisterContentObserver(accWatch) }
         runCatching { msm?.removeOnActiveSessionsChangedListener(sessions) }
         watched.values.forEach { (c, cb) -> runCatching { c.unregisterCallback(cb) } }
         watched.clear()

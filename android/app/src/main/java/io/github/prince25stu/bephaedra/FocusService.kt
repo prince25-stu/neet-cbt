@@ -104,6 +104,9 @@ class FocusService : AccessibilityService() {
     override fun onDestroy() {
         if (instance === this) instance = null
         hideOverlay()
+        // switched off in Settings: switch it back on (only with the one-time computer permission)
+        val app = applicationContext
+        Handler(Looper.getMainLooper()).postDelayed({ Keeper.ensure(app) }, 400)
         super.onDestroy()
     }
 

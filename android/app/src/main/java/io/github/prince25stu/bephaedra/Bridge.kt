@@ -118,6 +118,7 @@ class Bridge(private val a: MainActivity) {
             .put("locked", c.locked())
             .put("svc", FocusService.instance != null)
             .put("admin", AdminReceiver.on(a))
+            .put("secure", Keeper.canWrite(a))
             .put("dbg", FocusService.debug)
             .put("now", System.currentTimeMillis())
             .put("pages", org.json.JSONArray(FocusConfig.SETTINGS_PAGES))

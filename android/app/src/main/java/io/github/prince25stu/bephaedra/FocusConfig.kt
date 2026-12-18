@@ -69,13 +69,30 @@ data class FocusConfig(
         private const val PREFS = "focus"
         @Volatile private var cached: FocusConfig? = null
 
+        /**
+         * Settings live in device-protected storage, so the blocker can read them right after a restart,
+         * before the phone is unlocked (direct boot). Older versions kept them in normal storage: moved once.
+         */
+        private fun prefs(c: Context): android.content.SharedPreferences {
+            val dp = c.createDeviceProtectedStorageContext()
+            val p = dp.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (!p.contains("cfg") && androidx.core.os.UserManagerCompat.isUserUnlocked(c)) {
+                runCatching { dp.moveSharedPreferencesFrom(c, PREFS) }
+                return dp.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            }
+            return p
+        }
+
         fun load(c: Context): FocusConfig = cached ?: run {
-            val s = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("cfg", null)
-            (s?.let { runCatching { parse(JSONObject(it)) }.getOrNull() } ?: FocusConfig()).also { cached = it }
+            val s = prefs(c).getString("cfg", null)
+            val f = s?.let { runCatching { parse(JSONObject(it)) }.getOrNull() }
+            // before the first unlock an old install's settings may not be moved yet: don't remember "nothing"
+            if (f != null || androidx.core.os.UserManagerCompat.isUserUnlocked(c)) cached = f ?: FocusConfig()
+            f ?: FocusConfig()
         }
 
         fun save(c: Context, f: FocusConfig) {
-            c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("cfg", f.toJson().toString()).commit()
+            prefs(c).edit().putString("cfg", f.toJson().toString()).commit()
             cached = f
         }
 
