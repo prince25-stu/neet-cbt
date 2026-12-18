@@ -138,7 +138,7 @@ class FocusService : AccessibilityService() {
             e.className?.toString()?.let { if (!it.startsWith("android.widget.") && !it.startsWith("android.view.")) stateClass[pkg] = it }
             if (pkg in cfg.apps && pkg !in never && !isSettingsPkg(pkg)) {
                 note("$pkg → app BLOCK")
-                block("${labelOf(pkg)} abhi band hai", Leave.HOME)
+                block("${labelOf(pkg)} abhi band hai\nFocus ke time ye app nahi khulegi", Leave.HOME)
                 return
             }
         }
@@ -190,7 +190,7 @@ class FocusService : AccessibilityService() {
         val cls = stateClass[pkg].orEmpty().substringAfterLast('.')
         val sys = pkg in never
         if (sys && pkg != "android" && pkg != "com.android.systemui") return
-        if (!sys && pkg in cfg.apps && !isSettingsPkg(pkg)) { note("$pkg → app BLOCK"); block("${labelOf(pkg)} abhi band hai", Leave.HOME); return }
+        if (!sys && pkg in cfg.apps && !isSettingsPkg(pkg)) { note("$pkg → app BLOCK"); block("${labelOf(pkg)} abhi band hai\nFocus ke time ye app nahi khulegi", Leave.HOME); return }
 
         val s = Seen()
         val topLimit = (resources.displayMetrics.heightPixels * 0.30).toInt()
@@ -205,7 +205,7 @@ class FocusService : AccessibilityService() {
         val mentionsUs = low.contains(focusLabel)
         if (sys) {
             if (mentionsUs && "accessibility" in cfg.settingsBlocked() && graceOk("accessibility")) {
-                note("$pkg (system) · Be Phaedra Focus dikha → BLOCK"); block("Ye setting Focus mode mein band hai", Leave.BACK)
+                note("$pkg (system) · Be Phaedra Focus dikha → BLOCK"); block("Ye setting band hai\nFocus mode ko band karne wali settings nahi khulengi", Leave.BACK)
             }
             return
         }
@@ -219,7 +219,7 @@ class FocusService : AccessibilityService() {
             note("$pkg · $cls · page: ${pages.joinToString(",").ifEmpty { "-" }}" +
                 (if (graced) " (2 min chhoot)" else if (blocked) " → BLOCK" else if (pages.isNotEmpty()) " (tick nahi)" else "") +
                 " · title: " + title.replace('\n', ' ').take(50))
-            if (blocked) block("Ye settings page Focus mode mein band hai", Leave.BACK_HOME)
+            if (blocked) block("Ye settings page band hai\nFocus mode ke time ye setting nahi khulegi", Leave.BACK_HOME)
             if (isSettingsPkg(pkg) || pkg in INSTALLERS || blocked) return
         }
 
@@ -228,12 +228,12 @@ class FocusService : AccessibilityService() {
             val host = s.url?.let { FocusConfig.normSite(it) }.orEmpty()
             if (host.isNotEmpty() && host.contains('.')) lastHost = host
             val bad = cfg.sites.firstOrNull { host == it || host.endsWith(".$it") }
-            if (bad != null) { note("$pkg · $host → site BLOCK"); block("$bad Focus mode mein band hai", Leave.BACK_HOME); return }
+            if (bad != null) { note("$pkg · $host → site BLOCK"); block("$bad band hai\nYe website Focus mode mein nahi khulegi", Leave.BACK_HOME); return }
         }
 
         // 5) YouTube Shorts
         if ((pkg == YT && cfg.ytShorts) && s.ids.any { it.contains(":id/reel_") }) {
-            note("$pkg → Shorts BLOCK"); block("YouTube Shorts band hain", Leave.BACK); return
+            note("$pkg → Shorts BLOCK"); block("Shorts band hain\nLecture dekho, Shorts nahi", Leave.BACK); return
         }
 
         // 2) keywords
@@ -241,7 +241,7 @@ class FocusService : AccessibilityService() {
             val k = firstMatch(all, cfg.keywords)
             if (k != null) {
                 note("$pkg → keyword “$k” BLOCK")
-                block("“$k” wala content band hai", if (pkg == YT || urlId != null) Leave.BACK else Leave.BACK_HOME)
+                block("Ye content band hai\n“$k” Focus mode mein blocked word hai", if (pkg == YT || urlId != null) Leave.BACK else Leave.BACK_HOME)
                 return
             }
         }
@@ -274,12 +274,12 @@ class FocusService : AccessibilityService() {
             val low = s.texts.toString().lowercase()
             if (acc && low.contains(focusLabel)) {
                 note("$p · \"Be Phaedra Focus\" dikha → BLOCK")
-                block("Ye setting Focus mode mein band hai", Leave.BACK)
+                block("Ye setting band hai\nFocus mode ko band karne wali settings nahi khulengi", Leave.BACK)
                 return true
             }
             if (uni && low.contains(appLabel) && UNINSTALL.any { low.contains(it) }) {
                 note("$p · Be Phaedra uninstall dikha → BLOCK")
-                block("Be Phaedra uninstall nahi ho sakta (Focus mode)", Leave.BACK)
+                block("Be Phaedra uninstall nahi hoga\nFocus mode ke time app hatayi nahi ja sakti", Leave.BACK)
                 return true
             }
         }
@@ -342,7 +342,7 @@ class FocusService : AccessibilityService() {
     enum class Leave { HOME, BACK, BACK_HOME, NONE }
 
     /** a YouTube video that isn't study material (from MediaWatch) */
-    fun blockVideo(title: String) = h.post { block("Ye video padhai ka nahi lag raha:\n“${title.take(90)}”", Leave.BACK) }
+    fun blockVideo(title: String) = h.post { block("Ye video padhai ka nahi lagta\n“${title.take(90)}”", Leave.BACK) }
 
     private fun block(msg: String, leave: Leave) {
         val now = System.currentTimeMillis()
@@ -359,39 +359,133 @@ class FocusService : AccessibilityService() {
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
+    private val QUOTES = listOf(
+        "Abhi ka ek ghanta, exam ke din ek mark banega.",
+        "Reels kal bhi rahengi. Aaj ka din dobara nahi aayega.",
+        "Doctor ka sapna scroll karte karte poora nahi hota.",
+        "Bas ek chapter aur. Ek PYQ set aur.",
+        "Discipline wahi hai jo mann na hone par bhi ho.",
+        "Jo aaj chhoda, wo kal double hokar aayega.",
+        "Phone baad mein. Rank pehle.",
+        "720 ek din mein nahi, roz ke focus se banta hai.",
+        "Thak gaye ho to rest karo, distract mat ho.",
+        "Aaj ki mehnat, kal ka white coat.",
+    )
+
+    private fun leftText(ms: Long): String {
+        val s = ((ms - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
+        val d = s / 86400; val h = s % 86400 / 3600; val m = s % 3600 / 60
+        return when { d >= 1 -> "$d din ${if (h > 0) "$h ghante " else ""}baaki"; h >= 1 -> "$h ghante $m min baaki"; else -> "${m.coerceAtLeast(1)} min baaki" }
+    }
+
+    /** the full-screen "blocked" notice. [msg]: first line = heading, the rest = detail */
     private fun showOverlay(msg: String) {
         if (overlay != null) return
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(28), dp(28), dp(28), dp(28))
-            setBackgroundColor(Color.parseColor("#F20B1020"))
+        val heading = msg.substringBefore('\n')
+        val detail = msg.substringAfter('\n', "").trim()
+        val cfg = FocusConfig.load(this)
+        val showMs = 12000L
+
+        fun round(color: Int, r: Int, stroke: Int = 0, strokeColor: Int = 0) = GradientDrawable().apply {
+            setColor(color); cornerRadius = dp(r).toFloat(); if (stroke > 0) setStroke(dp(stroke), strokeColor)
+        }
+        fun text(s: CharSequence, size: Float, color: Int, bold: Boolean = false, italic: Boolean = false) = TextView(this).apply {
+            text = s; textSize = size; setTextColor(color); gravity = Gravity.CENTER
+            setTypeface(android.graphics.Typeface.create("sans-serif" + if (bold) "-medium" else "", when {
+                bold && italic -> android.graphics.Typeface.BOLD_ITALIC; bold -> android.graphics.Typeface.BOLD
+                italic -> android.graphics.Typeface.ITALIC; else -> android.graphics.Typeface.NORMAL }))
+            setLineSpacing(0f, 1.15f)
+        }
+        fun lp(w: Int = LinearLayout.LayoutParams.MATCH_PARENT, top: Int = 0) =
+            LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
+
+        val root = android.widget.FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#0B1024"), Color.parseColor("#1B1846"), Color.parseColor("#0E2A2A")))
             isClickable = true
         }
-        fun text(s: String, size: Float, color: String, bold: Boolean = false) = TextView(this).apply {
-            text = s; textSize = size; setTextColor(Color.parseColor(color)); gravity = Gravity.CENTER
-            if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setPadding(0, dp(6), 0, dp(6))
+        // soft glow behind the shield
+        val glow = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL; gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = dp(170).toFloat()
+                colors = intArrayOf(Color.parseColor("#5522C55E"), Color.TRANSPARENT)
+            }
         }
-        box.addView(text("🛡️", 54f, "#FFFFFF"))
-        box.addView(text("Focus mode", 24f, "#FFFFFF", true))
-        box.addView(text(msg, 17f, "#D6DBF5"))
-        val cfg = FocusConfig.load(this)
-        if (cfg.locked()) box.addView(text("Lock: " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)
-            .format(java.util.Date(cfg.lockUntil)) + " tak", 13f, "#9AA3C7"))
-        fun btn(label: String, fill: String, click: () -> Unit) = Button(this).apply {
-            text = label; isAllCaps = false; textSize = 16f; setTextColor(Color.WHITE)
-            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.parseColor(fill)) }
-            setPadding(dp(22), dp(12), dp(22), dp(12))
+        root.addView(glow, android.widget.FrameLayout.LayoutParams(dp(340), dp(340), Gravity.CENTER_HORIZONTAL or Gravity.TOP)
+            .apply { topMargin = (resources.displayMetrics.heightPixels * 0.06).toInt() })
+
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(26), dp(24), dp(26), dp(24))
+        }
+        // shield badge
+        val badge = android.widget.FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Color.parseColor("#34D399"), Color.parseColor("#059669")))
+                .apply { shape = GradientDrawable.OVAL; setStroke(dp(4), Color.parseColor("#3334D399")) }
+            elevation = dp(10).toFloat()
+        }
+        badge.addView(text("🛡️", 42f, Color.WHITE), android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        col.addView(badge, LinearLayout.LayoutParams(dp(104), dp(104)))
+
+        col.addView(text("FOCUS MODE", 12.5f, Color.parseColor("#86EFAC"), bold = true).apply { letterSpacing = 0.28f }, lp(top = 22))
+        col.addView(text(heading, 25f, Color.WHITE, bold = true), lp(top = 8))
+        if (detail.isNotEmpty()) col.addView(text(detail, 15f, Color.parseColor("#C7D2FE")).apply { maxLines = 3 }, lp(top = 8))
+
+        // quote card
+        val quote = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = round(Color.parseColor("#14FFFFFF"), 20, 1, Color.parseColor("#26FFFFFF"))
+            setPadding(dp(20), dp(18), dp(20), dp(16))
+        }
+        quote.addView(text("“", 34f, Color.parseColor("#818CF8"), bold = true).apply { setLineSpacing(0f, 0.6f) }, lp())
+        quote.addView(text(QUOTES.random(), 17f, Color.parseColor("#EEF2FF"), italic = true), lp())
+        quote.addView(text("— Be Phaedra", 12.5f, Color.parseColor("#A5B4FC")), lp(top = 8))
+        col.addView(quote, lp(top = 26))
+
+        // status chip
+        val chip = if (cfg.locked()) "🔒  " + java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault())
+            .format(java.util.Date(cfg.lockUntil)) + " tak · " + leftText(cfg.lockUntil) else "🟢  Focus mode chal raha hai"
+        col.addView(text(chip, 13f, Color.parseColor("#E5E7EB"), bold = true).apply {
+            background = round(Color.parseColor("#1F000000"), 99, 1, Color.parseColor("#22FFFFFF"))
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }, lp(LinearLayout.LayoutParams.WRAP_CONTENT, 18))
+
+        fun button(label: String, primary: Boolean, click: () -> Unit) = TextView(this).apply {
+            text = label; textSize = 16.5f; gravity = Gravity.CENTER
+            setTextColor(if (primary) Color.WHITE else Color.parseColor("#C7D2FE"))
+            setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD))
+            background = if (primary) GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#6366F1"), Color.parseColor("#7C3AED"))).apply { cornerRadius = dp(18).toFloat() }
+            else round(Color.TRANSPARENT, 18, 1, Color.parseColor("#4DA5B4FC"))
+            if (primary) elevation = dp(6).toFloat()
+            setPadding(dp(18), dp(15), dp(18), dp(15))
+            isClickable = true
             setOnClickListener { click() }
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) }
         }
-        box.addView(btn("📘 Be Phaedra kholo", "#4F46E5") {
+        col.addView(button("📘  Padhai par wapas", true) {
             hideOverlay()
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-        })
-        box.addView(btn("Theek hai", "#33384F") { hideOverlay() })
+        }, lp(top = 26))
+        col.addView(button("Theek hai", false) { hideOverlay() }, lp(top = 10))
+
+        // closes by itself: a thin bar shows the time left
+        val track = android.widget.FrameLayout(this).apply { background = round(Color.parseColor("#1AFFFFFF"), 99) }
+        val bar = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.parseColor("#34D399"), Color.parseColor("#818CF8")))
+                .apply { cornerRadius = dp(99).toFloat() }
+            pivotX = 0f
+        }
+        track.addView(bar, android.widget.FrameLayout.LayoutParams(-1, -1))
+        col.addView(track, LinearLayout.LayoutParams(dp(120), dp(4)).apply { topMargin = dp(22) })
+
+        val scroll = android.widget.ScrollView(this).apply { isFillViewport = true; addView(col, -1, -2) }
+        (col.layoutParams as? android.widget.FrameLayout.LayoutParams)?.gravity = Gravity.CENTER
+        col.minimumHeight = resources.displayMetrics.heightPixels
+        col.gravity = Gravity.CENTER
+        root.addView(scroll, android.widget.FrameLayout.LayoutParams(-1, -1))
+
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -399,13 +493,28 @@ class FocusService : AccessibilityService() {
             PixelFormat.TRANSLUCENT,
         )
         if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        runCatching { wm.addView(box, lp); overlay = box }
-        h.postDelayed({ if (overlay === box) hideOverlay() }, 12000)
+        runCatching { wm.addView(root, lp); overlay = root } .onFailure { return }
+
+        // entrance: fade in, badge pops, content rises
+        root.alpha = 0f
+        root.animate().alpha(1f).setDuration(220).start()
+        badge.scaleX = 0.6f; badge.scaleY = 0.6f
+        badge.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
+        for (k in 1 until col.childCount) {
+            val v = col.getChildAt(k)
+            v.alpha = 0f; v.translationY = dp(14).toFloat()
+            v.animate().alpha(1f).translationY(0f).setStartDelay(80L + k * 45L).setDuration(320)
+                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        }
+        bar.scaleX = 1f
+        bar.animate().scaleX(0f).setDuration(showMs).setInterpolator(android.view.animation.LinearInterpolator()).start()
+        h.postDelayed({ if (overlay === root) hideOverlay() }, showMs)
     }
 
     private fun hideOverlay() {
         val v = overlay ?: return
         overlay = null
+        v.animate().cancel()
         runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) }
         lastBlockAt = System.currentTimeMillis()
         // look again: if the blocked thing is still in front, it is blocked again
