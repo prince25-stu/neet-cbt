@@ -56,6 +56,8 @@ class FocusService : AccessibilityService() {
             "com.oplus.securitypermission", "com.oneplus.security", "com.huawei.systemmanager", "com.vivo.permissionmanager",
             "com.iqoo.secure", "com.samsung.android.lool", "com.android.tv.settings",
         )
+        val PHONE = setOf("com.android.dialer", "com.google.android.dialer", "com.samsung.android.dialer", "com.android.phone",
+            "com.android.server.telecom", "com.android.emergency")
         val INSTALLERS = setOf("com.google.android.packageinstaller", "com.android.packageinstaller", "com.samsung.android.packageinstaller")
 
         /** Settings and the phone maker's security / permission apps (where the protected pages live) */
@@ -143,7 +145,7 @@ class FocusService : AccessibilityService() {
         // read the screen a moment after it settles (screens send many events while they draw)
         // Settings and the permission screens are checked almost at once (a protected page or a "Remove access"
         // card must not stay long enough to be tapped); other apps once the screen settles
-        if (isSettingsPkg(pkg) || pkg in INSTALLERS) {
+        if (isSettingsPkg(pkg) || pkg in INSTALLERS || pkg in never) {
             if (scanJob != null) return
             scanJob = Runnable { scan() }.also { h.postDelayed(it, 30) }
             return
@@ -181,6 +183,7 @@ class FocusService : AccessibilityService() {
         val cfg = FocusConfig.load(this)
         if (!cfg.enabled) { note("Focus mode OFF hai"); return }
         if (overlay != null) return
+        if (guard(cfg)) return
         val root = pickRoot() ?: run { note("screen padh nahi paya (window nahi mili)"); return }
         val pkg = root.packageName?.toString() ?: return
         if (pkg == packageName) return
@@ -243,6 +246,43 @@ class FocusService : AccessibilityService() {
             }
         }
         note("$pkg · $cls · theek")
+    }
+
+    private val UNINSTALL = listOf("uninstall", "अनइंस्टॉल", "un-install", "remove app", "delete app")
+
+    /**
+     * Looks at every window on screen (home screen, system popups and dialogs included, not only the app in
+     * front) for the two ways to switch the blocker off: a screen naming "Be Phaedra Focus" (Android's
+     * "Remove access" card, the accessibility pages) and an uninstall offer for Be Phaedra (the home screen's
+     * long-press menu, the uninstall dialog). Returns true when it blocked.
+     */
+    private fun guard(cfg: FocusConfig): Boolean {
+        val on = cfg.settingsBlocked()
+        val acc = "accessibility" in on && graceOk("accessibility")
+        val uni = "appinfo" in on && graceOk("appinfo")
+        if (!acc && !uni) return false
+        val ws = runCatching { windows }.getOrNull().orEmpty()
+        for (w in ws) {
+            if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY ||
+                w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
+            val r = runCatching { w.root }.getOrNull() ?: continue
+            val p = r.packageName?.toString() ?: continue
+            if (p == packageName || p in PHONE) continue
+            val s = Seen()
+            collect(r, s, false, 0, null, 0)
+            val low = s.texts.toString().lowercase()
+            if (acc && low.contains(focusLabel)) {
+                note("$p · \"Be Phaedra Focus\" dikha → BLOCK")
+                block("Ye setting Focus mode mein band hai", Leave.BACK)
+                return true
+            }
+            if (uni && low.contains(appLabel) && UNINSTALL.any { low.contains(it) }) {
+                note("$p · Be Phaedra uninstall dikha → BLOCK")
+                block("Be Phaedra uninstall nahi ho sakta (Focus mode)", Leave.BACK)
+                return true
+            }
+        }
+        return false
     }
 
     /** false while the user is switching on a permission they opened from Be Phaedra (see Bridge.focusOpen) */
