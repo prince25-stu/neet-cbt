@@ -117,7 +117,32 @@ class FocusService : AccessibilityService() {
         }
     }
 
-    private fun imgCheck() {
+    // a face is blocked only if two checks ~0.7 s apart both see it (one odd frame never blocks)
+    private var confirmPkg = ""
+    private var confirmAt = 0L
+
+    private fun imgResult(pkg: String, kind: ImageGuard.Kind?) {
+        if (kind == null || fgPkg != pkg || overlay != null || !FocusConfig.load(this).imgBlock) {
+            if (kind == null) confirmPkg = ""
+            return
+        }
+        // a teacher in a study video on YouTube: faces pass (nudity never does)
+        if (kind == ImageGuard.Kind.FEMALE && pkg == YT && MediaWatch.studyVideo) {
+            note("$pkg → photo: ${ImageGuard.lastInfo} · padhai ka video → theek"); return
+        }
+        val now = System.currentTimeMillis()
+        if (kind != ImageGuard.Kind.ADULT && !(confirmPkg == pkg && now - confirmAt < 3000)) {
+            confirmPkg = pkg; confirmAt = now
+            note("$pkg → photo: ${ImageGuard.lastInfo} → dobara jaanch")
+            h.postDelayed({ runCatching { imgCheck(force = true) } }, 700)
+            return
+        }
+        confirmPkg = ""
+        note("$pkg → photo: ${kind.name.lowercase()} (${ImageGuard.lastInfo}) → Block (Private)")
+        block("Block (Private)\nIs screen par aisi photo thi jo Focus mode mein band hai", Leave.BACK, "private")
+    }
+
+    private fun imgCheck(force: Boolean = false) {
         if (Build.VERSION.SDK_INT < 30 || imgBusy || overlay != null) return
         val cfg = FocusConfig.load(this)
         if (!cfg.enabled || !cfg.imgBlock) return
@@ -128,7 +153,7 @@ class FocusService : AccessibilityService() {
         // browsers, AI, YouTube and social apps are watched all the time (videos change without events);
         // other apps only while their screen is changing
         val watched = pkg in BROWSERS || pkg in ContentFilter.AI_APPS || pkg in ContentFilter.SEARCH_APPS
-        if (!watched && System.currentTimeMillis() - lastEventAt > 5000) return
+        if (!force && !watched && System.currentTimeMillis() - lastEventAt > 5000) return
         imgBusy = true
         takeScreenshot(android.view.Display.DEFAULT_DISPLAY, imgWorker, object : TakeScreenshotCallback {
             override fun onSuccess(r: ScreenshotResult) {
@@ -141,10 +166,7 @@ class FocusService : AccessibilityService() {
                 }.getOrNull()
                 h.post {
                     imgBusy = false
-                    if (kind != null && fgPkg == pkg && overlay == null && FocusConfig.load(this@FocusService).imgBlock) {
-                        note("$pkg → photo: ${kind.name.lowercase()} → Block (Private)")
-                        block("Block (Private)\nIs screen par aisi photo thi jo Focus mode mein band hai", Leave.BACK, "private")
-                    }
+                    imgResult(pkg, kind)
                 }
             }
             override fun onFailure(errorCode: Int) { h.post { imgBusy = false } }
@@ -218,7 +240,8 @@ class FocusService : AccessibilityService() {
 
     private class Seen(val texts: StringBuilder = StringBuilder(), val title: StringBuilder = StringBuilder(),
                        val ids: MutableList<String> = mutableListOf(), var url: String? = null, var count: Int = 0,
-                       val nodes: MutableList<Pair<String, Boolean>> = mutableListOf())   // each text and whether it is an input box
+                       val nodes: MutableList<Pair<String, Boolean>> = mutableListOf(),   // each text and whether it is an input box
+                       var shortsPlayer: String? = null)                                   // id of a visible, full-screen Shorts player
 
     private fun collect(n: AccessibilityNodeInfo?, s: Seen, inClickable: Boolean, topLimit: Int, urlId: String?, depth: Int) {
         if (n == null || s.count > 2500 || depth > 60) return
@@ -231,6 +254,12 @@ class FocusService : AccessibilityService() {
         if (!d.isNullOrBlank()) s.texts.append(d).append('\n')
         if (id != null) {
             s.ids += id
+            // the Shorts player fills the screen; the Shorts shelf in the feed / under a video is small
+            if (s.shortsPlayer == null && id.contains(":id/reel_") && n.isVisibleToUser) {
+                val r = Rect(); n.getBoundsInScreen(r)
+                val dm = resources.displayMetrics
+                if (r.height() >= dm.heightPixels * 0.6 && r.width() >= dm.widthPixels * 0.8) s.shortsPlayer = id.substringAfter(":id/")
+            }
             if (urlId != null && s.url == null && id.endsWith(":id/$urlId") && !t.isNullOrBlank()) s.url = t
         }
         if (!click && !t.isNullOrBlank()) {
@@ -295,8 +324,9 @@ class FocusService : AccessibilityService() {
         }
 
         // 5) YouTube Shorts
-        if ((pkg == YT && cfg.ytShorts) && s.ids.any { it.contains(":id/reel_") }) {
-            note("$pkg → Shorts BLOCK"); block("Shorts band hain\nLecture dekho, Shorts nahi", Leave.BACK, "page", "YouTube Shorts"); return
+        val shortsUrl = urlId != null && s.url?.let { u -> SHORTS_URL.containsMatchIn(u) } == true
+        if (cfg.ytShorts && ((pkg == YT && s.shortsPlayer != null) || shortsUrl)) {
+            note("$pkg → Shorts (${s.shortsPlayer ?: "url"}) BLOCK"); block("Shorts band hain\nLecture dekho, Shorts nahi", Leave.BACK, "page", "YouTube Shorts"); return
         }
 
         // adult content: always blocked while Focus mode is on, in every app
@@ -461,6 +491,8 @@ class FocusService : AccessibilityService() {
         runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
 
     enum class Leave { HOME, BACK, BACK_HOME, NONE }
+
+    private val SHORTS_URL = Regex("""(^|[/.])youtube\.com/shorts/""", RegexOption.IGNORE_CASE)
 
     /** a YouTube video that isn't study material (from MediaWatch) */
     fun blockVideo(title: String) = h.post { block("Ye video padhai ka nahi lagta\n“${title.take(90)}”", Leave.BACK, "video", "YouTube") }
