@@ -323,7 +323,16 @@ class FocusService : AccessibilityService() {
 
         // 5) YouTube Shorts
         val shortsUrl = urlId != null && s.url?.let { u -> SHORTS_URL.containsMatchIn(u) } == true
-        if (cfg.ytShorts && ((pkg == YT && s.shortsPlayer != null) || shortsUrl)) {
+        // YouTube keeps an opened Shorts player in the tree, hidden *under* the normal video page, and Android still
+        // calls it visible. So the Shorts player counts only if it is the top-most view in the middle of the screen.
+        val shortsOnTop = pkg == YT && cfg.ytShorts && s.shortsPlayer != null && run {
+            val dm = resources.displayMetrics
+            val top = topIds(root, dm.widthPixels / 2, dm.heightPixels / 2)
+            val hit = top.any { it.contains(":id/reel_") }
+            if (!hit) note("$pkg · Shorts player peeche chhupa hai (upar: ${top.takeLast(2).joinToString { it.substringAfter(":id/") }}) → theek")
+            hit
+        }
+        if (cfg.ytShorts && (shortsOnTop || shortsUrl)) {
             note("$pkg → Shorts (${s.shortsPlayer ?: "url"}) BLOCK"); block("Shorts band hain\nLecture dekho, Shorts nahi", Leave.BACK, "page", "YouTube Shorts"); return
         }
 
@@ -442,6 +451,29 @@ class FocusService : AccessibilityService() {
     }
 
     /** the active window, or the top app window when the active one is system UI, a keyboard or this app */
+    /** ids on the path to the top-most view at (x, y): at each level the child drawn last (on top) wins */
+    private fun topIds(root: AccessibilityNodeInfo, x: Int, y: Int): List<String> {
+        val ids = ArrayList<String>()
+        var n: AccessibilityNodeInfo? = root
+        val r = Rect()
+        var depth = 0
+        while (n != null && depth++ < 80) {
+            n.viewIdResourceName?.let { ids += it }
+            var best: AccessibilityNodeInfo? = null
+            var bestOrder = Int.MIN_VALUE
+            for (i in 0 until n.childCount) {
+                val c = n.getChild(i) ?: continue
+                if (!c.isVisibleToUser) continue
+                c.getBoundsInScreen(r)
+                if (!r.contains(x, y)) continue
+                val order = c.drawingOrder
+                if (order >= bestOrder) { best = c; bestOrder = order }
+            }
+            n = best
+        }
+        return ids
+    }
+
     private fun pickRoot(): AccessibilityNodeInfo? {
         val a = runCatching { rootInActiveWindow }.getOrNull()
         val ap = a?.packageName?.toString()
