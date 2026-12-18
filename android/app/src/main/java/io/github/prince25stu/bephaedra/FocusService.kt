@@ -58,6 +58,18 @@ class FocusService : AccessibilityService() {
         )
         val INSTALLERS = setOf("com.google.android.packageinstaller", "com.android.packageinstaller", "com.samsung.android.packageinstaller")
 
+        /** Settings and the phone maker's security / permission apps (where the protected pages live) */
+        fun isSettingsPkg(p: String) = p in SETTINGS_PKGS || p.contains("settings") || p.contains("accessibility")
+            || p.contains("securitycenter") || p.contains("safecenter") || p.contains("securitypermission")
+            || p.contains("permissioncontroller") || p.contains("permissionmanager")
+
+        fun isSecurityPkg(p: String) = p.contains("securitycenter") || p.contains("safecenter") || p.contains("securitypermission")
+            || p.contains("permissioncontroller") || p.contains("permissionmanager") || p == "com.oneplus.security"
+            || p == "com.huawei.systemmanager" || p == "com.iqoo.secure" || p == "com.samsung.android.lool"
+
+        /** what the blocker saw last (shown on the Focus screen, to see why something was or wasn't blocked) */
+        @Volatile var debug: String = ""
+
         fun accessibilityOn(c: android.content.Context): Boolean {
             val s = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
             return s.split(':').any { it.startsWith(c.packageName + "/") }
@@ -68,9 +80,10 @@ class FocusService : AccessibilityService() {
     private var scanJob: Runnable? = null
     private var overlay: View? = null
     private var lastBlockAt = 0L
-    private var lastStateClass = ""
+    private val stateClass = HashMap<String, String>()   // package → its last screen (activity) class
     private val never = mutableSetOf<String>()      // never blocked: this app, system UI, phone, home screen
     private val noKeywords = mutableSetOf<String>() // keyboards and home screens: no keyword check (they show every app's name)
+    private val focusLabel by lazy { getString(R.string.focus_label).lowercase() }
     private val appLabel by lazy { applicationInfo.loadLabel(packageManager).toString().lowercase() }
 
     override fun onServiceConnected() {
@@ -93,7 +106,9 @@ class FocusService : AccessibilityService() {
             "com.google.android.apps.safetyhub", "android")
         runCatching {
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            packageManager.queryIntentActivities(home, 0).forEach { never += it.activityInfo.packageName }
+            // only real home screens: the Settings app also answers this intent (its boot-time "FallbackHome")
+            packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }
+                .filter { !isSettingsPkg(it) && it !in INSTALLERS }.forEach { never += it }
         }
         runCatching {
             (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
@@ -109,8 +124,8 @@ class FocusService : AccessibilityService() {
         val pkg = e.packageName?.toString() ?: return
         if (pkg == packageName) return
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            lastStateClass = e.className?.toString() ?: ""
-            if (pkg in cfg.apps && pkg !in never && pkg !in SETTINGS_PKGS) {
+            e.className?.toString()?.let { if (!it.startsWith("android.widget.") && !it.startsWith("android.view.")) stateClass[pkg] = it }
+            if (pkg in cfg.apps && pkg !in never && !isSettingsPkg(pkg)) {
                 block("${labelOf(pkg)} abhi band hai", Leave.HOME)
                 return
             }
@@ -151,7 +166,7 @@ class FocusService : AccessibilityService() {
         val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
         val pkg = root.packageName?.toString() ?: return
         if (pkg == packageName || pkg in never) return
-        if (pkg in cfg.apps && pkg !in SETTINGS_PKGS) { block("${labelOf(pkg)} abhi band hai", Leave.HOME); return }
+        if (pkg in cfg.apps && !isSettingsPkg(pkg)) { block("${labelOf(pkg)} abhi band hai", Leave.HOME); return }
 
         val s = Seen()
         val topLimit = (resources.displayMetrics.heightPixels * 0.30).toInt()
@@ -160,13 +175,18 @@ class FocusService : AccessibilityService() {
         val all = s.texts.toString()
 
         // 4) settings pages
-        if (pkg in SETTINGS_PKGS || pkg in INSTALLERS) {
-            val page = settingsPage(pkg, all.lowercase(), s.title.toString().lowercase()) ?: return
+        if (isSettingsPkg(pkg) || pkg in INSTALLERS) {
+            val title = s.title.toString()
+            val page = settingsPage(pkg, all.lowercase(), title.lowercase())
             val g = grace
-            if (g != null && g.first == page && g.second > System.currentTimeMillis()) return
-            if (page in cfg.settingsBlocked()) block("Ye settings page Focus mode mein band hai", Leave.BACK_HOME)
+            val graced = page != null && g != null && g.first == page && g.second > System.currentTimeMillis()
+            val blocked = page != null && !graced && page in cfg.settingsBlocked()
+            debug = "$pkg · ${stateClass[pkg].orEmpty().substringAfterLast('.')} · page: ${page ?: "-"}" +
+                (if (graced) " (2 min chhoot)" else if (blocked) " → BLOCK" else "") + " · title: " + title.replace('\n', ' ').take(60)
+            if (blocked) block("Ye settings page Focus mode mein band hai", Leave.BACK_HOME)
             return
         }
+        debug = "$pkg · ${stateClass[pkg].orEmpty().substringAfterLast('.')}"
 
         // 3) websites
         if (urlId != null) {
@@ -190,20 +210,22 @@ class FocusService : AccessibilityService() {
 
     /** which protected settings page is on screen, by the screen's class name and its title */
     private fun settingsPage(pkg: String, all: String, title: String): String? {
-        val c = lastStateClass.lowercase()
+        val c = stateClass[pkg].orEmpty().lowercase()
         fun t(vararg w: String) = w.any { title.contains(it) }
         if (pkg in INSTALLERS) return if (all.contains(appLabel)) "appinfo" else null
         if (all.contains(appLabel) && (all.contains("force stop") || all.contains("uninstall") || all.contains("जबरदस्ती बंद")
                     || all.contains("अनइंस्टॉल"))) return "appinfo"
-        if (pkg.contains("accessibility") || c.contains("accessibility") || t("accessibility", "सुलभता", "पहुंच-योग्यता", "पहुँच")) return "accessibility"
+        if (pkg.contains("accessibility") || c.contains("accessibility") || all.contains(focusLabel)
+            || t("accessibility", "downloaded apps", "downloaded services", "installed apps", "installed services", "सुलभता", "पहुंच-योग्यता", "पहुँच")) return "accessibility"
         if (c.contains("notificationaccess") || c.contains("notification_access") || c.contains("notificationlistener")
+            || (all.contains(appLabel) && (all.contains("notification access") || all.contains("notification read")))
             || t("notification access", "device & app notifications", "device and app notifications", "नोटिफ़िकेशन का ऐक्सेस")) return "notifaccess"
         if (c.contains("datetime") || c.contains("date_time") || t("date & time", "date and time", "तारीख और समय", "दिनांक और समय")) return "datetime"
         if (c.contains("development") || c.contains("developer") || t("developer options", "डेवलपर")) return "developer"
         if (c.contains("masterclear") || c.contains("factoryreset") || c.contains("resetdashboard")
             || t("reset options", "factory data reset", "erase all data", "back up and reset", "backup and reset", "reset phone", "रीसेट")) return "reset"
         if (c.contains("security") || c.contains("privacy") || c.contains("deviceadmin") || c.contains("permission")
-            || pkg != "com.android.settings"
+            || isSecurityPkg(pkg)
             || t("security", "privacy", "permission manager", "device admin", "सुरक्षा", "निजता", "गोपनीयता")) return "security"
         return null
     }
