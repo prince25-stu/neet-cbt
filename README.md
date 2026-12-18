@@ -118,7 +118,7 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
 **How it works:**
 - It runs through an **Accessibility service** (`FocusService`), which reads the text of the screen in front.
 - Nothing it reads is stored or sent; it is only compared with the rules.
-- A block shows a full-screen notice (an accessibility overlay).
+- A block shows a full-screen notice (an accessibility overlay). It has a night gradient, a green shield badge, the reason, a short Hinglish study quote, the lock time left, **Padhai par wapas** / **Theek hai** buttons, and a bar showing when it closes by itself (12 s).
 - The phone app, home screen, keyboards and system UI are never blocked.
 
 **Device admin:**
