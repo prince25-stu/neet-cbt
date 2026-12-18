@@ -84,7 +84,7 @@ Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` 
 
 ## Time Lock
 
-The **Time Lock** tab lets you write something, pick a date, and lock it. Until that date it cannot be read, edited or deleted. Each locked note shows the unlock date and the time left; once it is open you can read or delete it.
+The **🔒 Time Lock** button at the top, next to **Notes**, opens a panel that lets you write something, pick a date, and lock it. Until that date it cannot be read, edited or deleted. Each locked note shows the unlock date and the time left; once it is open you can read or delete it.
 
 - **Reset app** does not remove it. Time Lock is stored in its own browser database (`be-phaedra-vault`), separate from the app's data.
 - It is removed only if you clear the browser's site data or uninstall the app.
