@@ -7,10 +7,14 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.graphics.Color
 import android.view.View
+import android.widget.FrameLayout
 import android.webkit.*
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -32,6 +36,8 @@ class MainActivity : Activity() {
     }
 
     lateinit var web: WebView
+    private lateinit var root: FrameLayout
+    private var barColor = Color.parseColor("#F3F5FB")
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var cameraUri: Uri? = null
     private val shim by lazy { assets.open("shim.js").bufferedReader().use { it.readText() } }
@@ -44,7 +50,19 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         web = WebView(this)
-        setContentView(web)
+        root = FrameLayout(this).apply { addView(web, FrameLayout.LayoutParams(-1, -1)) }
+        setContentView(root)
+        // Android 15 draws apps under the status and navigation bars: keep the page clear of them (and of the
+        // keyboard) with padding; the strip behind the bars takes the page's colour (setBarColor)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, ins ->
+            val bars = if (isTablet) ins.getInsets(WindowInsetsCompat.Type.displayCutout())
+                else ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = ins.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            WindowInsetsCompat.CONSUMED
+        }
+        setBarColor(barColor)
         applyFullScreen()
 
         web.settings.apply {
@@ -138,12 +156,25 @@ class MainActivity : Activity() {
     fun applyFullScreen() {
         val c = WindowInsetsControllerCompat(window, window.decorView)
         if (isTablet) {
-            WindowCompat.setDecorFitsSystemWindows(window, false)
             c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             c.hide(WindowInsetsCompat.Type.systemBars())
         } else {
-            WindowCompat.setDecorFitsSystemWindows(window, true)
             c.show(WindowInsetsCompat.Type.systemBars())
+        }
+        ViewCompat.requestApplyInsets(root)
+    }
+
+    /** the page's theme colour (light / dark): fills the strips behind the bars, with icons that stay readable */
+    fun setBarColor(color: Int) {
+        barColor = color
+        root.setBackgroundColor(color)
+        window.decorView.setBackgroundColor(color)
+        @Suppress("DEPRECATION")
+        if (android.os.Build.VERSION.SDK_INT < 35) { window.statusBarColor = color; window.navigationBarColor = color }
+        val light = ColorUtils.calculateLuminance(color) > 0.5
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
         }
     }
 

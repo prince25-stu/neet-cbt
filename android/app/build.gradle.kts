@@ -15,8 +15,11 @@ android {
         applicationId = "io.github.prince25stu.bephaedra"
         minSdk = 24
         targetSdk = 35
-        versionCode = (System.getenv("BP_VERSION_CODE") ?: "1").toInt()
-        versionName = System.getenv("BP_VERSION_NAME") ?: "1.0"
+        // minutes since 2026-01-01: every build (here or on GitHub) is newer than the one before,
+        // so it always installs over it
+        val minutes = ((System.currentTimeMillis() / 1000 - 1767225600L) / 60).toInt()
+        versionCode = minutes
+        versionName = "1.1." + minutes
     }
 
     signingConfigs {
