@@ -134,6 +134,10 @@ class FocusService : AccessibilityService() {
         if (overlay != null) return
         val pkg = e.packageName?.toString() ?: return
         if (pkg == packageName) return
+        if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            if (cfg.tapBlock && isSettingsPkg(pkg)) tapCheck(e, pkg, cfg)
+            return
+        }
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             e.className?.toString()?.let { if (!it.startsWith("android.widget.") && !it.startsWith("android.view.")) stateClass[pkg] = it }
             if (pkg in cfg.apps && pkg !in never && !isSettingsPkg(pkg)) {
@@ -284,6 +288,36 @@ class FocusService : AccessibilityService() {
             }
         }
         return false
+    }
+
+    /** Settings list items that open each protected page (lower case; matched at the start of the item's text) */
+    private val TAP_ITEMS = mapOf(
+        "security" to listOf("security", "privacy", "password & security", "password and security", "biometrics", "device admin",
+            "permission manager", "सुरक्षा", "निजता", "गोपनीयता"),
+        "accessibility" to listOf("accessibility", "सुलभता", "पहुंच-योग्यता", "पहुँच-योग्यता"),
+        "notifaccess" to listOf("notification access", "device & app notifications", "special app access"),
+        "datetime" to listOf("date & time", "date and time", "तारीख और समय", "दिनांक और समय"),
+        "developer" to listOf("developer options", "डेवलपर"),
+        "reset" to listOf("reset", "back up and reset", "backup and reset", "factory", "रीसेट"),
+    )
+
+    /** a tap on a Settings item that would open a protected page: blocked before the page even opens */
+    private fun tapCheck(e: AccessibilityEvent, pkg: String, cfg: FocusConfig) {
+        val parts = ArrayList<String>()
+        e.text?.forEach { it?.toString()?.let(parts::add) }
+        e.contentDescription?.toString()?.let(parts::add)
+        runCatching { e.source }.getOrNull()?.let { src -> val s = Seen(); collect(src, s, false, 0, null, 0); parts += s.texts.lines() }
+        val items = parts.map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        if (items.isEmpty()) return
+        val on = cfg.settingsBlocked()
+        // the item's own name (its first line) must start with one of the page names
+        val first = items.first()
+        val page = TAP_ITEMS.entries.firstOrNull { (k, names) -> k in on && graceOk(k) && names.any { first.startsWith(it) } }?.key
+            ?: if ("appinfo" in on && graceOk("appinfo") && items.any { it == appLabel }) "appinfo" else null
+        if (page == null) { note("$pkg · tap: ${first.take(40)} · theek"); return }
+        note("$pkg · tap: ${first.take(40)} → $page BLOCK")
+        scanJob?.let { h.removeCallbacks(it) }; scanJob = null
+        block("Ye settings page band hai\nFocus mode ke time ye setting nahi khulegi", Leave.HOME)
     }
 
     /** false while the user is switching on a permission they opened from Be Phaedra (see Bridge.focusOpen) */
