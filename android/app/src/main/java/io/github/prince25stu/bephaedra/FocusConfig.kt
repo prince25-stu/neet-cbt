@@ -20,6 +20,7 @@ data class FocusConfig(
     val ytStudy: Boolean = false,                // YouTube: only NEET/JEE study videos
     val ytShorts: Boolean = false,               // YouTube: block Shorts
     val ytAllow: Set<String> = emptySet(),       // extra words that count as study
+    val tapBlock: Boolean = false,               // block a protected page already when its item in Settings is tapped
     val lockUntil: Long = 0L,
 ) {
     fun locked(now: Long = System.currentTimeMillis()) = enabled && lockUntil > now
@@ -37,6 +38,7 @@ data class FocusConfig(
         .put("ytStudy", ytStudy)
         .put("ytShorts", ytShorts)
         .put("ytAllow", JSONArray(ytAllow.sorted()))
+        .put("tapBlock", tapBlock)
         .put("lockUntil", lockUntil)
 
     /** "" if [next] may replace this config now, otherwise the reason (in Hinglish, shown to the user) */
@@ -52,6 +54,7 @@ data class FocusConfig(
             !next.settings.containsAll(settings) -> "Lock laga hai: settings pages hataye nahi ja sakte"
             ytStudy && !next.ytStudy -> "Lock laga hai: YouTube study filter band nahi ho sakta"
             ytShorts && !next.ytShorts -> "Lock laga hai: Shorts block band nahi ho sakta"
+            tapBlock && !next.tapBlock -> "Lock laga hai: tap par block band nahi ho sakta"
             !ytAllow.containsAll(next.ytAllow) -> "Lock laga hai: naye allowed words nahi jud sakte"
             else -> ""
         }
@@ -94,6 +97,7 @@ data class FocusConfig(
             ytStudy = o.optBoolean("ytStudy"),
             ytShorts = o.optBoolean("ytShorts"),
             ytAllow = set(o, "ytAllow"),
+            tapBlock = o.optBoolean("tapBlock"),
             lockUntil = o.optLong("lockUntil"),
         )
     }
