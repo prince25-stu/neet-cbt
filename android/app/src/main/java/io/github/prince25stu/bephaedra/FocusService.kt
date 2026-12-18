@@ -169,8 +169,9 @@ class FocusService : AccessibilityService() {
     private fun scan() {
         scanJob = null
         val cfg = FocusConfig.load(this)
-        if (!cfg.enabled || overlay != null) return
-        val root = runCatching { rootInActiveWindow }.getOrNull() ?: return
+        if (!cfg.enabled) { debug = "Focus mode OFF hai"; return }
+        if (overlay != null) return
+        val root = pickRoot() ?: return
         val pkg = root.packageName?.toString() ?: return
         if (pkg == packageName || pkg in never) return
         if (pkg in cfg.apps && !isSettingsPkg(pkg)) { block("${labelOf(pkg)} abhi band hai", Leave.HOME); return }
@@ -184,12 +185,14 @@ class FocusService : AccessibilityService() {
         // 4) settings pages
         if (isSettingsPkg(pkg) || pkg in INSTALLERS) {
             val title = s.title.toString()
-            val page = settingsPage(pkg, all.lowercase(), title.lowercase())
+            val pages = settingsPages(pkg, all.lowercase(), title.lowercase())
             val g = grace
-            val graced = page != null && g != null && g.first == page && g.second > System.currentTimeMillis()
-            val blocked = page != null && !graced && page in cfg.settingsBlocked()
-            debug = "$pkg · ${stateClass[pkg].orEmpty().substringAfterLast('.')} · page: ${page ?: "-"}" +
-                (if (graced) " (2 min chhoot)" else if (blocked) " → BLOCK" else "") + " · title: " + title.replace('\n', ' ').take(60)
+            val graced = g != null && g.second > System.currentTimeMillis() && g.first in pages
+            val on = cfg.settingsBlocked()
+            val blocked = !graced && pages.any { it in on }
+            debug = "$pkg · ${stateClass[pkg].orEmpty().substringAfterLast('.')} · page: ${pages.joinToString(",").ifEmpty { "-" }}" +
+                (if (graced) " (2 min chhoot)" else if (blocked) " → BLOCK" else if (pages.isNotEmpty()) " (tick nahi)" else "") +
+                " · title: " + title.replace('\n', ' ').take(60)
             if (blocked) block("Ye settings page Focus mode mein band hai", Leave.BACK_HOME)
             return
         }
@@ -215,26 +218,48 @@ class FocusService : AccessibilityService() {
         }
     }
 
-    /** which protected settings page is on screen, by the screen's class name and its title */
-    private fun settingsPage(pkg: String, all: String, title: String): String? {
+    /** the active window, or the top app window when the active one is system UI, a keyboard or this app */
+    private fun pickRoot(): AccessibilityNodeInfo? {
+        val a = runCatching { rootInActiveWindow }.getOrNull()
+        val ap = a?.packageName?.toString()
+        if (a != null && ap != packageName && ap !in noKeywords) return a
+        val ws = runCatching { windows }.getOrNull().orEmpty()
+            .filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+            .sortedByDescending { it.layer }
+        for (w in ws) {
+            val r = runCatching { w.root }.getOrNull() ?: continue
+            val p = r.packageName?.toString() ?: continue
+            if (p != packageName && p !in noKeywords) return r
+        }
+        return a
+    }
+
+    /**
+     * which protected settings pages the screen is, by the screen's class name, its title and its text.
+     * A screen can be more than one (e.g. the Security page's "Be Phaedra Focus — Remove access" card is
+     * both Security and Accessibility): it is blocked if any of them is.
+     */
+    private fun settingsPages(pkg: String, all: String, title: String): Set<String> {
         val c = stateClass[pkg].orEmpty().lowercase()
         fun t(vararg w: String) = w.any { title.contains(it) }
-        if (pkg in INSTALLERS) return if (all.contains(appLabel)) "appinfo" else null
+        val out = LinkedHashSet<String>()
+        if (pkg in INSTALLERS) { if (all.contains(appLabel)) out += "appinfo"; return out }
         if (all.contains(appLabel) && (all.contains("force stop") || all.contains("uninstall") || all.contains("जबरदस्ती बंद")
-                    || all.contains("अनइंस्टॉल"))) return "appinfo"
+                    || all.contains("अनइंस्टॉल"))) out += "appinfo"
         if (pkg.contains("accessibility") || c.contains("accessibility") || all.contains(focusLabel)
-            || t("accessibility", "downloaded apps", "downloaded services", "installed apps", "installed services", "सुलभता", "पहुंच-योग्यता", "पहुँच")) return "accessibility"
+            || (all.contains("full device access") || all.contains("full control"))
+            || t("accessibility", "downloaded apps", "downloaded services", "installed apps", "installed services", "सुलभता", "पहुंच-योग्यता", "पहुँच")) out += "accessibility"
         if (c.contains("notificationaccess") || c.contains("notification_access") || c.contains("notificationlistener")
             || (all.contains(appLabel) && (all.contains("notification access") || all.contains("notification read")))
-            || t("notification access", "device & app notifications", "device and app notifications", "नोटिफ़िकेशन का ऐक्सेस")) return "notifaccess"
-        if (c.contains("datetime") || c.contains("date_time") || t("date & time", "date and time", "तारीख और समय", "दिनांक और समय")) return "datetime"
-        if (c.contains("development") || c.contains("developer") || t("developer options", "डेवलपर")) return "developer"
+            || t("notification access", "device & app notifications", "device and app notifications", "नोटिफ़िकेशन का ऐक्सेस")) out += "notifaccess"
+        if (c.contains("datetime") || c.contains("date_time") || t("date & time", "date and time", "तारीख और समय", "दिनांक और समय")) out += "datetime"
+        if (c.contains("development") || c.contains("developer") || t("developer options", "डेवलपर")) out += "developer"
         if (c.contains("masterclear") || c.contains("factoryreset") || c.contains("resetdashboard")
-            || t("reset options", "factory data reset", "erase all data", "back up and reset", "backup and reset", "reset phone", "रीसेट")) return "reset"
-        if (c.contains("security") || c.contains("privacy") || c.contains("deviceadmin") || c.contains("permission")
-            || isSecurityPkg(pkg)
-            || t("security", "privacy", "permission manager", "device admin", "सुरक्षा", "निजता", "गोपनीयता")) return "security"
-        return null
+            || t("reset options", "factory data reset", "erase all data", "back up and reset", "backup and reset", "reset phone", "रीसेट")) out += "reset"
+        if (c.contains("security") || c.contains("privacy") || c.contains("safetycenter") || c.contains("deviceadmin") || c.contains("permission")
+            || isSecurityPkg(pkg) || all.contains("privacy controls")
+            || t("security", "privacy", "permission manager", "device admin", "सुरक्षा", "निजता", "गोपनीयता")) out += "security"
+        return out
     }
 
     private fun labelOf(pkg: String): String =
