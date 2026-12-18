@@ -218,9 +218,10 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 .li .ttl{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .li .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
 .li .acts{display:flex;gap:6px;flex:none}
+@media (max-width:560px){.li{flex-wrap:wrap;gap:10px 12px}.li .body{flex:1 1 0}.li .acts{flex:1 0 100%;justify-content:flex-end;margin-top:-2px}.li .ttl{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}} /* phones: buttons on their own row so the name and chips get the full width */
 .li.click{cursor:pointer;transition:transform .2s var(--ease)}.li.click:active{transform:scale(.99)}
 .chprog{margin-top:9px;max-width:340px;border-radius:10px}.chprog.click{cursor:pointer}
-.chprog .cpt{display:flex;align-items:baseline;gap:6px;font-size:12px;font-weight:700;color:var(--mut)}.chprog .cpt b{font-size:17px;color:var(--ok)}.chprog .cpt b span{font-size:12px;color:var(--mut)}
+.chprog .cpt{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;font-size:12px;font-weight:700;color:var(--mut)}.chprog .cpt b{flex:none;white-space:nowrap;font-size:17px;color:var(--ok)}.chprog .cpt b span{font-size:12px;color:var(--mut)}
 .chprog .mt{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:4px}.chprog .mt i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#22c55e,#16a34a)}
 .score-pill{font-weight:800;font-size:18px;letter-spacing:-.02em;text-align:right}
 .score-pill small{display:block;font-size:11.5px;color:var(--mut);font-weight:700}
@@ -781,7 +782,7 @@ ${i}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.38.3',APP_DATE='2026-12-17';
+const APP_VERSION='1.38.4',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
