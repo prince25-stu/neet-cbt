@@ -52,9 +52,10 @@ class MainActivity : Activity() {
         web = WebView(this)
         root = FrameLayout(this).apply { addView(web, FrameLayout.LayoutParams(-1, -1)) }
         setContentView(root)
-        // Android 15 draws apps under the status and navigation bars: keep the page clear of them (and of the
-        // keyboard) with padding; the strip behind the bars takes the page's colour (setBarColor)
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+        // Phones: the page sits between the status bar and the navigation bar (decor fits the system windows;
+        // on Android 15 the theme opts out of edge-to-edge for this). Should the system still draw the page
+        // under a bar, the padding below keeps it clear. Tablets: immersive, the page fills the screen.
+        WindowCompat.setDecorFitsSystemWindows(window, !isTablet)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, ins ->
             val bars = if (isTablet) ins.getInsets(WindowInsetsCompat.Type.displayCutout())
                 else ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -155,6 +156,7 @@ class MainActivity : Activity() {
 
     fun applyFullScreen() {
         val c = WindowInsetsControllerCompat(window, window.decorView)
+        WindowCompat.setDecorFitsSystemWindows(window, !isTablet)
         if (isTablet) {
             c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             c.hide(WindowInsetsCompat.Type.systemBars())
@@ -170,7 +172,7 @@ class MainActivity : Activity() {
         root.setBackgroundColor(color)
         window.decorView.setBackgroundColor(color)
         @Suppress("DEPRECATION")
-        if (android.os.Build.VERSION.SDK_INT < 35) { window.statusBarColor = color; window.navigationBarColor = color }
+        run { window.statusBarColor = color; window.navigationBarColor = color }
         val light = ColorUtils.calculateLuminance(color) > 0.5
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = light

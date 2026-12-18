@@ -1,0 +1,11 @@
+<resources>
+    <!-- Android 15+: phones keep the classic layout (the page starts below the status bar and ends above the
+         navigation bar) instead of being drawn under them. Tablets hide the bars (immersive) anyway. -->
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>
