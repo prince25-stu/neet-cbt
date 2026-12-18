@@ -20,7 +20,9 @@ data class FocusConfig(
     val ytStudy: Boolean = false,                // YouTube: only NEET/JEE study videos
     val ytShorts: Boolean = false,               // YouTube: block Shorts
     val ytAllow: Set<String> = emptySet(),       // extra words that count as study
-    val tapBlock: Boolean = false,               // block a protected page already when its item in Settings is tapped
+    val tapBlock: Boolean = false,
+    val adult: Boolean = false,                  // explicit words: blocked in any app
+    val girls: Boolean = false,                  // girl-related searches / pages in browsers and AI apps (study allowed)               // block a protected page already when its item in Settings is tapped
     val lockUntil: Long = 0L,
 ) {
     fun locked(now: Long = System.currentTimeMillis()) = enabled && lockUntil > now
@@ -39,6 +41,8 @@ data class FocusConfig(
         .put("ytShorts", ytShorts)
         .put("ytAllow", JSONArray(ytAllow.sorted()))
         .put("tapBlock", tapBlock)
+        .put("adult", adult)
+        .put("girls", girls)
         .put("lockUntil", lockUntil)
 
     /** "" if [next] may replace this config now, otherwise the reason (in Hinglish, shown to the user) */
@@ -55,6 +59,8 @@ data class FocusConfig(
             ytStudy && !next.ytStudy -> "Lock laga hai: YouTube study filter band nahi ho sakta"
             ytShorts && !next.ytShorts -> "Lock laga hai: Shorts block band nahi ho sakta"
             tapBlock && !next.tapBlock -> "Lock laga hai: tap par block band nahi ho sakta"
+            adult && !next.adult -> "Lock laga hai: adult filter band nahi ho sakta"
+            girls && !next.girls -> "Lock laga hai: girls filter band nahi ho sakta"
             !ytAllow.containsAll(next.ytAllow) -> "Lock laga hai: naye allowed words nahi jud sakte"
             else -> ""
         }
@@ -115,6 +121,8 @@ data class FocusConfig(
             ytShorts = o.optBoolean("ytShorts"),
             ytAllow = set(o, "ytAllow"),
             tapBlock = o.optBoolean("tapBlock"),
+            adult = o.optBoolean("adult"),
+            girls = o.optBoolean("girls"),
             lockUntil = o.optLong("lockUntil"),
         )
     }

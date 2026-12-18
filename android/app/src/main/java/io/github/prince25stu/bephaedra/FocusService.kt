@@ -230,6 +230,17 @@ class FocusService : AccessibilityService() {
             if (isSettingsPkg(pkg) || pkg in INSTALLERS || blocked) return
         }
 
+        // adult / girls filter (text only)
+        if ((cfg.adult || cfg.girls) && pkg !in noKeywords) {
+            val web = urlId != null || pkg in ContentFilter.AI_APPS
+            val why = ContentFilter.check(all, web, cfg.adult, cfg.girls)
+            if (why != null) {
+                note("$pkg · content filter (${ContentFilter.counts(all)}) → BLOCK")
+                block(why, if (urlId != null) Leave.BACK else Leave.BACK_HOME)
+                return
+            }
+        }
+
         // 3) websites
         if (urlId != null) {
             val host = s.url?.let { FocusConfig.normSite(it) }.orEmpty()

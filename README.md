@@ -115,6 +115,11 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
    - Only NEET / JEE study videos. With **Notification access** the app sees the playing video's title and channel. If neither has a study word (`StudyFilter.kt`: subjects, chapters, exams, coaching channels, Hindi words, plus your own words), the video is paused and left. This also covers YouTube Music and youtube.com in a browser.
    - Shorts can be blocked as well.
 
+**🔞 Content filter** (`ContentFilter.kt`, text only; pictures are judged by their captions):
+- **Adult content:** explicit words (English, Hinglish, Hindi) on any app's screen block it, wherever they are typed or shown. There is no study exception.
+- **Girls search / content:** in browsers, the Google app and AI apps (ChatGPT, Gemini, Copilot, Perplexity, Claude and others), a page is blocked when girl-related words ("girl", "ladki", "mahila", "girlfriend"…) appear at least twice and outnumber science / question words. A physics question about "a girl throwing a ball" or a biology answer about the female reproductive system passes; a "girls photos" search doesn't.
+- Specific names go in **Keywords**.
+
 **How it works:**
 - It runs through an **Accessibility service** (`FocusService`), which reads the text of the screen in front.
 - Nothing it reads is stored or sent; it is only compared with the rules.
