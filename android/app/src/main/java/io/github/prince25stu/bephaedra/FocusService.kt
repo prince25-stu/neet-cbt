@@ -100,6 +100,7 @@ class FocusService : AccessibilityService() {
         instance = this
         refreshLists()
         h.postDelayed(imgTick, 3000)
+        h.postDelayed({ warmBlockPage() }, 4000)
     }
 
     // ---------- Block (Private): what is on screen, checked on the phone every few seconds ----------
@@ -154,6 +155,7 @@ class FocusService : AccessibilityService() {
         if (instance === this) instance = null
         h.removeCallbacks(imgTick)
         hideOverlay()
+        warmWeb?.let { runCatching { it.destroy() } }; warmWeb = null
         // switched off in Settings: switch it back on (only with the one-time computer permission)
         val app = applicationContext
         Handler(Looper.getMainLooper()).postDelayed({ Keeper.ensure(app) }, 400)
@@ -631,27 +633,62 @@ class FocusService : AccessibilityService() {
         h.postDelayed({ if (overlay === root) hideOverlay() }, showMs)
     }
 
-    /** The animated "Atwood Lock" block screen (assets/block.html) in a WebView. false → use the native one. */
-    private fun showAtwood(wm: WindowManager, kind: String, target: String, detail: String, cfg: FocusConfig): Boolean {
-        val um = getSystemService(android.os.UserManager::class.java)
-        if (um != null && !um.isUserUnlocked) return false   // before the first unlock: the native notice
-        val web = runCatching { android.webkit.WebView(this) }.getOrNull() ?: return false
-        return runCatching {
-            web.setBackgroundColor(0)
-            web.isVerticalScrollBarEnabled = false; web.isHorizontalScrollBarEnabled = false
-            web.overScrollMode = View.OVER_SCROLL_NEVER
-            web.settings.javaScriptEnabled = true
-            web.settings.domStorageEnabled = true
-            web.settings.mediaPlaybackRequiresUserGesture = false
-            web.settings.allowFileAccess = true
-            web.webViewClient = object : android.webkit.WebViewClient() {
+    // ---------- The Atwood Lock: the animated block screen (assets/block.html) ----------
+    // One WebView is kept loaded and parked, so a block starts the animation at once and smoothly.
+
+    private var warmWeb: android.webkit.WebView? = null
+    private var warmReady = false
+
+    private fun unlocked() = getSystemService(android.os.UserManager::class.java)?.isUserUnlocked != false
+
+    private fun newBlockWeb(hash: String): android.webkit.WebView? = runCatching {
+        android.webkit.WebView(this).apply {
+            setBackgroundColor(0)
+            isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.allowFileAccess = true
+            if (Build.VERSION.SDK_INT >= 23) settings.offscreenPreRaster = true
+            warmReady = false
+            webViewClient = object : android.webkit.WebViewClient() {
                 override fun shouldOverrideUrlLoading(v: android.webkit.WebView, r: android.webkit.WebResourceRequest) = true
+                override fun onPageFinished(v: android.webkit.WebView, url: String?) { if (v === warmWeb) warmReady = true }
             }
-            web.addJavascriptInterface(BlockJs(), "BPBlock")
-            val p = org.json.JSONObject()
-                .put("kind", kind).put("target", target.take(60)).put("detail", detail.take(140))
-                .put("until", if (cfg.lockUntil > System.currentTimeMillis()) cfg.lockUntil else 0L)
-            web.loadUrl("file:///android_asset/block.html#" + android.net.Uri.encode(p.toString()))
+            addJavascriptInterface(BlockJs(), "BPBlock")
+            loadUrl("file:///android_asset/block.html#" + android.net.Uri.encode(hash))
+        }
+    }.getOrNull()
+
+    /** load the page in the background, parked (it waits for BP_start) */
+    private fun warmBlockPage() {
+        if (warmWeb != null || !unlocked() || !FocusConfig.load(this).enabled) return
+        warmWeb = newBlockWeb("{\"idle\":1}")
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        // the phone needs memory: let the parked page go (it is loaded again later)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW && overlay !is android.webkit.WebView) {
+            warmWeb?.let { runCatching { it.destroy() } }; warmWeb = null
+        }
+    }
+
+    /** Show the Atwood Lock in an overlay. false → use the native notice. */
+    private fun showAtwood(wm: WindowManager, kind: String, target: String, detail: String, cfg: FocusConfig): Boolean {
+        if (!unlocked()) return false   // before the first unlock: the native notice
+        val p = org.json.JSONObject()
+            .put("kind", kind).put("target", target.take(60)).put("detail", detail.take(140))
+            .put("until", if (cfg.lockUntil > System.currentTimeMillis()) cfg.lockUntil else 0L)
+        val parked = warmWeb
+        val web = if (parked != null && warmReady) {
+            parked.evaluateJavascript("window.BP_start&&BP_start($p)", null); parked
+        } else {
+            parked?.let { runCatching { it.destroy() } }
+            newBlockWeb(p.toString()).also { warmWeb = it } ?: return false
+        }
+        return runCatching {
             val lp = WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -660,10 +697,12 @@ class FocusService : AccessibilityService() {
                 PixelFormat.TRANSLUCENT,
             )
             if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            (web.parent as? android.view.ViewGroup)?.removeView(web)
             wm.addView(web, lp); overlay = web
+            web.onResume()
             h.postDelayed({ if (overlay === web) hideOverlay() }, 15000L)
             true
-        }.getOrElse { runCatching { web.destroy() }; false }
+        }.getOrElse { runCatching { web.destroy() }; warmWeb = null; false }
     }
 
     /** called from block.html */
@@ -677,7 +716,11 @@ class FocusService : AccessibilityService() {
         overlay = null
         v.animate().cancel()
         runCatching { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(v) }
-        if (v is android.webkit.WebView) runCatching { v.destroy() }
+        if (v is android.webkit.WebView) runCatching {
+            // park it for the next block (the page stops its animation loop)
+            v.evaluateJavascript("window.BP_stop&&BP_stop()", null); v.onPause()
+            if (v !== warmWeb) v.destroy()
+        }
         lastBlockAt = System.currentTimeMillis()
         // look again: if the blocked thing is still in front, it is blocked again
         h.postDelayed({ scan() }, 400)

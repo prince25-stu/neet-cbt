@@ -25,16 +25,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:transparent;-webkit-ta
 #under .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:16px}
 #under .grid div{aspect-ratio:16/10;border-radius:10px;background:linear-gradient(135deg,#ddd,#bbb)}
 #bg{opacity:0}
-#bg svg,#scene{width:100%;height:100%;display:block}
-#grain{opacity:.09;mix-blend-mode:overlay;pointer-events:none;background-size:240px 240px}
-#motes{pointer-events:none}
-#deepen{background:radial-gradient(120% 90% at 50% 45%,rgba(25,12,48,.35),rgba(14,6,30,.78));opacity:0;pointer-events:none}
+#bg svg{width:100%;height:100%;display:block}
 #stage{will-change:transform}
+.sc{position:absolute;inset:0;width:100%;height:100%;display:block}
+.part{position:absolute;left:0;top:0;overflow:visible;will-change:transform;backface-visibility:hidden}
+#grain{pointer-events:none;background-size:240px 240px}
+#motes{pointer-events:none}
+#deepen{will-change:opacity;background:radial-gradient(120% 90% at 50% 45%,rgba(25,12,48,.35),rgba(14,6,30,.78));opacity:0;pointer-events:none}
 /* card */
 #cardWrap{display:flex;align-items:center;justify-content:center;padding:24px;pointer-events:none}
-.card{pointer-events:auto;width:min(92vw,440px);padding:30px 28px 24px;border-radius:28px;text-align:center;
+.card{pointer-events:auto;will-change:opacity,transform;width:min(92vw,440px);padding:30px 28px 24px;border-radius:28px;text-align:center;
   background:linear-gradient(160deg,rgba(72,44,122,.50),rgba(36,20,66,.56));
-  -webkit-backdrop-filter:blur(16px) saturate(1.25);backdrop-filter:blur(16px) saturate(1.25);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
   border:1px solid rgba(236,214,200,.34);
   box-shadow:0 0 0 1px rgba(185,158,255,.08) inset,0 30px 80px rgba(8,2,20,.55),0 0 90px rgba(185,158,255,.22);
   opacity:0;transform:translateY(16px) scale(.96)}
@@ -108,7 +110,9 @@ body.demo #under{display:block}
 
 <!-- the Atwood scene -->
 <div id="stage" class="layer">
-<svg id="scene" viewBox="0 0 600 1040" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+<!-- The scene is a stack of layers. Parts that move (pulley, wheel, weights) are their own small
+     SVGs moved with CSS transforms, so the GPU slides them without redrawing anything. -->
+<svg class="sc" id="scene" viewBox="0 0 600 1040" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
   <defs>
     <linearGradient id="focusBody" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#3B2A8F"/><stop offset=".28" stop-color="#6A4BD8"/><stop offset=".42" stop-color="#8A6CF0"/><stop offset=".58" stop-color="#5E41C4"/><stop offset="1" stop-color="#2E2070"/>
@@ -129,16 +133,18 @@ body.demo #under{display:block}
     <linearGradient id="pedestal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6A50B8"/><stop offset="1" stop-color="#2F2058"/></linearGradient>
     <radialGradient id="pedGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#B99EFF" stop-opacity=".45"/><stop offset="1" stop-color="#B99EFF" stop-opacity="0"/></radialGradient>
     <radialGradient id="wheelShade" cx=".35" cy=".3" r=".8"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#1a0c33" stop-opacity=".35"/></radialGradient>
-    <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
-    <filter id="bloom" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <radialGradient id="shadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#0E0620" stop-opacity=".9"/><stop offset="1" stop-color="#0E0620" stop-opacity="0"/></radialGradient>
   </defs>
-
-  <g id="world">
-    <!-- magnet field lines (behind everything near the magnet) -->
+    <g id="fieldGlow" fill="none" stroke-linecap="round" opacity="0"></g>
     <g id="field" fill="none" stroke-linecap="round"></g>
-
-    <!-- pulley rig (glides in from the top) -->
-    <g id="rig">
+      <g id="arcs" fill="none" stroke="#F3D6A6" stroke-linecap="round" opacity="0">
+        <path d="M300 170 m-88 0 a88 88 0 0 1 30 -66" stroke-width="2.4"/>
+        <path d="M300 170 m88 0 a88 88 0 0 1 -30 66" stroke-width="2.4"/>
+        <path d="M300 170 m-98 18 a100 100 0 0 1 12 -54" stroke-width="1.4" opacity=".7"/>
+        <path d="M300 170 m98 -18 a100 100 0 0 1 -12 54" stroke-width="1.4" opacity=".7"/>
+      </g>
+</svg>
+<svg class="part" id="Lrig" data-o="0 0" data-box="215 -90 170 345">
       <path d="M300 -80 V96" stroke="#2A1A47" stroke-width="10" stroke-linecap="round"/>
       <path d="M300 -80 V96" stroke="url(#gold)" stroke-width="4" stroke-linecap="round" opacity=".85"/>
       <rect x="262" y="80" width="76" height="22" rx="11" fill="#2C1C4C" stroke="rgba(244,231,255,.25)" stroke-width="1.2"/>
@@ -147,18 +153,14 @@ body.demo #under{display:block}
       <path d="M276 100 L286 170 M324 100 L314 170" stroke="#3A2862" stroke-width="9" stroke-linecap="round"/>
       <path d="M276 100 L286 170 M324 100 L314 170" stroke="#E6BE8A" stroke-width="2" stroke-linecap="round" opacity=".45"/>
       <!-- motion arcs -->
-      <g id="arcs" fill="none" stroke="#F3D6A6" stroke-linecap="round" opacity="0">
-        <path d="M300 170 m-88 0 a88 88 0 0 1 30 -66" stroke-width="2.4"/>
-        <path d="M300 170 m88 0 a88 88 0 0 1 -30 66" stroke-width="2.4"/>
-        <path d="M300 170 m-98 18 a100 100 0 0 1 12 -54" stroke-width="1.4" opacity=".7"/>
-        <path d="M300 170 m98 -18 a100 100 0 0 1 -12 54" stroke-width="1.4" opacity=".7"/>
-      </g>
       <!-- wheel -->
-      <circle cx="300" cy="170" r="74" fill="#1F1236" opacity=".55" filter="url(#soft)"/>
+      <circle cx="302" cy="174" r="82" fill="url(#shadow)" opacity=".55"/>
       <circle cx="300" cy="170" r="70" fill="#E6BE8A" stroke="rgba(244,231,255,.25)" stroke-width="1.2"/>
       <circle cx="300" cy="170" r="70" fill="url(#wheelShade)"/>
       <circle cx="300" cy="170" r="64" fill="none" stroke="#B88E5A" stroke-width="3" opacity=".7"/>
       <circle cx="300" cy="170" r="57" fill="#301F4D" stroke="rgba(244,231,255,.25)" stroke-width="1"/>
+</svg>
+<svg class="part" id="Lspk" data-o="0 0" data-box="215 -90 170 345">
       <g id="spokes">
         <g fill="#E6BE8A" stroke="rgba(244,231,255,.25)" stroke-width=".8">
           <rect x="296" y="115" width="8" height="52" rx="4"/>
@@ -171,14 +173,15 @@ body.demo #under{display:block}
         <circle cx="300" cy="122" r="3" fill="#F7E3C0"/>
         <circle cx="300" cy="218" r="2.4" fill="#C79B65"/>
       </g>
+</svg>
+<svg class="part" id="Lhub" data-o="0 0" data-box="215 -90 170 345">
       <circle cx="300" cy="170" r="16" fill="#E6BE8A" stroke="rgba(244,231,255,.3)" stroke-width="1"/>
       <circle cx="300" cy="170" r="6" fill="#301F4D"/>
       <!-- golden highlight arcs (cel highlight) -->
       <path d="M300 170 m-62 -22 a66 66 0 0 1 48 -42" fill="none" stroke="#FFF0D2" stroke-width="3" stroke-linecap="round" opacity=".75"/>
       <path d="M300 170 m52 40 a66 66 0 0 1 -26 22" fill="none" stroke="#FFF0D2" stroke-width="2" stroke-linecap="round" opacity=".35"/>
-    </g>
-
-    <!-- rope -->
+</svg>
+<svg class="sc" viewBox="0 0 600 1040" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
     <g id="rope" fill="none" stroke-linecap="round" stroke-linejoin="round">
       <path id="ropeMainS" stroke="#2A1A47" stroke-width="7" opacity=".55"/>
       <path id="ropeMain" stroke="#EFDDB4" stroke-width="4.6"/>
@@ -191,23 +194,18 @@ body.demo #under{display:block}
       <path id="brokenLoB" stroke="#C9A86A" stroke-width="4.6" stroke-dasharray="2.5 4.5" opacity="0"/>
     </g>
 
-    <!-- ADDICT (lighter, right) -->
-    <g id="addict">
-      <g id="addictInner"></g>
-    </g>
-    <!-- lock clasp on the right rope -->
+</svg>
+<svg class="part" id="Ladd" data-o="370 330" data-box="-50 -2 100 130"><g id="addictInner"></g></svg>
+<svg class="sc" viewBox="0 0 600 1040" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
     <g id="clasp" opacity="0">
       <rect x="-9" y="-7" width="18" height="15" rx="4" fill="#E6BE8A" stroke="rgba(244,231,255,.35)" stroke-width="1"/>
       <path d="M-5 -7 V-11 a5 5 0 0 1 10 0 V-7" fill="none" stroke="#E6BE8A" stroke-width="2.4"/>
       <circle cx="0" cy="0" r="1.8" fill="#301F4D"/>
     </g>
 
-    <!-- speed trails -->
     <g id="trails" stroke="#E8DAFF" stroke-linecap="round" opacity="0"></g>
-
-    <!-- magnet + pedestal -->
     <g id="magnet">
-      <ellipse cx="230" cy="1012" rx="120" ry="14" fill="#0E0620" opacity=".45" filter="url(#soft)"/>
+      <ellipse cx="230" cy="1012" rx="130" ry="18" fill="url(#shadow)" opacity=".5"/>
       <ellipse cx="230" cy="985" rx="150" ry="40" fill="url(#pedGlow)"/>
       <path d="M128 972 h204 a10 10 0 0 1 10 10 v8 a14 14 0 0 1 -14 14 h-196 a14 14 0 0 1 -14 -14 v-8 a10 10 0 0 1 10 -10z" fill="url(#pedestal)" stroke="rgba(244,231,255,.22)" stroke-width="1"/>
       <rect x="128" y="972" width="214" height="4" rx="2" fill="#B99EFF" opacity=".55"/>
@@ -220,13 +218,11 @@ body.demo #under{display:block}
       <rect x="265" y="882" width="24" height="3" rx="1.5" fill="#fff" opacity=".75"/>
     </g>
 
-    <!-- FOCUS (heavier, left) -->
-    <g id="focus"><g id="focusInner"></g></g>
-
-    <!-- ripples, sparks, sparkles -->
+</svg>
+<svg class="part" id="Lfoc" data-o="230 330" data-box="-70 -2 140 176"><g id="focusInner"></g></svg>
+<svg class="sc" viewBox="0 0 600 1040" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
     <g id="ripples" fill="none"></g>
     <g id="sparks"></g>
-  </g>
 </svg>
 </div>
 
@@ -261,17 +257,17 @@ body.demo #under{display:block}
 const qs = new URLSearchParams(location.search);
 let P = {};
 try { if (location.hash.length > 1) P = JSON.parse(decodeURIComponent(location.hash.slice(1))); } catch (e) {}
-const DEMO = qs.has('demo') || !location.hash || location.hash.length < 2;
+const DEMO = qs.has('demo') || ((!location.hash || location.hash.length < 2) && !window.BPBlock);
 if (DEMO) document.body.classList.add('demo');
 const APP = !!window.BPBlock;
 const HEAD = {
   page: 'This page is blocked.', app: 'This app is blocked.', setting: 'This setting is locked.',
   video: 'This video is blocked.', content: 'This content is blocked.', private: 'Blocked (Private).'
 };
-let kind = P.kind in HEAD ? P.kind : 'page';
+let kind = P.kind in HEAD ? P.kind : 'page', until = 0;
 let target = P.target || 'youtube.com';
 const demoEnd = Date.now() + (42 * 60 + 18) * 1000;
-const until = DEMO ? demoEnd : (+P.until || 0);
+until = DEMO ? demoEnd : (+P.until || 0);
 const $ = id => document.getElementById(id);
 $('headline').textContent = HEAD[kind];
 if (P.detail) { $('sub').textContent = P.detail; $('sub').hidden = false; }
@@ -322,10 +318,35 @@ weight($('addictInner'), 86, 90, 9, 'url(#addictBody)', '#5A4880', '#6E5B8E', 'A
 const F_TOTAL = 14 + 24 + 130; // hook → bottom of FOCUS (168)
 const A_TOTAL = 14 + 18 + 90;
 
+/* ------------------------------------------------------------------ layers */
+let K = 1, still = false;
+const parts = [...document.querySelectorAll('.part')].map(e => {
+  const [ox, oy] = e.dataset.o.split(' ').map(Number), [bx, by, bw, bh] = e.dataset.box.split(' ').map(Number);
+  e.setAttribute('viewBox', `${bx} ${by} ${bw} ${bh}`);
+  return { e, ox, oy, bx, by, bw, bh };
+});
+const part = id => parts.find(p => p.e.id === id);
+function layout() {
+  const W = innerWidth, H = innerHeight;
+  K = Math.min(W / 600, H / 1040);
+  const offX = (W - 600 * K) / 2, offY = (H - 1040 * K) / 2;
+  for (const p of parts) {
+    Object.assign(p.e.style, { left: offX + (p.ox + p.bx) * K + 'px', top: offY + (p.oy + p.by) * K + 'px', width: p.bw * K + 'px', height: p.bh * K + 'px' });
+    p.e.setAttribute('width', p.bw * K); p.e.setAttribute('height', p.bh * K);
+  }
+  // pivots: the pulley axle, and each weight's hook
+  for (const id of ['Lrig', 'Lspk', 'Lhub']) { const p = part(id); p.e.style.transformOrigin = `${(300 - p.bx) * K}px ${(170 - p.by) * K}px`; }
+  for (const id of ['Ladd', 'Lfoc']) { const p = part(id); p.e.style.transformOrigin = `${-p.bx * K}px ${-p.by * K}px`; }
+  still = false;
+}
+layout(); addEventListener('resize', layout);
+
 /* ------------------------------------------------------------------ magnet field */
 const field = $('field'), fieldLines = [];
 [[46, '#C9B3FF'], [86, '#F6C99B'], [128, '#C9B3FF'], [176, '#F6C99B'], [228, '#C9B3FF']].forEach(([k, c], i) => {
-  const p = el('path', { d: `M183 884 C ${183 - k * .35} ${884 - k}, ${277 + k * .35} ${884 - k}, 277 884`, stroke: c, 'stroke-width': 2.2 - i * .25, 'stroke-dasharray': '6 9' }, field);
+  const d = `M183 884 C ${183 - k * .35} ${884 - k}, ${277 + k * .35} ${884 - k}, 277 884`;
+  el('path', { d, stroke: c, 'stroke-width': 9, opacity: .16 }, $('fieldGlow'));
+  const p = el('path', { d, stroke: c, 'stroke-width': 2.2 - i * .25, 'stroke-dasharray': '6 9' }, field);
   fieldLines.push(p);
 });
 
@@ -333,9 +354,9 @@ const field = $('field'), fieldLines = [];
 const cv = $('motes'), cx = cv.getContext('2d');
 let motes = [], DPR = 1;
 function sizeCanvas() {
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  DPR = 1;
   cv.width = innerWidth * DPR; cv.height = innerHeight * DPR;
-  const n = Math.round(Math.min(70, innerWidth * innerHeight / 14000));
+  const n = Math.round(Math.min(40, innerWidth * innerHeight / 16000));
   motes = Array.from({ length: n }, () => ({
     x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: .6 + Math.random() * 1.9,
     vx: (Math.random() - .5) * 6, vy: -4 - Math.random() * 10, ph: Math.random() * 6.28, warm: Math.random() < .35
@@ -355,7 +376,6 @@ function drawMotes(dt, time) {
     if (m.x < -10) m.x = innerWidth + 10; if (m.x > innerWidth + 10) m.x = -10;
     const a = .35 + .35 * Math.sin(time * 1.3 + m.ph);
     cx.globalAlpha = a * bgAlpha;
-    cx.filter = 'none';
     const s = m.r * 6;
     cx.drawImage(sprite, m.x - s / 2, m.y - s / 2, s, s);
     cx.globalAlpha = Math.min(1, a + .25) * bgAlpha;
@@ -368,7 +388,7 @@ function drawMotes(dt, time) {
 /* paper grain (generated once) */
 (() => {
   const s = document.createElement('canvas'); s.width = s.height = 240; const g = s.getContext('2d'); const d = g.createImageData(240, 240);
-  for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (Math.random() - .5) * 120; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+  for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() < .5 ? 0 : 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = Math.random() * 16; }
   g.putImageData(d, 0, 0); $('grain').style.backgroundImage = `url(${s.toDataURL()})`;
 })();
 
@@ -449,7 +469,7 @@ const T = { setup: .6, accEnd: 1.8, snapEnd: 2.3, land: 3.9, squashEnd: 4.2, rev
 const X_F = 230, X_A = 370, PY = 170, R = 70;
 const Y0 = 330, D1 = 90, Y_SNAP_F = Y0 + D1, Y_LAND = 880 - F_TOTAL; // 712
 const SNAP_Y = (PY + Y_SNAP_F) / 2;
-let t0 = 0, last = 0, bgAlpha = 0, fired = {};
+let clock = 0, last = 0, bgAlpha = 0, fired = {}, running = false;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function focusY(t) {
@@ -477,18 +497,29 @@ function ropePaths(t, yF, yA, snapped) {
 
 function frame(now) {
   const time = now / 1000;
-  const dt = Math.min(.05, last ? time - last : .016); last = time;
-  let t = reduce ? 9 : time - t0;
+  const dt = Math.min(1 / 30, last ? time - last : 1 / 60); last = time;
+  clock += dt;
+  let t = reduce ? 9 : clock;
+  if (!running) return;
+  if (t > T.revealEnd + .6) { // story over: the scene is still, only the dust drifts
+    if (!still) { still = true; drawScene(T.revealEnd + .6, time, dt); }
+    drawMotes(dt, time); requestAnimationFrame(frame); return;
+  }
+  drawScene(t, time, dt);
+  requestAnimationFrame(frame);
+}
+
+function drawScene(t, time, dt) {
 
   // background / veil
   bgAlpha = easeOutCubic(seg(t, 0, T.setup));
   $('bg').style.opacity = bgAlpha;
-  $('under').style.filter = `blur(${(bgAlpha * 6).toFixed(2)}px)`;
 
   // rig glides down
   const rigIn = easeOutBack(seg(t, .05, .6), 1.2);
   const rigY = lerp(-330, 0, rigIn);
-  $('rig').setAttribute('transform', `translate(0 ${rigY})`);
+  const rigT = `translate3d(0,${(rigY * K).toFixed(2)}px,0)`;
+  $('Lrig').style.transform = rigT; $('Lhub').style.transform = rigT;
 
   // wheel rotation (counter-clockwise: the heavy left side goes down)
   let ang = 0;
@@ -497,7 +528,7 @@ function frame(now) {
     ang = -(dAcc / R) * 180 / Math.PI;
     if (t > T.accEnd) { const w = 2 * D1 / (T.accEnd - T.setup) / R * 180 / Math.PI; const k = 14; ang -= w * (1 - Math.exp(-k * (t - T.accEnd))) / k; }
   }
-  $('spokes').setAttribute('transform', `rotate(${ang} 300 170)`);
+  $('Lspk').style.transform = `${rigT} rotate(${ang.toFixed(2)}deg)`;
   const spd = t > T.setup && t < T.accEnd + .15 ? (t < T.accEnd ? seg(t, T.setup, T.accEnd) : 1 - seg(t, T.accEnd, T.accEnd + .15)) : 0;
   $('arcs').setAttribute('opacity', (spd * .85).toFixed(3));
   $('arcs').setAttribute('transform', `rotate(${ang * .35} 300 170)`);
@@ -544,9 +575,8 @@ function frame(now) {
   // ADDICT: settles, rises, then a soft lock tick pauses it, tilted and dimmed
   const lockK = easeOutCubic(seg(t, 1.95, 2.35));
   const tilt = lockK * 6 + swing * .6;
-  $('addict').setAttribute('transform', `translate(${X_A} ${yA + yRig}) rotate(${tilt} 0 0)`);
-  $('addictInner').setAttribute('opacity', (1 - lockK * .45).toFixed(3));
-  $('addictInner').style.filter = lockK ? `saturate(${1 - lockK * .5}) brightness(${1 - lockK * .3})` : '';
+  $('Ladd').style.transform = `translate3d(0,${((yA + yRig - Y0) * K).toFixed(2)}px,0) rotate(${tilt.toFixed(2)}deg)`;
+  $('Ladd').style.opacity = (1 - lockK * .5).toFixed(3);
   $('clasp').setAttribute('opacity', lockK.toFixed(3));
   $('clasp').setAttribute('transform', `translate(${X_A} ${yA + yRig - 22}) scale(${lerp(.6, 1, easeOutBack(lockK))})`);
   if (t >= 1.98 && !fired.tick) { fired.tick = 1; if (soundOn) tick(); }
@@ -576,7 +606,7 @@ function frame(now) {
     }
   }
   const fx = X_F + (t < 1.2 ? swing * .8 : 0);
-  $('focus').setAttribute('transform', `translate(${fx} ${yF + yRig}) translate(0 ${F_TOTAL}) scale(${sx} ${sy}) translate(0 ${-F_TOTAL}) rotate(${t < 1.2 ? -swing : 0} 0 0)`);
+  $('Lfoc').style.transform = `translate3d(${((fx - X_F) * K).toFixed(2)}px,${((yF + yRig - Y0) * K).toFixed(2)}px,0) rotate(${(t < 1.2 ? -swing : 0).toFixed(2)}deg) translateY(${(F_TOTAL * (1 - sy) * K).toFixed(2)}px) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
 
   // magnet field: calm breathing, then brightens and pulls during the last 25% of the drop
   const pull = t >= T.snapEnd ? seg(t, T.snapEnd + (T.land - T.snapEnd) * .75, T.land) : 0;
@@ -586,28 +616,26 @@ function frame(now) {
     p.setAttribute('opacity', ((.22 + .12 * Math.sin(time * 2 + i)) * (1 - glow) + glow * (.95 - i * .08)).toFixed(3));
     p.setAttribute('stroke-dashoffset', (time * (22 + glow * 120) + i * 7).toFixed(1));
   });
-  field.setAttribute('filter', glow > .2 ? 'url(#bloom)' : '');
+  $('fieldGlow').setAttribute('opacity', glow.toFixed(3));
 
   // landing dip of the whole canvas
   const dip = t >= T.land ? 2 * Math.exp(-14 * (t - T.land)) * Math.cos((t - T.land) * 30) : 0;
-  $('world').setAttribute('transform', `translate(0 ${dip.toFixed(2)})`);
+  $('stage').style.transform = dip ? `translate3d(0,${(dip * K).toFixed(2)}px,0)` : '';
 
   // reveal
   const rv = easeOutCubic(seg(t, T.squashEnd, T.revealEnd));
   $('deepen').style.opacity = rv;
-  $('stage').style.transform = `scale(${1 - rv * .02})`;
-  $('stage').style.filter = rv ? `blur(${(rv * 1.6).toFixed(2)}px)` : '';
   const card = $('card');
   card.style.opacity = rv;
   card.style.transform = `translateY(${(1 - rv) * 16}px) scale(${.96 + rv * .04})`;
   card.style.pointerEvents = rv > .3 ? 'auto' : 'none';
 
   stepSparks(dt); stepRipples(dt); drawMotes(dt, time);
-  requestAnimationFrame(frame);
 }
 
 function replay() {
-  t0 = performance.now() / 1000; fired = {};
+  clock = 0; last = 0; fired = {}; still = false;
+  if (!running) { running = true; requestAnimationFrame(frame); }
   sparks.forEach(s => s.node.remove()); sparks = []; ripples.forEach(r => r.node.remove()); ripples = [];
   $('trails').innerHTML = '';
 }
@@ -616,11 +644,26 @@ $('site').onchange = e => { target = e.target.value; $('underName').textContent 
 $('go').onclick = () => { if (APP) { try { BPBlock.home(); } catch (e) {} } else replay(); };
 $('dismiss').onclick = () => { try { BPBlock.close(); } catch (e) {} };
 
-// start after the fonts are ready, so the first frame already has the serif
-(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => {
-  t0 = performance.now() / 1000;
-  requestAnimationFrame(frame);
-});
+function configure(o) {
+  P = o || {};
+  kind = P.kind in HEAD ? P.kind : 'page';
+  target = P.target || 'youtube.com';
+  until = DEMO ? demoEnd : (+P.until || 0);
+  $('headline').textContent = HEAD[kind];
+  $('sub').textContent = P.detail || ''; $('sub').hidden = !P.detail;
+  paintPill();
+}
+// the app: BP_start({kind,target,detail,until}) shows a block, BP_stop() parks the page
+window.BP_start = o => { configure(o); replay(); };
+window.BP_stop = () => { // park: stop the loop and reset to the first frame, so the next block never flashes the old card
+  running = false; still = false;
+  sparks.forEach(x => x.node.remove()); sparks = []; ripples.forEach(r => r.node.remove()); ripples = [];
+  drawScene(0, 0, 0); drawMotes(0, 0);
+};
+
+// start after the fonts are ready (and two quiet frames), so the first frames are smooth
+const ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+if (!P.idle) ready.then(() => requestAnimationFrame(() => requestAnimationFrame(replay)));
 </script>
 </body>
 </html>
