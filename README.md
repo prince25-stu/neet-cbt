@@ -91,11 +91,12 @@ Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` 
   - sharing files to **Drive** and other apps;
   - picking PDFs and photos, including the camera for OMR;
   - full screen on tablets;
-  - on phones, the page is kept clear of the status and navigation bars (Android 15 draws apps under them), and the strips behind the bars take the page's light or dark colour;
+  - on phones, the page sits between the status bar and the navigation bar. On Android 15 the theme opts out of edge-to-edge for this, with inset padding as a fallback. The bars take the page's light or dark colour;
   - the portrait lock for notes;
   - the back button closing an open dialog.
 - **Download:** **📱 Android app** in the footer, or [the latest release](https://github.com/prince25-stu/neet-cbt/releases/latest/download/be-phaedra.apk).
 - **Install:** open the downloaded APK and allow installing from that source.
+- The footer shows the installed app's version (📱 Android app 1.1.x).
 - **Your data:** the app's data is separate from the browser's. Move it with **Backup** in the browser and **Restore** in the app.
 - **Version:** each build's version is the number of minutes since 2026-01-01, so every new APK installs over the last.
 - **Build:** the APK is built by `.github/workflows/android.yml` when `android/` changes on `main`, or with `cd android && ./gradlew assembleRelease` (Android SDK 35, JDK 17+).
