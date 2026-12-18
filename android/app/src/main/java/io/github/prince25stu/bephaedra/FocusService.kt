@@ -131,6 +131,13 @@ class FocusService : AccessibilityService() {
             }
         }
         // read the screen a moment after it settles (screens send many events while they draw)
+        // Settings and the permission screens are checked almost at once (a protected page or a "Remove access"
+        // card must not stay long enough to be tapped); other apps once the screen settles
+        if (isSettingsPkg(pkg) || pkg in INSTALLERS) {
+            if (scanJob != null) return
+            scanJob = Runnable { scan() }.also { h.postDelayed(it, 30) }
+            return
+        }
         scanJob?.let { h.removeCallbacks(it) }
         val delay = if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) 120L else 350L
         scanJob = Runnable { scan() }.also { h.postDelayed(it, delay) }
@@ -248,7 +255,7 @@ class FocusService : AccessibilityService() {
             Leave.BACK_HOME -> { performGlobalAction(GLOBAL_ACTION_BACK); h.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 250) }
             Leave.NONE -> {}
         }
-        h.postDelayed({ showOverlay(msg) }, 300)
+        h.postDelayed({ showOverlay(msg) }, if (leave == Leave.NONE) 0L else 150L)
     }
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()

@@ -10,13 +10,14 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationManagerCompat
 
 /**
  * YouTube study filter. With notification access the app may see which media is playing (the same
  * title and channel the media notification shows). When YouTube plays a video whose title and channel
- * have no NEET/JEE study word, it is paused and Focus mode leaves it. Notifications themselves are
- * not read.
+ * have no NEET/JEE study word, it is paused and Focus mode leaves it. Other apps' notifications are
+ * not read; only the system's warning about this app is cleared (see dismissWarning).
  */
 class MediaWatch : NotificationListenerService() {
     companion object {
@@ -38,6 +39,27 @@ class MediaWatch : NotificationListenerService() {
             m.addOnActiveSessionsChangedListener(sessions, me, h)
             update(m.getActiveSessions(me))
         }
+        runCatching { activeNotifications?.forEach { dismissWarning(it) } }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        sbn?.let { dismissWarning(it) }
+    }
+
+    /**
+     * Android's own "Be Phaedra Focus can view and control your screen / Remove access" notification
+     * (from the system's permission and safety apps) is cleared while Accessibility is a protected page.
+     * Only those system apps' notifications are looked at; no other notification is read.
+     */
+    private fun dismissWarning(sbn: StatusBarNotification) {
+        val p = sbn.packageName ?: return
+        if (p != "android" && !FocusService.isSettingsPkg(p)) return
+        if ("accessibility" !in FocusConfig.load(this).settingsBlocked()) return
+        val ex = sbn.notification?.extras ?: return
+        val text = listOf("android.title", "android.text", "android.bigText", "android.subText")
+            .joinToString(" ") { ex.getCharSequence(it)?.toString().orEmpty() }.lowercase()
+        if (!text.contains(getString(R.string.app_name).lowercase())) return
+        runCatching { cancelNotification(sbn.key) }
     }
 
     override fun onListenerDisconnected() {
