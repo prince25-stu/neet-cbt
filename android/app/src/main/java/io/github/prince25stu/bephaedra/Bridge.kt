@@ -116,6 +116,8 @@ class Bridge(private val a: MainActivity) {
             .put("acc", FocusService.accessibilityOn(a))
             .put("notif", MediaWatch.on(a))
             .put("locked", c.locked())
+            .put("svc", FocusService.instance != null)
+            .put("dbg", FocusService.debug)
             .put("now", System.currentTimeMillis())
             .put("pages", org.json.JSONArray(FocusConfig.SETTINGS_PAGES))
             .put("lockPages", org.json.JSONArray(FocusConfig.LOCK_PAGES.toList()))
@@ -138,12 +140,12 @@ class Bridge(private val a: MainActivity) {
     fun focusApps(): String {
         val pm = a.packageManager
         val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val skip = FocusService.SETTINGS_PKGS + a.packageName
+        val skip = setOf(a.packageName)
         val seen = HashSet<String>()
         val out = org.json.JSONArray()
         pm.queryIntentActivities(i, 0)
             .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
-            .filter { (p, _) -> p !in skip && seen.add(p) }
+            .filter { (p, _) -> p !in skip && !FocusService.isSettingsPkg(p) && seen.add(p) }
             .sortedBy { it.second.lowercase() }
             .forEach { (p, n) -> out.put(org.json.JSONObject().put("p", p).put("n", n)) }
         return out.toString()
