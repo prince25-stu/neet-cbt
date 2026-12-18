@@ -119,6 +119,8 @@ class Bridge(private val a: MainActivity) {
             .put("svc", FocusService.instance != null)
             .put("admin", AdminReceiver.on(a))
             .put("secure", Keeper.canWrite(a))
+            .put("img", ImageGuard.status(a))
+            .put("imgOk", Build.VERSION.SDK_INT >= 30)
             .put("dbg", FocusService.debug)
             .put("now", System.currentTimeMillis())
             .put("pages", org.json.JSONArray(FocusConfig.SETTINGS_PAGES))
@@ -136,6 +138,10 @@ class Bridge(private val a: MainActivity) {
         FocusConfig.save(a, next)
         return ""
     }
+
+    /** starts the Block (Private) model download (also started by the blocker when needed) */
+    @JavascriptInterface
+    fun focusModel() { ImageGuard.download(a) }
 
     /** the apps on the phone that can be blocked: [{p: package, n: name}] */
     @JavascriptInterface

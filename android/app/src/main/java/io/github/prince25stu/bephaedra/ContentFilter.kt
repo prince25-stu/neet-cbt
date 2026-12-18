@@ -1,76 +1,95 @@
 package io.github.prince25stu.bephaedra
 
 /**
- * Adult and "girls" filter, by text only (pictures can't be seen; their captions can).
- *  - Explicit words: blocked in any app, always (no study exception).
- *  - Girl-related words: in browsers, the Google app and AI apps, a page is blocked when they outnumber
- *    the science / question words on it. So "A girl throws a ball at 20 m/s…" or a biology answer about
- *    the female reproductive system passes, a "girls photos" search does not.
- * Terms ending in '*' match as a word start; the rest match whole words or phrases.
+ * Text rules for Focus mode's adult / private filter.
+ * - Adult words and sites: blocked anywhere while Focus mode is on.
+ * - Girl / women words and girls' names: blocked in searches and AI chats, unless the text looks like a
+ *   study question (physics, chemistry, biology…), e.g. "A girl throws a ball at 10 m/s…".
+ * Matching is by whole words, so "sita" does not match "necessitate".
  */
 object ContentFilter {
+    /** whole words / phrases */
+    private val ADULT_WORDS = listOf(
+        "porn", "porno", "pornography", "xxx", "nsfw", "nude", "nudes", "nudity", "sexy", "sex video", "sex videos", "sex chat",
+        "sexting", "sex scene", "sex story", "sex stories", "hot girl", "hot girls", "hot video", "hot videos", "hot scene",
+        "hot aunty", "hot bhabhi", "desi bhabhi", "bhabhi sex", "aunty sex", "boobs", "boob", "tits", "titties", "hentai",
+        "milf", "blowjob", "handjob", "erotic", "erotica", "fetish", "lingerie", "strip club", "stripper", "camgirl", "cam girl",
+        "escort", "escorts", "call girl", "call girls", "hookup", "onlyfans", "only fans", "kamasutra", "leaked video",
+        "viral mms", "18+", "adult video", "adult videos", "adult movie", "bold scene", "bold scenes", "web series hot",
+        "chudai", "lund", "randi", "gaand", "bhosda", "bhosdi", "chusna",
+        "nangi", "nanga", "sexy video", "sexi", "bf video", "bp video", "blue film",
+        "चुदाई", "सेक्सी", "सेक्स वीडियो", "नंगी", "पोर्न", "चूत", "लंड", "रंडी",
+    )
+    /** parts of words (site names inside URLs) */
+    private val ADULT_PARTS = listOf(
+        "pornhub", "xvideos", "xnxx", "xhamster", "redtube", "youporn", "brazzers", "chaturbate", "stripchat", "spankbang",
+        "eporner", "onlyfans", "fapello", "desi49", "desi52", "masahub", "hqporner", "rule34", "nhentai", "porn",
+    )
+    private val GIRL_WORDS = listOf(
+        "girl", "girls", "girlfriend", "girlfriends", "gf", "ladki", "ladkiyan", "ladkiya", "ladkiyon", "larki", "larkiyan",
+        "larkiyon", "mahila", "mahilaye", "mahilayen", "mahilaon", "aurat", "auraten", "auraton", "woman", "women", "lady",
+        "ladies", "aunty", "aunties", "bhabhi", "bhabi", "heroine", "heroines", "actress", "actresses", "babe", "bae",
+        "kudi", "kudiyan", "chhori", "chhokri", "crush", "dulhan", "cute girl", "beautiful girl", "pretty girl",
+        "लड़की", "लड़कियां", "लड़कियों", "लड़कियाँ", "महिला", "महिलाएं", "औरत", "गर्लफ्रेंड", "भाभी", "आंटी", "हीरोइन",
+    )
+    /** common girls' names and actresses (words that are also everyday Hindi words, like diya or sapna, are left out) */
+    val NAMES = listOf(
+        "aaradhya", "aditi", "aishwarya", "aisha", "akanksha", "alia", "aliya", "amrita", "ananya", "anika", "anjali", "ankita",
+        "anushka", "anusha", "aparna", "archana", "arpita", "avni", "ayesha", "bhavna", "bhumi", "chitra", "deepika", "deepti",
+        "disha", "divya", "ekta", "fatima", "garima", "geeta", "gunjan", "hema", "hina", "isha", "ishita", "ishika", "janhvi",
+        "jasmine", "juhi", "kajal", "kareena", "karishma", "katrina", "kavita", "khushboo", "kiara", "kirti", "kriti", "kritika",
+        "madhuri", "mahi", "malvika", "manisha", "meera", "megha", "mehak", "monika", "mrunal", "muskan", "nandini", "neha",
+        "nidhi", "nikita", "nisha", "nora", "nupur", "palak", "pallavi", "parineeti", "payal", "pooja", "prachi", "pragya",
+        "pranjal", "pratibha", "preeti", "priya", "priyanka", "radhika", "rakhi", "rashmi", "rashmika", "ritika", "riya", "ruchi",
+        "rupali", "sakshi", "saloni", "samantha", "sana", "sanjana", "sara", "shalini", "shilpa", "shivani", "shraddha",
+        "shreya", "shruti", "simran", "sneha", "sonakshi", "sonali", "sonam", "sonia", "srishti", "sunny leone", "suhana",
+        "sushmita", "swati", "taapsee", "tamanna", "tamannaah", "tanvi", "tanya", "tripti", "triptii", "urfi", "urvashi",
+        "vaani", "vaishnavi", "vidya", "yami", "zara", "zoya", "kangana", "shehnaaz", "avneet", "jannat", "anveshi", "poonam",
+        "nushrratt", "esha", "huma", "bhumika", "shanaya", "khushi kapoor", "sara ali khan", "mouni", "hansika", "keerthy",
+        "sai pallavi", "pooja hegde", "rakul", "raashii", "nayanthara", "trisha", "anupama", "sreeleela", "krithi", "nabha",
+    )
     val AI_APPS = setOf(
         "com.openai.chatgpt", "com.google.android.apps.bard", "com.microsoft.copilot", "ai.perplexity.app.android",
-        "com.anthropic.claude", "ai.x.grok", "com.deepseek.chat", "ai.character.app", "com.meta.ai", "com.quora.poe",
-        "com.google.android.googlequicksearchbox",   // Google app: search and Gemini
+        "com.anthropic.claude", "com.deepseek.chat", "ai.x.grok", "com.google.android.googlequicksearchbox",
+        "com.character.ai", "ai.character.app", "com.meta.ai", "com.mistral.chat", "com.moonshot.kimichat",
+    )
+    /** apps whose search boxes are checked for girl words / names */
+    val SEARCH_APPS = setOf(
+        FocusService.YT, "com.instagram.android", "com.facebook.katana", "com.facebook.lite", "com.snapchat.android",
+        "com.pinterest", "com.twitter.android", "com.reddit.frontpage", "in.mohalla.sharechat", "in.mohalla.video",
+        "com.eterno.shortvideos", "com.google.android.apps.photos", "com.zhiliaoapp.musically", "com.ss.android.ugc.trill",
     )
 
-    private val EXPLICIT = listOf(
-        "porn*", "pornhub", "xvideos", "xnxx", "xhamster", "redtube", "youporn", "brazzers", "onlyfans", "nsfw", "xxx",
-        "hentai", "nudes", "nude pic*", "nude photo*", "nude video*", "naked girl*", "naked photo*", "naked video*",
-        "boobs", "tits", "horny", "sexting", "sex video*", "sex chat*", "sex stor*", "sex scene*", "hot sex", "desi sex",
-        "bhabhi sex", "aunty sex", "sexy video*", "sexy photo*", "sexy pic*", "sexy girl*", "sexy dance", "hot girl*",
-        "hot bhabhi", "hot aunty", "hot scene*", "hot video*", "milf", "camgirl*", "cam girl*", "call girl*", "escort*",
-        "erotic*", "lingerie", "kamasutra", "18+ video*", "adult video*", "adult content", "adult movie*", "masturbat*",
-        "orgasm*", "blowjob*", "fuck*", "pussy", "dick pic*", "rule34", "rule 34", "chudai", "chudi", "lund", "randi",
-        "nangi", "sexy", "अश्लील", "नंगी", "सेक्सी", "चुदाई",
-    )
+    private val splitter = Regex("[^\\p{L}\\p{N}+]+")
 
-    private val GIRLS = listOf(
-        "girl", "girls", "girlfriend", "gf", "ladki", "ladkiyan", "ladkiyon", "larki", "larkiyan", "mahila", "mahilaye",
-        "aurat", "auraten", "women", "woman", "bhabhi", "aunty", "actress*", "heroine*", "babe", "crush", "dating",
-        "kiss*", "romance", "romantic", "hottie", "bikini",
-        "लड़की", "लड़कियां", "लड़कियों", "महिला", "औरत", "गर्लफ्रेंड",
-    )
-
-    /** words that show a page or answer is about a question / science */
-    private val SCIENCE = listOf(
-        "mass", "velocity", "speed", "acceleration", "force", "friction", "energy", "momentum", "displacement", "distance",
-        "height", "time period", "kg", "m/s", "km/h", "newton*", "joule*", "watt*", "current", "resistance", "voltage",
-        "charge", "field", "lens", "mirror", "refraction", "wavelength", "frequency", "gravity", "projectile", "ball",
-        "mole*", "molar*", "ph", "acid*", "base", "salt", "reaction*", "compound*", "element*", "atom*", "molecul*", "bond*",
-        "oxidation", "reduction", "cell*", "tissue*", "gene*", "chromosom*", "dna", "rna", "protein*", "enzyme*", "hormon*",
-        "ovary", "ovaries", "ovum", "oogenesis", "menstrua*", "pregnan*", "fertili*", "zygote", "embryo*", "offspring",
-        "inherit*", "genotype*", "phenotype*", "dominant", "recessive", "puberty", "reproducti*", "gamete*", "probability",
-        "ratio", "percentage", "calculate*", "find", "solve*", "answer*", "option*", "correct", "incorrect", "statement*",
-        "assertion", "question*", "mcq*", "explain*", "solution*", "physics", "chemistry", "biology", "botany", "zoology",
-        "neet", "jee", "ncert", "class 11", "class 12", "chapter", "equation*", "formula*", "value", "unit*",
-    )
-
-    private fun regex(terms: List<String>): Regex {
-        val alt = terms.sortedByDescending { it.length }.joinToString("|") { t ->
-            if (t.endsWith("*")) Regex.escape(t.dropLast(1)) + "[\\p{L}\\p{M}]*" else Regex.escape(t)
+    /** the first of [list] in [text] as a whole word or phrase */
+    fun wordMatch(text: String, list: Collection<String>): String? {
+        if (list.isEmpty()) return null
+        val norm = " " + text.lowercase().split(splitter).filter { it.isNotEmpty() }.joinToString(" ") + " "
+        return list.firstOrNull { w ->
+            val k = " " + w.lowercase().split(splitter).filter { it.isNotEmpty() }.joinToString(" ") + " "
+            k.isNotBlank() && norm.contains(k)
         }
-        return Regex("(?<![\\p{L}\\p{M}\\p{N}])(?:$alt)(?![\\p{L}\\p{M}\\p{N}])", RegexOption.IGNORE_CASE)
     }
 
-    private val explicitRe = regex(EXPLICIT)
-    private val girlsRe = regex(GIRLS)
-    private val scienceRe = regex(SCIENCE)
-
-    /** the reason to block [text], or null. [web]: a browser, the Google app or an AI app */
-    fun check(text: String, web: Boolean, adult: Boolean, girls: Boolean): String? {
-        if (adult) explicitRe.find(text)?.let { return "Adult content band hai\n“${it.value.lowercase()}” Focus mode mein blocked hai" }
-        if (girls && web) {
-            val g = girlsRe.findAll(text).count()
-            if (g >= 2) {
-                val s = scienceRe.findAll(text).count()
-                if (s < g) return "Ye search / content band hai\nPadhai ke sawal chalenge, baaki nahi"
-            }
-        }
-        return null
+    fun adult(text: String): String? {
+        val low = text.lowercase()
+        return ADULT_PARTS.firstOrNull { low.contains(it) } ?: wordMatch(text, ADULT_WORDS)
     }
 
-    /** for the Jaanch line */
-    fun counts(text: String) = "girl:${girlsRe.findAll(text).count()} science:${scienceRe.findAll(text).count()}"
+    fun girl(text: String, extraNames: Collection<String>): String? =
+        wordMatch(text, GIRL_WORDS) ?: wordMatch(text, NAMES) ?: wordMatch(text, extraNames)
+
+    private val QUESTION = Regex(
+        "(?i)\\b(find|calculate|determine|compute|evaluate|derive|prove|explain|define|which of the following|assertion|" +
+            "statement|correct option|incorrect|mcq|numerical|formula|equation|reaction|mechanism|velocity|acceleration|" +
+            "momentum|voltage|resistance|frequency|wavelength|kinetic energy|potential energy|centripetal|" +
+            "mole|molar|molarity|enzyme|chromosome|gene|genes|genotype|phenotype|organism|species|hormone|ovary|ovum|" +
+            "menstrual|gamete|zygote|embryo|inheritance|pedigree|daltonism|haemophilia|colour blind|" +
+            "throws|thrown|projected|incline|pulley|displacement)\\b|" +
+            "\\d+(\\.\\d+)?\\s*(m/s|m|cm|km|kg|g|s|n|j|w|v|a|mol|k|°c|ml|l|hz|ohm|Ω)\\b"
+    )
+
+    /** a genuine study question / study text (then girl words and names are fine) */
+    fun looksLikeStudy(text: String): Boolean = StudyFilter.isStudy(text, emptySet()) || QUESTION.containsMatchIn(text)
 }

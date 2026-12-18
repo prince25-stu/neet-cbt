@@ -20,6 +20,8 @@ android {
         val minutes = ((System.currentTimeMillis() / 1000 - 1767225600L) / 60).toInt()
         versionCode = minutes
         versionName = "1.1." + minutes
+        // the image check's runtime is native: phones only (keeps the APK smaller)
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     signingConfigs {
@@ -49,4 +51,5 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.webkit:webkit:1.12.1")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
 }

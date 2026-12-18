@@ -2,3 +2,6 @@
 -keepclassmembers class io.github.prince25stu.bephaedra.Bridge {
     @android.webkit.JavascriptInterface <methods>;
 }
+
+# ONNX Runtime (Block (Private) image check) is called through JNI
+-keep class ai.onnxruntime.** { *; }

@@ -1233,10 +1233,12 @@ function fcView(){
     ${d.pages.map(k=>{const f=forced.has(k),on=f||c.settings.includes(k),dis=f||(L&&c.settings.includes(k));const [n,h]=FC_PAGES[k]||[k,''];return `<label class="chk ${dis?'dis':''}"><input type="checkbox" data-fc="page" data-v="${k}" ${on?'checked':''} ${dis?'disabled':''}><span>${esc(n)}${f?' 🔒':''}${h?`<small>${esc(h)}</small>`:''}</span></label>`}).join('')}
     <label class="chk ${L&&c.tapBlock?'dis':''}" style="margin-top:4px;border-top:2px solid var(--line2)"><input type="checkbox" data-fc="tapBlock" ${c.tapBlock?'checked':''} ${L&&c.tapBlock?'disabled':''}><span>⚡ Settings list mein tap karte hi block<small>Jaise "Security and privacy" par tap kiya, to page khulne se pehle hi block. Upar tick kiye gaye pages par lagta hai.</small></span></label>
     <p class="mut xs" style="margin:6px 0 0">Permission chalu karne ke liye upar ke "Chalu karo" button se kholo — wo page 2 minute tak khula rehta hai.</p></div>
-  <div class="card"><h4>🔞 Content filter</h4>
-    <label class="chk ${L&&c.adult?'dis':''}"><input type="checkbox" data-fc="adult" ${c.adult?'checked':''} ${L&&c.adult?'disabled':''}><span>Adult content block<small>Porn, sexy, nude, vulgar baatein wagairah — kisi bhi app ya browser mein ye words dikhe (search, page, chat, AI) to turant band.</small></span></label>
-    <label class="chk ${L&&c.girls?'dis':''}"><input type="checkbox" data-fc="girls" ${c.girls?'checked':''} ${L&&c.girls?'disabled':''}><span>Girls search / content block<small>Browser, Google app aur AI (ChatGPT, Gemini…) mein girl, ladki, mahila, girlfriend jaise words wala search ya page band. <b>Padhai ke sawal chalenge</b> — jaise "A girl throws a ball…" ya biology ka female reproductive system.</small></span></label>
-    <p class="mut xs" style="margin:6px 0 0">Sirf text dekhta hai — photo nahi pehchan sakta, par photo results ke saath likhe words pakad leta hai. Kisi ka <b>naam</b> rokna ho to upar <b>Keywords</b> mein daal do.</p></div>
+  <div class="card"><h4>🔞 Adult &amp; private filter</h4>
+    <div class="st" style="border-top:0;padding-top:0"><div class="body">🔞 Adult content <small>Focus mode ON hote hi <b>hamesha band</b>: porn sites, gande / vulgar words aur baatein — kisi bhi app, browser ya AI mein. Iska switch nahi hai.</small></div><span class="chip ok">ON</span></div>
+    <label class="chk ${L&&c.girlText?'dis':''}"><input type="checkbox" data-fc="girlText" ${c.girlText!==false?'checked':''} ${L&&c.girlText?'disabled':''}><span>Ladki / girl wali search band<small>Browser, Google, YouTube, Instagram aur AI apps (ChatGPT, Gemini…) mein girl, ladki, mahila, girlfriend, actress aur ladkiyon ke naam. <b>Padhai ke sawaal chalenge</b> — jaise "A girl throws a ball at 10 m/s…" ya biology ka female reproductive system.</small></span></label>
+    <div style="margin:4px 0 6px"><b style="font-size:13.5px">Aur naam jo band hon</b> <span class="mut xs">(200+ aam naam pehle se hain)</span>${fcChips(c.names||[],'names',L)}${fcAdd('names','naam likho')}</div>
+    <label class="chk ${L&&c.imgBlock?'dis':''}"><input type="checkbox" data-fc="imgBlock" ${c.imgBlock?'checked':''} ${L&&c.imgBlock?'disabled':''} ${d.imgOk===false?'disabled':''}><span>Block (Private)<small>Screen par <b>ladki ki photo</b> ya adult / revealing photo dikhe to block — browser, YouTube, Instagram, AI aur baaki apps mein. Phone par hi har 3 second jaanch hoti hai; photo na save hoti hai, na kahin jaati hai. Battery thodi zyada lagegi. ${d.imgOk===false?'<b class="bad">Android 11 ya naya chahiye.</b>':''}</small>${c.imgBlock||d.img?`<small style="margin-top:4px"><b>${d.img==='ready'?'✅ Model taiyaar':String(d.img||'').startsWith('downloading')?`⏬ Model download ho raha hai… ${d.img.split(':')[1]}%`:String(d.img||'').startsWith('error')?`⚠️ Download nahi hua (${esc(d.img.slice(6))}) — internet chalu karke Focus screen dobara kholo`:'⏬ Model (~10 MB) download hoga'}</b></small>`:''}</span></label>
+    <p class="mut xs" style="margin:6px 0 0">Photo pehchan'ne ka model (NudeNet) pehli baar internet se ek baar download hota hai (~10 MB). Galti ho sakti hai: kabhi koi photo chhoot sakti hai, kabhi bina wajah block ho sakta hai (jaise female teacher ka lecture).</p></div>
   <div class="card"><h4>6. YouTube</h4>
     <label class="chk ${L&&c.ytStudy?'dis':''}"><input type="checkbox" data-fc="ytStudy" ${c.ytStudy?'checked':''} ${L&&c.ytStudy?'disabled':''}><span>Sirf NEET / JEE study videos chalein<small>Video ke naam aur channel mein study word (physics, NEET, organic, PYQ, lecture, Physics Wallah…) na ho to video ruk jayega. ${d.notif?'':'<b class="bad">Notification access chahiye.</b>'}</small></span></label>
     <label class="chk ${L&&c.ytShorts?'dis':''}"><input type="checkbox" data-fc="ytShorts" ${c.ytShorts?'checked':''} ${L&&c.ytShorts?'disabled':''}><span>Shorts band<small>YouTube app mein Shorts khulte hi wapas</small></span></label>
@@ -1247,7 +1249,7 @@ function fcAppsHtml(){const c=FC.d.cfg,L=FC.d.locked,apps=FC.apps||[],blocked=ne
   const missing=c.apps.filter(p=>!apps.some(a=>a.p===p));
   return `${FC.apps?shown.map(a=>{const on=blocked.has(a.p),dis=L&&on;return `<label class="chk ${dis?'dis':''}"><input type="checkbox" data-fc="app" data-v="${esc(a.p)}" ${on?'checked':''} ${dis?'disabled':''}><span>${esc(a.n)}<small>${esc(a.p)}</small></span></label>`}).join('')||'<p class="mut xs">Koi app nahi mila</p>':'<p class="mut xs">Apps load ho rahe hain…</p>'}
     ${missing.map(p=>`<label class="chk dis"><input type="checkbox" checked disabled><span>${esc(p)}<small>phone par nahi mila</small></span></label>`).join('')}`}
-function fcPaint(){const el=$('#fcScr');if(el.hidden)return;const y=el.scrollTop,ap=$('#fcScr .apps')?.scrollTop||0;el.innerHTML=fcView();el.scrollTop=y;const A=$('#fcScr .apps');if(A)A.scrollTop=ap}
+let fcPoll=0;function fcPaint(){const el=$('#fcScr');if(el.hidden)return;clearTimeout(fcPoll);if(String(FC.d?.img||'').startsWith('downloading'))fcPoll=setTimeout(()=>{if(!$('#fcScr').hidden&&fcHas()){fcLoad();fcPaint()}},1500);const y=el.scrollTop,ap=$('#fcScr .apps')?.scrollTop||0;el.innerHTML=fcView();el.scrollTop=y;const A=$('#fcScr .apps');if(A)A.scrollTop=ap}
 function fcShow(){const el=$('#fcScr');el.hidden=false;el.scrollTop=0;document.body.classList.add('lock');
   if(fcHas()){fcLoad();if(!FC.d){toast('Focus settings nahi mile');}
     if(!FC.apps)setTimeout(()=>{try{FC.apps=JSON.parse(BPApp.focusApps())}catch(e){FC.apps=[]}fcPaint()},30)}
@@ -1261,7 +1263,7 @@ async function fcClick(t){const k=t.dataset.k,v=t.dataset.v,c={...FC.d.cfg};
     case 'close':fcClose();break;
     case 'open':BPApp.focusOpen(k);break;
     case 'rm':c[k]=c[k].filter(x=>x!==v);fcSave(c);break;
-    case 'add':{const i=$(`#fcScr [data-in="${k}"]`);let w=(i.value||'').trim().toLowerCase();if(k==='sites')w=w.replace(/^https?:\/\//,'').replace(/^www\./,'').split(/[/?#:]/)[0];
+    case 'add':{if(!c[k])c[k]=[];const i=$(`#fcScr [data-in="${k}"]`);let w=(i.value||'').trim().toLowerCase();if(k==='sites')w=w.replace(/^https?:\/\//,'').replace(/^www\./,'').split(/[/?#:]/)[0];
       if(!w){i.focus();return}if(k==='sites'&&!w.includes('.')){toast('Poora naam likho, jaise instagram.com');return}
       if(!c[k].includes(w)){c[k]=[...c[k],w];if(fcSave(c))setTimeout(()=>$(`#fcScr [data-in="${k}"]`)?.focus(),0)}else i.value='';break}
     case 'lock':{const d=$('#fcDate').value,hm=$('#fcTime').value||'00:00';if(!d){toast('Date chuno');return}const at=tlDayMs(d,hm);
@@ -1279,8 +1281,8 @@ function fcChange(t){const c={...FC.d.cfg},v=t.dataset.v;
     case 'ytStudy':c.ytStudy=t.checked;if(t.checked&&!FC.d.notif)toast('Notification access bhi chalu karo',3200);break;
     case 'ytShorts':c.ytShorts=t.checked;break;
     case 'tapBlock':c.tapBlock=t.checked;break;
-    case 'adult':c.adult=t.checked;break;
-    case 'girls':c.girls=t.checked;break;
+    case 'girlText':c.girlText=t.checked;break;
+    case 'imgBlock':c.imgBlock=t.checked;if(t.checked){try{BPApp.focusModel()}catch(_){}setTimeout(()=>{fcLoad();fcPaint()},1500)}break;
     default:return}
   fcSave(c)}
 document.addEventListener('click',e=>{const t=e.target.closest('#fcScr [data-fc]');if(!t||t.tagName==='INPUT')return;e.preventDefault();fcClick(t)});
