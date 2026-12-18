@@ -102,6 +102,34 @@ Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` 
 - **Build:** the APK is built by `.github/workflows/android.yml` when `android/` changes on `main`, or with `cd android && ./gradlew assembleRelease` (Android SDK 35, JDK 17+).
 - **Signing:** it is signed with `android/signing/bephaedra.jks`, which is kept in the repository on purpose so every build installs over the last. The repository is public, so only install Be Phaedra APKs from this repository's Releases.
 
+## Focus mode (Android app only)
+
+**🛡️ Focus** in the header, inside the Android app. It blocks distractions on the whole phone.
+
+The rules are saved in the app itself (`FocusConfig`), not in the page, so the app's Reset and clearing site data don't switch them off. What it blocks:
+1. **Apps:** pick from the apps on the phone. A blocked app goes back to the home screen.
+2. **Keywords:** if any app's screen shows one of the words, Focus leaves that screen. Short words (3 letters or fewer) must stand alone.
+3. **Websites:** the browser's address bar is read; the domain and its subdomains are blocked. This works in Chrome, Samsung Internet, Firefox, Edge, Brave, Opera and more.
+4. **Settings pages:** Accessibility, Security & privacy, this app's info / uninstall, Notification access, Date & time, Developer options and Reset. A page is recognised by its screen class and the title at the top.
+5. **YouTube:**
+   - Only NEET / JEE study videos. With **Notification access** the app sees the playing video's title and channel. If neither has a study word (`StudyFilter.kt`: subjects, chapters, exams, coaching channels, Hindi words, plus your own words), the video is paused and left. This also covers YouTube Music and youtube.com in a browser.
+   - Shorts can be blocked as well.
+
+**How it works:**
+- It runs through an **Accessibility service** (`FocusService`), which reads the text of the screen in front.
+- Nothing it reads is stored or sent; it is only compared with the rules.
+- A block shows a full-screen notice (an accessibility overlay).
+- The phone app, home screen, keyboards and system UI are never blocked.
+
+**Lock:**
+- Lasts until a date and time, at most 30 days.
+- Until then, Focus can't be switched off and nothing can be removed. Rules can only be added and the lock only extended.
+- The Accessibility, app info, Notification access and Date & time pages stay blocked during the lock.
+- **Chalu karo** opens a permission page that is still off, and it stays usable for 2 minutes.
+
+**Setting it up:**
+- Android 13+ may say **"Restricted setting"** for a sideloaded app. Fix: App info → ⋮ → **Allow restricted settings**, then switch on **Be Phaedra Focus** under Accessibility.
+
 ## Backup / Restore
 
 **Backup** and **Restore** are at the bottom of every page, next to *Check for update* and *Reset app*.

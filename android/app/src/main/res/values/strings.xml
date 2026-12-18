@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Be Phaedra</string>
+    <string name="focus_label">Be Phaedra Focus</string>
+    <string name="focus_summary">Focus mode: aapke chune hue apps, keywords, websites aur settings pages ko rokta hai.</string>
+    <string name="focus_desc">Be Phaedra ka Focus mode. Ye screen par dikh raha text padhta hai, taaki aapke chune hue apps, keywords, websites, settings pages aur YouTube ke non-study videos rok sake. Padha hua kuch bhi save nahi hota aur phone se bahar nahi jaata.</string>
+    <string name="media_label">Be Phaedra YouTube filter</string>
 </resources>

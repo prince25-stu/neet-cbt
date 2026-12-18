@@ -104,4 +104,74 @@ class Bridge(private val a: MainActivity) {
             }
         }
     }
+
+    // ---------- Focus mode ----------
+
+    /** {cfg, acc: accessibility on, notif: notification access on, locked, now} */
+    @JavascriptInterface
+    fun focusGet(): String {
+        val c = FocusConfig.load(a)
+        return org.json.JSONObject()
+            .put("cfg", c.toJson())
+            .put("acc", FocusService.accessibilityOn(a))
+            .put("notif", MediaWatch.on(a))
+            .put("locked", c.locked())
+            .put("now", System.currentTimeMillis())
+            .put("pages", org.json.JSONArray(FocusConfig.SETTINGS_PAGES))
+            .put("lockPages", org.json.JSONArray(FocusConfig.LOCK_PAGES.toList()))
+            .toString()
+    }
+
+    /** saves the rules; "" when saved, otherwise why not (a lock only allows stricter rules) */
+    @JavascriptInterface
+    fun focusSet(json: String): String {
+        val next = try { FocusConfig.parse(org.json.JSONObject(json)) } catch (e: Exception) { return "Galat settings" }
+        val now = FocusConfig.load(a)
+        val why = now.whyNot(next)
+        if (why.isNotEmpty()) return why
+        FocusConfig.save(a, next)
+        return ""
+    }
+
+    /** the apps on the phone that can be blocked: [{p: package, n: name}] */
+    @JavascriptInterface
+    fun focusApps(): String {
+        val pm = a.packageManager
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val skip = FocusService.SETTINGS_PKGS + a.packageName
+        val seen = HashSet<String>()
+        val out = org.json.JSONArray()
+        pm.queryIntentActivities(i, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .filter { (p, _) -> p !in skip && seen.add(p) }
+            .sortedBy { it.second.lowercase() }
+            .forEach { (p, n) -> out.put(org.json.JSONObject().put("p", p).put("n", n)) }
+        return out.toString()
+    }
+
+    /**
+     * Opens the system page where the user switches a Focus permission on: "acc" (Accessibility),
+     * "notif" (Notification access) or "appinfo" (this app's info page, for "Allow restricted settings").
+     * Focus mode would block these pages, so the one opened here is allowed for two minutes, but only
+     * while the permission is still off.
+     */
+    @JavascriptInterface
+    fun focusOpen(what: String) {
+        val until = System.currentTimeMillis() + 120_000
+        val i = when (what) {
+            "notif" -> {
+                if (!MediaWatch.on(a)) FocusService.grace = "notifaccess" to until
+                Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            }
+            "appinfo" -> {
+                if (!FocusService.accessibilityOn(a)) FocusService.grace = "appinfo" to until
+                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.packageName))
+            }
+            else -> {
+                if (!FocusService.accessibilityOn(a)) FocusService.grace = "accessibility" to until
+                Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            }
+        }
+        a.runOnUiThread { runCatching { a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    }
 }
