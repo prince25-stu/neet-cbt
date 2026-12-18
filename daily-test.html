@@ -781,7 +781,7 @@ ${i}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.36.0',APP_DATE='2026-12-17';
+const APP_VERSION='1.36.1',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -2155,11 +2155,12 @@ function neatInk(strokes,st={}){ // st remembers the writer's size between calls
   for(const t of todo)if(!out[t.i].neat)out[t.i]={...out[t.i],neat:true};
   return out;
 }
-/* Full screen, always: hides the browser bars and the phone's status / navigation bars. The installed app opens
-   full screen by itself (manifest). In the browser it cannot start full screen (browsers allow it only after a tap),
-   so it comes on with the first tap — and again with the next tap if the back gesture ever took it out. */
+/* Full screen on tablets only: hides the browser bars and the status / navigation bars. Browsers allow it only
+   after a tap, so it comes on with the first tap — and again with the next tap if the back gesture took it out.
+   Phones (shorter side under 600 px) stay like any other app, with the status and navigation bars. */
+const isPhone=()=>Math.min(screen.width,screen.height)<600;
 const fullOn=()=>!!document.fullscreenElement||matchMedia('(display-mode: fullscreen)').matches;
-addEventListener('pointerup',()=>{const de=document.documentElement;if(fullOn()||!de.requestFullscreen)return;
+addEventListener('pointerup',()=>{const de=document.documentElement;if(isPhone()||fullOn()||!de.requestFullscreen)return;
   de.requestFullscreen({navigationUI:'hide'}).catch(()=>{})},true);
 let INK_CLIP=null; // copied handwriting: stays while the app is open, so it can be pasted into another note too
 function openInk(onSave,opt={}){
