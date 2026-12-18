@@ -84,7 +84,7 @@ Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` 
 
 ## Time Lock
 
-The **🔒 Time Lock** button at the top, next to **Notes**, opens a panel that lets you write something, pick a date, and lock it. Until that date it cannot be read, edited or deleted. Each locked note shows the unlock date and the time left; once it is open you can read or delete it.
+The **🔒 Time Lock** button at the top, next to **Notes**, opens a panel that lets you write something, pick a date **and a time** (e.g. 1 May 2027, 6:30 am; 12:00 am if left as it is), and lock it. Until that moment it cannot be read, edited or deleted. Each locked note shows the unlock date and time and the time left, which counts down while the panel is open; once it is open you can read or delete it.
 
 - **The message is time-lock encrypted** with drand's tlock. It is encrypted to the drand *quicknet* round at the unlock date. The key for that round does not exist until the drand network publishes the round's signature at that time. So nothing can read it early: not the app, not a change to the app's code, not the person who wrote it.
   - Only the title stays readable.
