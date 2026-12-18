@@ -238,8 +238,7 @@ class FocusService : AccessibilityService() {
 
     private class Seen(val texts: StringBuilder = StringBuilder(), val title: StringBuilder = StringBuilder(),
                        val ids: MutableList<String> = mutableListOf(), var url: String? = null, var count: Int = 0,
-                       val nodes: MutableList<Pair<String, Boolean>> = mutableListOf(),   // each text and whether it is an input box
-                       var shortsPlayer: String? = null)                                   // id of a visible, full-screen Shorts player
+                       val nodes: MutableList<Pair<String, Boolean>> = mutableListOf(),)   // each text and whether it is an input box
 
     private fun collect(n: AccessibilityNodeInfo?, s: Seen, inClickable: Boolean, topLimit: Int, urlId: String?, depth: Int) {
         if (n == null || s.count > 2500 || depth > 60) return
@@ -252,12 +251,6 @@ class FocusService : AccessibilityService() {
         if (!d.isNullOrBlank()) s.texts.append(d).append('\n')
         if (id != null) {
             s.ids += id
-            // the Shorts player fills the screen; the Shorts shelf in the feed / under a video is small
-            if (s.shortsPlayer == null && id.contains(":id/reel_") && n.isVisibleToUser) {
-                val r = Rect(); n.getBoundsInScreen(r)
-                val dm = resources.displayMetrics
-                if (r.height() >= dm.heightPixels * 0.6 && r.width() >= dm.widthPixels * 0.8) s.shortsPlayer = id.substringAfter(":id/")
-            }
             if (urlId != null && s.url == null && id.endsWith(":id/$urlId") && !t.isNullOrBlank()) s.url = t
         }
         if (!click && !t.isNullOrBlank()) {
@@ -286,7 +279,7 @@ class FocusService : AccessibilityService() {
         val topLimit = (resources.displayMetrics.heightPixels * 0.30).toInt()
         val urlId = BROWSERS[pkg]
         collect(root, s, false, topLimit, urlId, 0)
-        val all = s.texts.toString()
+        val all = if (pkg == YT) s.texts.lines().filterNot { it.trim().lowercase() in YT_LABELS }.joinToString("\n") else s.texts.toString()
         val low = all.lowercase()
         val title = s.title.toString()
 
@@ -323,17 +316,9 @@ class FocusService : AccessibilityService() {
 
         // 5) YouTube Shorts
         val shortsUrl = urlId != null && s.url?.let { u -> SHORTS_URL.containsMatchIn(u) } == true
-        // YouTube keeps an opened Shorts player in the tree, hidden *under* the normal video page, and Android still
-        // calls it visible. So the Shorts player counts only if it is the top-most view in the middle of the screen.
-        val shortsOnTop = pkg == YT && cfg.ytShorts && s.shortsPlayer != null && run {
-            val dm = resources.displayMetrics
-            val top = topIds(root, dm.widthPixels / 2, dm.heightPixels / 2)
-            val hit = top.any { it.contains(":id/reel_") }
-            if (!hit) note("$pkg · Shorts player peeche chhupa hai (upar: ${top.takeLast(2).joinToString { it.substringAfter(":id/") }}) → theek")
-            hit
-        }
+        val shortsOnTop = pkg == YT && cfg.ytShorts && shortsShowing(root)
         if (cfg.ytShorts && (shortsOnTop || shortsUrl)) {
-            note("$pkg → Shorts (${s.shortsPlayer ?: "url"}) BLOCK"); block("Shorts band hain\nLecture dekho, Shorts nahi", Leave.BACK, "page", "YouTube Shorts"); return
+            note("$pkg → Shorts ${if (shortsUrl) "(url)" else "player saamne"} BLOCK"); block("Shorts band hain\nLecture dekho, Shorts nahi", Leave.BACK, "page", "YouTube Shorts"); return
         }
 
         // adult content: always blocked while Focus mode is on, in every app
@@ -451,27 +436,65 @@ class FocusService : AccessibilityService() {
     }
 
     /** the active window, or the top app window when the active one is system UI, a keyboard or this app */
-    /** ids on the path to the top-most view at (x, y): at each level the child drawn last (on top) wins */
-    private fun topIds(root: AccessibilityNodeInfo, x: Int, y: Int): List<String> {
-        val ids = ArrayList<String>()
+    private class Hit(val id: String, val r: Rect, val scrollable: Boolean)
+
+    /** the views on the path to the top-most view at (x, y): at each level the child drawn last (on top) wins */
+    private fun topPath(root: AccessibilityNodeInfo, x: Int, y: Int): List<Hit> {
+        val out = ArrayList<Hit>()
         var n: AccessibilityNodeInfo? = root
-        val r = Rect()
         var depth = 0
         while (n != null && depth++ < 80) {
-            n.viewIdResourceName?.let { ids += it }
+            val r = Rect(); n.getBoundsInScreen(r)
+            out += Hit(n.viewIdResourceName?.substringAfter(":id/").orEmpty(), r, n.isScrollable)
             var best: AccessibilityNodeInfo? = null
             var bestOrder = Int.MIN_VALUE
+            val cr = Rect()
             for (i in 0 until n.childCount) {
                 val c = n.getChild(i) ?: continue
                 if (!c.isVisibleToUser) continue
-                c.getBoundsInScreen(r)
-                if (!r.contains(x, y)) continue
-                val order = c.drawingOrder
-                if (order >= bestOrder) { best = c; bestOrder = order }
+                c.getBoundsInScreen(cr)
+                if (!cr.contains(x, y)) continue
+                if (c.drawingOrder >= bestOrder) { best = c; bestOrder = c.drawingOrder }
             }
             n = best
         }
-        return ids
+        return out
+    }
+
+    private var lastShortsLog = ""
+
+    /**
+     * Is the YouTube Shorts *player* in front? Decided by what is really on top in the middle of the screen
+     * (YouTube keeps an opened Shorts player hidden under normal pages, and Android still calls it visible):
+     *  - the phone is upright (Shorts never play sideways), and
+     *  - on the top-most path there is a big `reel_…` view (≥ half the screen high, full width), and
+     *  - that path goes through a full-screen page: a `reel_…` view of (almost) the whole screen, or a
+     *    scrolling list whose item on the path is itself full-screen (the Shorts pager: one video per screen).
+     * The home feed, search and a normal video page never have a full-screen item, so they never count,
+     * even with a Shorts shelf in the middle.
+     */
+    private fun shortsShowing(root: AccessibilityNodeInfo): Boolean {
+        // the app window's size right now (follows rotation)
+        val win = Rect(); root.getBoundsInScreen(win)
+        val dm = resources.displayMetrics
+        val w = if (win.width() > 0) win.width() else dm.widthPixels
+        val h = if (win.height() > 0) win.height() else dm.heightPixels
+        if (w > h) return false
+        val path = topPath(root, win.left + w / 2, win.top + h / 2)
+        fun full(r: Rect) = r.height() >= h * 0.75 && r.width() >= w * 0.9
+        // a big Shorts view under the finger (the Shorts shelf's cards are about a third of the screen)
+        val reel = path.any { it.id.startsWith("reel_") && it.r.height() >= h * 0.5 && it.r.width() >= w * 0.9 }
+        // and a full-screen page: a full-screen Shorts view, or a scrolling list whose item is the whole screen
+        val page = path.indices.any { i ->
+            val p = path[i]
+            (p.id.startsWith("reel_") && full(p.r)) || (p.scrollable && i + 1 < path.size && full(path[i + 1].r))
+        }
+        val yes = reel && page
+        val tail = path.map { it.id }.filter { it.isNotEmpty() }.takeLast(3).joinToString("›").ifEmpty { "-" }
+        val small = path.any { it.id.startsWith("reel_") }
+        val log = "YouTube · saamne: $tail · " + when { yes -> "Shorts player"; small || reel -> "Shorts shelf → theek"; else -> "normal → theek" }
+        if (log != lastShortsLog) { lastShortsLog = log; note(log) }
+        return yes
     }
 
     private fun pickRoot(): AccessibilityNodeInfo? {
@@ -521,6 +544,8 @@ class FocusService : AccessibilityService() {
         runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
 
     enum class Leave { HOME, BACK, BACK_HOME, NONE }
+
+    private val YT_LABELS = setOf("shorts", "short", "#shorts", "shorts remix", "remix")
 
     private val SHORTS_URL = Regex("""(^|[/.])youtube\.com/shorts/""", RegexOption.IGNORE_CASE)
 
