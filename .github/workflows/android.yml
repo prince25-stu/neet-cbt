@@ -13,28 +13,34 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  apk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      # the runner image already has the Android SDK (ANDROID_HOME)
       - name: Build APK
         working-directory: android
-        env:
-          BP_VERSION_CODE: ${{ github.run_number }}0
-          BP_VERSION_NAME: 1.0.${{ github.run_number }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          set -o pipefail
+          if ! ./gradlew --no-daemon --console=plain assembleRelease 2>&1 | tee build.log; then
+            # surface the error as annotations (readable without the full log)
+            grep -E "^e: |error:|What went wrong|Could not|FAILED|> " build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1
+          fi
           cp app/build/outputs/apk/release/app-release.apk ../be-phaedra.apk
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -x
           gh release delete android --yes --cleanup-tag || true
-          gh release create android be-phaedra.apk --title "Be Phaedra Android app (1.0.${{ github.run_number }})" --latest \
-            --notes "Install: download be-phaedra.apk on the phone/tablet, open it and allow installing from this source. It opens the hosted app, so app updates arrive by themselves; a new APK is needed only when the Android part changes."
+          if ! gh release create android be-phaedra.apk --title "Be Phaedra Android app" --latest \
+            --notes "Install: download be-phaedra.apk on the phone/tablet, open it and allow installing from this source. It opens the hosted app, so app updates arrive by themselves; a new APK is needed only when the Android part changes." 2>&1 | tee rel.log; then
+            while IFS= read -r l; do echo "::error::$l"; done < rel.log; exit 1
+          fi

@@ -86,6 +86,13 @@ class Bridge(private val a: MainActivity) {
         a.runOnUiThread { a.startActivity(Intent.createChooser(i, p.name)) }
     }
 
+    /** the page's theme-color, e.g. "#090c15" */
+    @JavascriptInterface
+    fun setBarColor(c: String) {
+        val color = try { android.graphics.Color.parseColor(c.trim()) } catch (_: Exception) { return }
+        a.runOnUiThread { a.setBarColor(color) }
+    }
+
     /** "portrait", "landscape" or "" to follow the sensor again */
     @JavascriptInterface
     fun lockOrientation(o: String) {

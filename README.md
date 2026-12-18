@@ -90,12 +90,14 @@ Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` 
   - saving files to **Downloads**;
   - sharing files to **Drive** and other apps;
   - picking PDFs and photos, including the camera for OMR;
-  - full screen on tablets, with the status and navigation bars kept on phones;
+  - full screen on tablets;
+  - on phones, the page is kept clear of the status and navigation bars (Android 15 draws apps under them), and the strips behind the bars take the page's light or dark colour;
   - the portrait lock for notes;
   - the back button closing an open dialog.
 - **Download:** **📱 Android app** in the footer, or [the latest release](https://github.com/prince25-stu/neet-cbt/releases/latest/download/be-phaedra.apk).
 - **Install:** open the downloaded APK and allow installing from that source.
 - **Your data:** the app's data is separate from the browser's. Move it with **Backup** in the browser and **Restore** in the app.
+- **Version:** each build's version is the number of minutes since 2026-01-01, so every new APK installs over the last.
 - **Build:** the APK is built by `.github/workflows/android.yml` when `android/` changes on `main`, or with `cd android && ./gradlew assembleRelease` (Android SDK 35, JDK 17+).
 - **Signing:** it is signed with `android/signing/bephaedra.jks`, which is kept in the repository on purpose so every build installs over the last. The repository is public, so only install Be Phaedra APKs from this repository's Releases.
 

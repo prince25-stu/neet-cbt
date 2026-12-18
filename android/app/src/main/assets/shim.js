@@ -25,6 +25,11 @@
   try{Object.defineProperty(Document.prototype,'fullscreenElement',{get(){return B.isTablet()?document.documentElement:null},configurable:true})}catch(_){}
   // rotation lock (ink notes' Portrait: On)
   try{if(screen.orientation){screen.orientation.lock=o=>{B.lockOrientation(String(o||''));return Promise.resolve()};screen.orientation.unlock=()=>B.lockOrientation('')}}catch(_){}
+  // the strips behind the phone's status / navigation bars follow the page's theme-color (light / dark mode)
+  function bar(){const m=document.querySelector('meta[name=theme-color]');if(m&&m.content&&B.setBarColor)B.setBarColor(m.content)}
+  function watch(){bar();const m=document.querySelector('meta[name=theme-color]');if(m)new MutationObserver(bar).observe(m,{attributes:true});
+    else new MutationObserver((_,o)=>{if(document.querySelector('meta[name=theme-color]')){o.disconnect();watch()}}).observe(document.documentElement,{childList:true,subtree:true})}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',watch);else watch();
   // the back button closes an open dialog first
   window.bpBack=function(){const m=document.getElementById('modal');if(m&&!m.hidden){document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true}return false};
 })();
