@@ -22,6 +22,9 @@ import androidx.core.app.NotificationManagerCompat
 class MediaWatch : NotificationListenerService() {
     companion object {
         fun on(c: Context) = NotificationManagerCompat.getEnabledListenerPackages(c).contains(c.packageName)
+
+        /** YouTube is playing a study video right now (Block (Private) then lets a teacher's face pass) */
+        @Volatile var studyVideo = false
     }
 
     private val h = Handler(Looper.getMainLooper())
@@ -104,8 +107,8 @@ class MediaWatch : NotificationListenerService() {
 
     private fun check(c: MediaController) {
         val cfg = FocusConfig.load(this)
-        if (!cfg.enabled || !cfg.ytStudy || !isYouTube(c.packageName)) return
-        if (c.playbackState?.state != PlaybackState.STATE_PLAYING) return
+        if (!cfg.enabled || !isYouTube(c.packageName)) return
+        if (c.playbackState?.state != PlaybackState.STATE_PLAYING) { studyVideo = false; return }
         val md = c.metadata ?: return
         val title = md.getString(MediaMetadata.METADATA_KEY_TITLE) ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: return
         if (title.isBlank()) return
@@ -113,7 +116,8 @@ class MediaWatch : NotificationListenerService() {
             md.getString(MediaMetadata.METADATA_KEY_ARTIST), md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
             md.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE), md.getString(MediaMetadata.METADATA_KEY_ALBUM),
         ).joinToString(" ")
-        if (StudyFilter.isStudy("$title $who", cfg.ytAllow)) return
+        studyVideo = StudyFilter.isStudy("$title $who", cfg.ytAllow)
+        if (studyVideo || !cfg.ytStudy) return
         runCatching { c.transportControls.pause() }
         // the same video keeps sending updates: leave it only once
         val key = c.packageName + "|" + title
