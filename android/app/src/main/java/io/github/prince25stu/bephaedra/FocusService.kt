@@ -67,8 +67,16 @@ class FocusService : AccessibilityService() {
             || p.contains("permissioncontroller") || p.contains("permissionmanager") || p == "com.oneplus.security"
             || p == "com.huawei.systemmanager" || p == "com.iqoo.secure" || p == "com.samsung.android.lool"
 
-        /** what the blocker saw last (shown on the Focus screen, to see why something was or wasn't blocked) */
-        @Volatile var debug: String = ""
+        /** the last screens the blocker checked and what it did (shown under Jaanch on the Focus screen) */
+        private val log = ArrayDeque<String>()
+        val debug: String get() = synchronized(log) { log.joinToString("\n") }
+        fun note(line: String) = synchronized(log) {
+            val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+            val last = log.firstOrNull()
+            if (last != null && last.substring(9) == line) log.removeFirst()   // same screen again: just update the time
+            log.addFirst("$t $line")
+            while (log.size > 8) log.removeLast()
+        }
 
         fun accessibilityOn(c: android.content.Context): Boolean {
             val s = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
@@ -120,12 +128,14 @@ class FocusService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         e ?: return
         val cfg = FocusConfig.load(this)
-        if (!cfg.enabled || overlay != null) return
+        if (!cfg.enabled) { if (!debug.contains("OFF")) note("Focus mode OFF hai"); return }
+        if (overlay != null) return
         val pkg = e.packageName?.toString() ?: return
         if (pkg == packageName) return
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             e.className?.toString()?.let { if (!it.startsWith("android.widget.") && !it.startsWith("android.view.")) stateClass[pkg] = it }
             if (pkg in cfg.apps && pkg !in never && !isSettingsPkg(pkg)) {
+                note("$pkg → app BLOCK")
                 block("${labelOf(pkg)} abhi band hai", Leave.HOME)
                 return
             }
@@ -169,53 +179,76 @@ class FocusService : AccessibilityService() {
     private fun scan() {
         scanJob = null
         val cfg = FocusConfig.load(this)
-        if (!cfg.enabled) { debug = "Focus mode OFF hai"; return }
+        if (!cfg.enabled) { note("Focus mode OFF hai"); return }
         if (overlay != null) return
-        val root = pickRoot() ?: return
+        val root = pickRoot() ?: run { note("screen padh nahi paya (window nahi mili)"); return }
         val pkg = root.packageName?.toString() ?: return
-        if (pkg == packageName || pkg in never) return
-        if (pkg in cfg.apps && !isSettingsPkg(pkg)) { block("${labelOf(pkg)} abhi band hai", Leave.HOME); return }
+        if (pkg == packageName) return
+        val cls = stateClass[pkg].orEmpty().substringAfterLast('.')
+        val sys = pkg in never
+        if (sys && pkg != "android" && pkg != "com.android.systemui") return
+        if (!sys && pkg in cfg.apps && !isSettingsPkg(pkg)) { note("$pkg → app BLOCK"); block("${labelOf(pkg)} abhi band hai", Leave.HOME); return }
 
         val s = Seen()
         val topLimit = (resources.displayMetrics.heightPixels * 0.30).toInt()
         val urlId = BROWSERS[pkg]
         collect(root, s, false, topLimit, urlId, 0)
         val all = s.texts.toString()
+        val low = all.lowercase()
+        val title = s.title.toString()
 
-        // 4) settings pages
-        if (isSettingsPkg(pkg) || pkg in INSTALLERS) {
-            val title = s.title.toString()
-            val pages = settingsPages(pkg, all.lowercase(), title.lowercase())
-            val g = grace
-            val graced = g != null && g.second > System.currentTimeMillis() && g.first in pages
-            val on = cfg.settingsBlocked()
-            val blocked = !graced && pages.any { it in on }
-            debug = "$pkg · ${stateClass[pkg].orEmpty().substringAfterLast('.')} · page: ${pages.joinToString(",").ifEmpty { "-" }}" +
-                (if (graced) " (2 min chhoot)" else if (blocked) " → BLOCK" else if (pages.isNotEmpty()) " (tick nahi)" else "") +
-                " · title: " + title.replace('\n', ' ').take(60)
-            if (blocked) block("Ye settings page Focus mode mein band hai", Leave.BACK_HOME)
+        // any screen offering to switch this blocker off ("Be Phaedra Focus … Remove access / Turn off"),
+        // wherever it is: Settings, the system's safety screens, Google services, a system dialog
+        val mentionsUs = low.contains(focusLabel)
+        if (sys) {
+            if (mentionsUs && "accessibility" in cfg.settingsBlocked() && graceOk("accessibility")) {
+                note("$pkg (system) · Be Phaedra Focus dikha → BLOCK"); block("Ye setting Focus mode mein band hai", Leave.BACK)
+            }
             return
         }
-        debug = "$pkg · ${stateClass[pkg].orEmpty().substringAfterLast('.')}"
+
+        // 4) settings pages
+        if (isSettingsPkg(pkg) || pkg in INSTALLERS || mentionsUs) {
+            val pages = settingsPages(pkg, low, title.lowercase())
+            val graced = pages.any { !graceOk(it) }
+            val on = cfg.settingsBlocked()
+            val blocked = !graced && pages.any { it in on }
+            note("$pkg · $cls · page: ${pages.joinToString(",").ifEmpty { "-" }}" +
+                (if (graced) " (2 min chhoot)" else if (blocked) " → BLOCK" else if (pages.isNotEmpty()) " (tick nahi)" else "") +
+                " · title: " + title.replace('\n', ' ').take(50))
+            if (blocked) block("Ye settings page Focus mode mein band hai", Leave.BACK_HOME)
+            if (isSettingsPkg(pkg) || pkg in INSTALLERS || blocked) return
+        }
 
         // 3) websites
         if (urlId != null) {
             val host = s.url?.let { FocusConfig.normSite(it) }.orEmpty()
             if (host.isNotEmpty() && host.contains('.')) lastHost = host
             val bad = cfg.sites.firstOrNull { host == it || host.endsWith(".$it") }
-            if (bad != null) { block("$bad Focus mode mein band hai", Leave.BACK_HOME); return }
+            if (bad != null) { note("$pkg · $host → site BLOCK"); block("$bad Focus mode mein band hai", Leave.BACK_HOME); return }
         }
 
         // 5) YouTube Shorts
         if ((pkg == YT && cfg.ytShorts) && s.ids.any { it.contains(":id/reel_") }) {
-            block("YouTube Shorts band hain", Leave.BACK); return
+            note("$pkg → Shorts BLOCK"); block("YouTube Shorts band hain", Leave.BACK); return
         }
 
         // 2) keywords
         if (pkg !in noKeywords) {
             val k = firstMatch(all, cfg.keywords)
-            if (k != null) { block("“$k” wala content band hai", if (pkg == YT || urlId != null) Leave.BACK else Leave.BACK_HOME) }
+            if (k != null) {
+                note("$pkg → keyword “$k” BLOCK")
+                block("“$k” wala content band hai", if (pkg == YT || urlId != null) Leave.BACK else Leave.BACK_HOME)
+                return
+            }
         }
+        note("$pkg · $cls · theek")
+    }
+
+    /** false while the user is switching on a permission they opened from Be Phaedra (see Bridge.focusOpen) */
+    private fun graceOk(page: String): Boolean {
+        val g = grace ?: return true
+        return !(g.first == page && g.second > System.currentTimeMillis())
     }
 
     /** the active window, or the top app window when the active one is system UI, a keyboard or this app */
