@@ -248,7 +248,8 @@ class FocusService : AccessibilityService() {
         note("$pkg · $cls · theek")
     }
 
-    private val UNINSTALL = listOf("uninstall", "अनइंस्टॉल", "un-install", "remove app", "delete app")
+    private val UNINSTALL = listOf("uninstall", "अनइंस्टॉल", "un-install", "remove app", "delete app",
+        "deactivate", "निष्क्रिय", "device admin", "device administrator")
 
     /**
      * Looks at every window on screen (home screen, system popups and dialogs included, not only the app in
