@@ -121,6 +121,14 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
 - A block shows a full-screen notice (an accessibility overlay). It has a night gradient, a green shield badge, the reason, a short Hinglish study quote, the lock time left, **Padhai par wapas** / **Theek hai** buttons, and a bar showing when it closes by itself (12 s).
 - The phone app, home screen, keyboards and system UI are never blocked.
 
+**Start-up and Auto-ON:**
+- The blocker (and the YouTube filter) are **direct-boot aware**. After a restart they start before the phone is unlocked, so there is no gap at boot. Their settings are kept in device-protected storage, moved there once from the old place.
+- **Auto-ON** (`Keeper`):
+  - Grant `WRITE_SECURE_SETTINGS` once from a computer: `adb shell pm grant io.github.prince25stu.bephaedra android.permission.WRITE_SECURE_SETTINGS`.
+  - Then, while Focus mode is on, the blocker is switched back on at once if it is turned off in Settings.
+  - This is checked when the setting changes (observed by `MediaWatch`), when the blocker stops, after a restart (`LOCKED_BOOT_COMPLETED` / `BOOT_COMPLETED`) and after an app update (`MY_PACKAGE_REPLACED`).
+  - Focus mode itself is switched off only inside the app, where the lock applies.
+
 **Device admin:**
 - **Chalu karo** next to Device admin makes the app a device admin with no policies (`AdminReceiver`). It then shows under Settings → Security → Device admin apps.
 - While admin is on, Android refuses to uninstall the app.
