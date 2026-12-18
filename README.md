@@ -138,6 +138,7 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
   - **The story (4.8 s):** a twilight-violet scene with a brass pulley. The heavier FOCUS weight pulls the lighter ADDICT weight up, and then the rope snaps. ADDICT locks in place, tilted and dimmed. FOCUS falls freely onto a magnet, its field glowing as it pulls.
   - **The card:** a frosted card shows "This page / app / setting / video / content is blocked." or "Blocked (Private).", the reason in Hinglish, and what was blocked with the lock time left. **Return to Focus** goes to the home screen; **Dismiss** closes it.
   - **Controls:** Replay and an optional sound (a harp-string snap and a soft magnetic click) are in the top corner.
+  - **Smoothness:** the moving parts (pulley, wheel, FOCUS, ADDICT) are separate small layers moved with GPU transforms, so they slide without being redrawn. The app keeps one WebView loaded and parked, so a block starts at once, and a slow frame never makes the animation jump.
   - **Closing and fallback:** it closes by itself after 15 s. Before the phone's first unlock after a restart, or if the WebView fails, the older native notice is shown instead.
   - **Demo:** [block.html?demo=1](https://prince25-stu.github.io/neet-cbt/android/app/src/main/assets/block.html?demo=1) has a blocked-site menu.
 - The native notice has a night gradient, a green shield badge, the reason, a short Hinglish study quote, the lock time left, **Padhai par wapas** / **Theek hai** buttons, and a bar showing when it closes by itself (12 s).
