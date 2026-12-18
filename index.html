@@ -738,7 +738,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.39.1',APP_DATE='2026-12-17';
+const APP_VERSION='1.39.2',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1155,7 +1155,7 @@ function fcView(){
   <div class="card"><h4>1. Permissions</h4>
     <div class="st"><div class="body">${d.acc?'<span class="ok">✅</span>':'<span class="bad">❌</span>'} Accessibility <small>Blocker isi se chalta hai: apps, keywords, websites, settings, Shorts</small></div>${d.acc?'<span class="mut xs">On</span>':`<button class="btn sm pri" data-fc="open" data-k="acc">Chalu karo</button>`}</div>
     ${d.acc?'':`<p class="mut xs" style="margin:2px 0 8px">Settings mein <b>Installed apps / Downloaded apps → Be Phaedra Focus</b> chalu karo. Agar <b>"Restricted setting"</b> aaye to: <button class="btn sm ghost" data-fc="open" data-k="appinfo">App info kholo</button> → upar ⋮ → <b>Allow restricted settings</b>, phir dobara.</p>`}
-    <div class="st"><div class="body">${d.notif?'<span class="ok">✅</span>':'<span class="bad">❌</span>'} Notification access <small>Sirf YouTube study filter ke liye: chal raha video ka naam dekhta hai</small></div>${d.notif?'<span class="mut xs">On</span>':`<button class="btn sm" data-fc="open" data-k="notif">Chalu karo</button>`}</div>
+    <div class="st"><div class="body">${d.notif?'<span class="ok">✅</span>':'<span class="bad">❌</span>'} Notification access <small>YouTube study filter (chal raha video ka naam dekhta hai), aur Android ki "Remove access" wali warning notification turant hatata hai</small></div>${d.notif?'<span class="mut xs">On</span>':`<button class="btn sm" data-fc="open" data-k="notif">Chalu karo</button>`}</div>
     ${d.acc&&d.svc===false?`<p class="bad xs" style="margin:2px 0 8px">⚠️ Accessibility ON hai par blocker chal nahi raha. Be Phaedra Focus ko ek baar OFF karke phir ON karo.</p>`:''}
     ${d.dbg!=null?`<details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">🔍 Jaanch: blocker ne aakhri baar kya dekha</summary><p class="xs" style="margin:6px 0 0;word-break:break-word;font-family:ui-monospace,monospace">${esc(d.dbg||'Abhi kuch nahi: koi settings page kholo, phir yaha wapas aao')}</p><p class="mut xs" style="margin:4px 0 0">Koi page block na ho to wo page khol ke yaha aao aur iska screenshot bhejo.</p></details>`:''}
     <p class="mut xs" style="margin:8px 0 0">Jo screen par dikhta hai wo sirf phone par rules se milaya jaata hai — kuch save nahi hota, kahin nahi jaata.</p></div>
