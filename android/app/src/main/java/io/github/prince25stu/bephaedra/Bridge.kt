@@ -117,6 +117,7 @@ class Bridge(private val a: MainActivity) {
             .put("notif", MediaWatch.on(a))
             .put("locked", c.locked())
             .put("svc", FocusService.instance != null)
+            .put("admin", AdminReceiver.on(a))
             .put("dbg", FocusService.debug)
             .put("now", System.currentTimeMillis())
             .put("pages", org.json.JSONArray(FocusConfig.SETTINGS_PAGES))
@@ -164,6 +165,13 @@ class Bridge(private val a: MainActivity) {
             "notif" -> {
                 if (!MediaWatch.on(a)) FocusService.grace = "notifaccess" to until
                 Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            }
+            "admin" -> {
+                if (!AdminReceiver.on(a)) FocusService.grace = "appinfo" to until
+                Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                    .putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN, AdminReceiver.component(a))
+                    .putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                        "Focus mode ke liye: jab tak ye ON hai, Be Phaedra uninstall nahi ho sakta.")
             }
             "appinfo" -> {
                 if (!FocusService.accessibilityOn(a)) FocusService.grace = "appinfo" to until

@@ -121,6 +121,11 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
 - A block shows a full-screen notice (an accessibility overlay).
 - The phone app, home screen, keyboards and system UI are never blocked.
 
+**Device admin:**
+- **Chalu karo** next to Device admin makes the app a device admin with no policies (`AdminReceiver`). It then shows under Settings → Security → Device admin apps.
+- While admin is on, Android refuses to uninstall the app.
+- Admin can only be switched off on a page that names Be Phaedra with "deactivate" / "device admin". `guard()` leaves that page when App info / Uninstall is protected.
+
 **Lock:**
 - Lasts until a date and time, at most 30 days.
 - Until then, Focus can't be switched off and nothing can be removed. Rules can only be added and the lock only extended.
