@@ -86,11 +86,17 @@ Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` 
 
 The **🔒 Time Lock** button at the top, next to **Notes**, opens a panel that lets you write something, pick a date, and lock it. Until that date it cannot be read, edited or deleted. Each locked note shows the unlock date and the time left; once it is open you can read or delete it.
 
-- **Reset app** does not remove it. Time Lock is stored in its own browser database (`be-phaedra-vault`), separate from the app's data.
-- It is removed only if you clear the browser's site data or uninstall the app.
-- **First opening needs internet.** The date is checked once against the site's server clock, so moving the phone's date forward does not open it. After that it opens offline too.
-- **Moving the clock back changes nothing.** The highest time ever seen is remembered.
-- The text is stored on the device, not encrypted, so someone with developer tools could still read it.
+- **The message is time-lock encrypted** with drand's tlock. It is encrypted to the drand *quicknet* round at the unlock date. The key for that round does not exist until the drand network publishes the round's signature at that time. So nothing can read it early: not the app, not a change to the app's code, not the person who wrote it.
+  - Only the title stays readable.
+  - Locking needs no internet. Opening needs internet once, to fetch the key from `api.drand.sh` (with fallbacks). After that it is stored opened and readable offline.
+  - Notes locked before v1.35.0 only had a clock check. They are encrypted automatically the next time the app starts, and their readable text is removed.
+  - This depends on the public drand network (League of Entropy) still running on the unlock date.
+- **Reset app** does not remove it. Time Lock is stored in its own browser database (`be-phaedra-vault`), separate from the app's data. It is removed only if you clear the browser's site data or uninstall the app.
+- `tlock.min.js` is [tlock-js](https://github.com/drand/tlock-js) 0.9.0 bundled for the browser from `tools/tlock-entry.js`:
+  ```
+  npm i tlock-js esbuild
+  npx esbuild tools/tlock-entry.js --bundle --minify --format=iife --target=es2019 --legal-comments=none --outfile=tlock.min.js
+  ```
 
 ## Notes app (`notes/`)
 
