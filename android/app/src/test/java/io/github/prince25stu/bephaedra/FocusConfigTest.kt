@@ -105,7 +105,7 @@ class FocusConfigTest {
     @Test fun lockAllowsStricter() {
         assertEquals("", lk.whyNot(lk.copy(apps = setOf("a", "b", "c"), blockNew = true, lockUntil = t0 + 72 * H), t0))
     }
-    @Test fun lockAtMost30Days() {
-        assertEquals("A lock can last 30 days at most", on.whyNot(on.copy(lockUntil = t0 + 31 * 24 * H), t0))
+    @Test fun lockAtMost180Days() {
+        assertEquals("A lock can last 180 days at most", on.whyNot(on.copy(lockUntil = t0 + 181 * 24 * H), t0))
     }
 }
