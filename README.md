@@ -141,7 +141,16 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
 - There is no study exception. Clinical words such as "sex chromosome" or "reproduction" are not on the list.
 - The girl-search filter and the photo check ("Block (Private)", NudeNet + genderage on ONNX Runtime) were removed in 1.47. The models they had downloaded are deleted once when the blocker starts, and the APK no longer has native code, so it installs on every phone (not only 64-bit ARM) and is much smaller.
 
-**Changing the rules:** without a lock, every checkbox, app, keyword and website can be checked or unchecked at once. During a lock (below), nothing can be unchecked or removed until it ends; only more can be blocked. (1.47–1.48 had a 7 h / 24 h cooldown for unchecking; it was removed in 1.49 at the user's request, and any change still waiting from it is dropped.) `FocusConfig.whyNot` decides; covered by `FocusConfigTest` (`./gradlew testReleaseUnitTest`).
+**Cooldown** (`FocusConfig.plan` / `applyDue`):
+- While Focus mode is on, anything that makes the rules stricter happens at once, but anything that loosens them waits:
+  - every uncheck or removal (an app, a keyword, a website, a settings page, a protected accessibility service, YouTube study filter, Shorts, the three WhatsApp switches, block on tap, block new apps, the USB debugging lock, and Focus mode itself): **24 hours** later;
+  - adding an extra study word for YouTube (it lets more videos through): **24 hours** later.
+- The waiting change is kept in `pending` with its time and shown on the Focus screen ("Unblocks in 23h 59m", "Turns off in 23h 10m"); checking the item again cancels it. Asking again does not restart the clock.
+- Something turned on in the last 2 minutes can be turned off at once, to undo a mis-tap. Apps added by **Block newly installed apps** don't get this.
+- When the time comes (checked every time the blocker reads its rules), the change is made. Once Focus mode itself turns off, everything else that was waiting happens too. While Focus mode is off, every change is immediate.
+- Starting a lock cancels all waiting changes; during a lock nothing can be loosened at all.
+- History: 1.47–1.48 had this cooldown with 7 hours for apps; 1.49–1.52 had none; since 1.53 it is back with 24 hours for everything.
+- Covered by `FocusConfigTest` (`./gradlew testReleaseUnitTest`).
 
 **How it works:**
 - It runs through an **Accessibility service** (`FocusService`), which reads the text of the screen in front.

@@ -122,6 +122,8 @@ class Bridge(private val a: MainActivity) {
             .put("accs", Keeper.enabledNow(a).let { on ->
                 org.json.JSONArray(Keeper.services(a).map { (id, n) -> org.json.JSONObject().put("id", id).put("n", n).put("on", id in on) })
             })
+            .put("delay", FocusConfig.DELAY)
+            .put("appDelay", FocusConfig.APP_DELAY)
             .put("dbg", FocusService.debug)
             .put("now", System.currentTimeMillis())
             .put("pages", org.json.JSONArray(FocusConfig.SETTINGS_PAGES))
@@ -129,14 +131,17 @@ class Bridge(private val a: MainActivity) {
             .toString()
     }
 
-    /** saves the rules; "" when saved, otherwise why not (a lock only allows stricter rules) */
+    /**
+     * Saves the rules the Focus screen asks for; "" when saved, otherwise why not. While Focus mode is on,
+     * looser changes wait (see [FocusConfig.plan]); a lock allows only stricter rules.
+     */
     @JavascriptInterface
     fun focusSet(json: String): String = synchronized(FocusConfig) {
         val want = try { FocusConfig.parse(org.json.JSONObject(json)) } catch (e: Exception) { return "Invalid settings" }
         val cur = FocusConfig.load(a)
         val why = cur.whyNot(want)
         if (why.isNotEmpty()) return why
-        val next = want
+        val next = cur.plan(want)
         // "block new apps" starts from the apps on the phone now
         if (next.enabled && next.blockNew && !(cur.enabled && cur.blockNew)) NewApps.snapshot(a)
         FocusConfig.save(a, next)
