@@ -91,6 +91,7 @@ class FocusService : AccessibilityService() {
 
     private val h = Handler(Looper.getMainLooper())
     private var scanJob: Runnable? = null
+    private var scanDue = 0L   // when the scheduled scan runs
     private var overlay: View? = null
     private var lastBlockAt = 0L
     private val stateClass = HashMap<String, String>()   // package → its last screen (activity) class
@@ -184,17 +185,19 @@ class FocusService : AccessibilityService() {
                 return
             }
         }
-        // read the screen a moment after it settles (screens send many events while they draw)
-        // Settings and the permission screens are checked almost at once (a protected page or a "Remove access"
-        // card must not stay long enough to be tapped); other apps once the screen settles
-        if (isSettingsPkg(pkg) || pkg in INSTALLERS || pkg in never) {
-            if (scanJob != null) return
-            scanJob = Runnable { scan() }.also { h.postDelayed(it, 30) }
-            return
+        // read the screen a few ms after it changes: Settings and the permission screens almost at once, a newly
+        // opened screen after 40 ms, other changes after 100 ms. A later event never postpones a scan already
+        // planned (screens that keep changing, like a playing video, would otherwise never be read).
+        val delay = when {
+            isSettingsPkg(pkg) || pkg in INSTALLERS || pkg in never -> 20L
+            e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> 40L
+            else -> 100L
         }
+        val due = android.os.SystemClock.uptimeMillis() + delay
+        if (scanJob != null && scanDue <= due) return
         scanJob?.let { h.removeCallbacks(it) }
-        val delay = if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) 120L else 350L
-        scanJob = Runnable { scan() }.also { h.postDelayed(it, delay) }
+        scanDue = due
+        scanJob = Runnable { scan() }.also { h.postAtTime(it, due) }
     }
 
     private class Seen(val texts: StringBuilder = StringBuilder(), val title: StringBuilder = StringBuilder(),
@@ -646,7 +649,8 @@ class FocusService : AccessibilityService() {
             Leave.BACK_HOME -> { performGlobalAction(GLOBAL_ACTION_BACK); h.postDelayed({ performGlobalAction(GLOBAL_ACTION_HOME) }, 250) }
             Leave.NONE -> {}
         }
-        h.postDelayed({ showOverlay(msg, kind, target) }, if (leave == Leave.NONE) 0L else 150L)
+        // the notice covers the screen at once; it never takes key focus, so the back / home above still reach the app
+        showOverlay(msg, kind, target)
     }
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
@@ -758,15 +762,14 @@ class FocusService : AccessibilityService() {
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT,
         )
         if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         runCatching { wm.addView(root, lp); overlay = root } .onFailure { return }
 
-        // entrance: fade in, badge pops, content rises
-        root.alpha = 0f
-        root.animate().alpha(1f).setDuration(220).start()
+        // entrance: the background is there at once (nothing blocked shows through), then the badge pops and the content rises
         badge.scaleX = 0.6f; badge.scaleY = 0.6f
         badge.animate().scaleX(1f).scaleY(1f).setDuration(420).setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
         for (k in 1 until col.childCount) {
