@@ -80,4 +80,14 @@ class FocusConfigTest {
         assertEquals("Locked: blocked apps cannot be removed", g.whyNot(g.copy(apps = setOf("b")), t0 + H))
         assertEquals("", g.whyNot(g.copy(apps = setOf("a", "b", "c")), t0 + H))
     }
+
+    @Test fun whatsAppSwitchesWait24h() {
+        val w = on.copy(waUpdates = true, waStatus = true, waChannels = true)
+        val f = w.plan(w.copy(waChannels = false), t0)
+        assertTrue(f.waChannels); assertEquals(t0 + 24 * H, f.pending["flag:waChannels"])
+        val g = f.applyDue(t0 + 24 * H)
+        assertFalse(g.waChannels); assertTrue(g.waUpdates && g.waStatus)
+        assertEquals("Locked: WhatsApp Status blocking cannot be turned off",
+            w.copy(lockUntil = t0 + H).whyNot(w.copy(lockUntil = t0 + H, waStatus = false), t0))
+    }
 }

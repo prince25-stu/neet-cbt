@@ -795,7 +795,7 @@ ${i}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.47.0',APP_DATE='2026-12-19';
+const APP_VERSION='1.48.0',APP_DATE='2026-12-19';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1200,7 +1200,7 @@ const FC={d:null,apps:null,q:'',busy:false};
 const FC_PAGES={accessibility:['Accessibility','Prevents turning off any blocker'],security:['Security & privacy','Security, privacy, permissions and device admin'],
   appinfo:['Be Phaedra app info / Uninstall','Prevents force stop and uninstall'],notifaccess:['Notification access','Keeps the YouTube filter on'],
   datetime:['Date & time','Prevents changing the clock to end a lock early'],developer:['Developer options',''],reset:['Reset / Factory reset','']};
-const FC_FLAGS=['enabled','ytStudy','ytShorts','tapBlock','blockNew','adbLock'];
+const FC_FLAGS=['enabled','ytStudy','ytShorts','tapBlock','blockNew','adbLock','waUpdates','waStatus','waChannels'];
 const fcHas=()=>!!(window.BPApp&&BPApp.focusGet);
 function fcLoad(){try{FC.d=JSON.parse(BPApp.focusGet())}catch(e){FC.d=null}}
 function fcFmt(ms){return new Date(ms).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})}
@@ -1260,6 +1260,10 @@ function fcView(){
     ${fcFlag(i,c,L,'ytStudy','Allow only NEET / JEE study videos',`Videos whose title and channel have no study word (physics, NEET, organic, PYQ, lecture, Physics Wallah…) are paused.${d.notif?'':' <b class="bad">Needs notification access.</b>'}`)}
     ${fcFlag(i,c,L,'ytShorts','Block Shorts','Shorts are closed as soon as they open in the YouTube app')}
     <div style="margin-top:8px"><b style="font-size:13.5px">Extra study words</b><p class="mut xs" style="margin:2px 0 0">New words take effect after ${H} hours.</p>${fcChips(i.ytAllow,'ytAllow',false,'allow')}${L?'<p class="mut xs">Words cannot be added while locked.</p>':fcAdd('ytAllow','e.g. a teacher or channel name')}</div></div>
+  <div class="card"><h4>WhatsApp</h4><p class="mut xs" style="margin:0 0 2px">Chats and calls keep working. Also applies to WhatsApp Business.</p>
+    ${fcFlag(i,c,L,'waUpdates','Block the Updates tab','The Updates tab (Status and Channels) is closed as soon as it opens.')}
+    ${fcFlag(i,c,L,'waStatus','Block viewing status','Opening anyone\'s status is blocked, from the Updates tab or from a chat.')}
+    ${fcFlag(i,c,L,'waChannels','Block channels','Opening a channel is blocked.')}</div>
   ${d.accs?fcKeepCard(d,c,i,L):''}
   <p class="mut xs" style="text-align:center">Changes are saved automatically. The phone, home screen and keyboard are never blocked.</p></div>`}
 // other apps' accessibility kept on + USB debugging lock (both need the one-time computer permission)
@@ -1317,7 +1321,7 @@ function fcChange(t){const c=fcIntent(),v=t.dataset.v,f=t.dataset.fc;let key='fl
     case 'keep':c.keepAcc=fcTog(c.keepAcc,v,t.checked);key='keep:'+v;break;
     case 'ytStudy':c.ytStudy=t.checked;if(t.checked&&!FC.d.notif)toast('Turn on notification access as well',3200);break;
     case 'adbLock':c.adbLock=t.checked;if(t.checked)toast('USB debugging stays off while Focus mode is on',3200);break;
-    case 'ytShorts':case 'tapBlock':case 'blockNew':c[f]=t.checked;break;
+    case 'ytShorts':case 'tapBlock':case 'blockNew':case 'waUpdates':case 'waStatus':case 'waChannels':c[f]=t.checked;break;
     default:return}
   fcSave(c,t.checked?null:key)}
 document.addEventListener('click',e=>{const t=e.target.closest('#fcScr [data-fc]');if(!t||t.tagName==='INPUT')return;e.preventDefault();fcClick(t)});

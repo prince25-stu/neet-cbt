@@ -198,7 +198,9 @@ class FocusService : AccessibilityService() {
     }
 
     private class Seen(val texts: StringBuilder = StringBuilder(), val title: StringBuilder = StringBuilder(),
-                       val ids: MutableList<String> = mutableListOf(), var url: String? = null, var count: Int = 0)
+                       val ids: MutableList<String> = mutableListOf(), var url: String? = null, var count: Int = 0,
+                       val selected: MutableList<String> = mutableListOf(),   // texts of selected nodes (tabs)
+                       val top: MutableList<String> = mutableListOf())        // texts near the top (app bar), clickable or not
 
     private fun collect(n: AccessibilityNodeInfo?, s: Seen, inClickable: Boolean, topLimit: Int, urlId: String?, depth: Int) {
         if (n == null || s.count > 2500 || depth > 60) return
@@ -213,9 +215,11 @@ class FocusService : AccessibilityService() {
             s.ids += id
             if (urlId != null && s.url == null && id.endsWith(":id/$urlId") && !t.isNullOrBlank()) s.url = t
         }
-        if (!click && !t.isNullOrBlank()) {
+        if (n.isSelected) (t ?: d)?.let { if (it.isNotBlank()) s.selected += it.trim().lowercase() }
+        if (!t.isNullOrBlank()) {
             val r = Rect(); n.getBoundsInScreen(r)
-            if (r.top in 0 until topLimit) s.title.append(t).append('\n')
+            if (!click && r.top in 0 until topLimit) s.title.append(t).append('\n')
+            if (r.top in 0 until topLimit * 3 / 5) s.top += t.trim().lowercase()
         }
         for (i in 0 until n.childCount) collect(n.getChild(i), s, click, topLimit, urlId, depth + 1)
     }
@@ -271,6 +275,20 @@ class FocusService : AccessibilityService() {
             if (host.isNotEmpty() && host.contains('.')) lastHost = host
             val bad = cfg.sites.firstOrNull { host == it || host.endsWith(".$it") }
             if (bad != null) { note("$pkg · $host → site BLOCK"); block("$bad is blocked\nThis website is not available during Focus mode", Leave.BACK_HOME, "page", bad); return }
+        }
+
+        // WhatsApp: Updates tab, Status, channels
+        if (pkg in WHATSAPP && (cfg.waUpdates || cfg.waStatus || cfg.waChannels)) {
+            val what = whatsApp(pkg, s, low, title.lowercase(), cfg)
+            if (what != null) {
+                note("$pkg · $cls → WhatsApp $what BLOCK")
+                block(when (what) {
+                    "status" -> "WhatsApp Status is blocked\nStatus is not available during Focus mode"
+                    "channel" -> "WhatsApp channels are blocked\nChannels are not available during Focus mode"
+                    else -> "WhatsApp Updates is blocked\nStatus and channels are not available during Focus mode"
+                }, Leave.BACK, "page", "WhatsApp")
+                return
+            }
         }
 
         // 5) YouTube Shorts
@@ -588,6 +606,28 @@ class FocusService : AccessibilityService() {
         runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
 
     enum class Leave { HOME, BACK, BACK_HOME, NONE }
+
+    private val WHATSAPP = setOf("com.whatsapp", "com.whatsapp.w4b")
+    private val WA_UPDATES = setOf("updates", "अपडेट", "अपडेट्स")
+    private val WA_FOLLOWERS = Regex("^[\\d.,]+\\s*[a-z]{0,2}\\s*(followers?|फ़ॉलोअर|फॉलोअर)")
+
+    /**
+     * What a WhatsApp screen is, of the three that can be blocked: "status" (the status viewer, StatusPlaybackActivity),
+     * "channel" (a channel: its app bar shows "1.2K followers", or a newsletter screen) or "updates" (the Updates tab:
+     * its tab is selected, or the app bar says "Updates" over Status / Channels). null for anything else.
+     */
+    private fun whatsApp(pkg: String, s: Seen, low: String, title: String, cfg: FocusConfig): String? {
+        val cls = stateClass[pkg].orEmpty().lowercase()
+        val ids = s.ids.joinToString(" ").lowercase()
+        if (cfg.waStatus && (cls.contains("statusplayback") || ids.contains("status_playback") || ids.contains("statusplayback"))) return "status"
+        val tab = s.selected.any { sel -> WA_UPDATES.any { sel == it || sel.startsWith("$it,") || sel.startsWith("$it ") } }
+        val bar = title.lines().any { it.trim() in WA_UPDATES } &&
+            low.lines().any { it.trim() in setOf("status", "channels", "add status", "स्टेटस", "चैनल") }
+        // the Updates tab lists channels with their followers too: that list is not an open channel
+        if (cfg.waChannels && (cls.contains("newsletter") || (!tab && !bar && s.top.any { WA_FOLLOWERS.containsMatchIn(it) }))) return "channel"
+        if (cfg.waUpdates && (tab || bar)) return "updates"
+        return null
+    }
 
     private val YT_LABELS = setOf("shorts", "short", "#shorts", "shorts remix", "remix")
 
