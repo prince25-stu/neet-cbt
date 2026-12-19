@@ -25,6 +25,10 @@ class MediaWatch : NotificationListenerService() {
 
         /** YouTube is playing a study video right now (Block (Private) then lets a teacher's face pass) */
         @Volatile var studyVideo = false
+
+        /** length (ms) of the video the YouTube app is playing right now; 0 = nothing playing, -1 = unknown length */
+        @Volatile var ytPlayingMs = 0L
+        @Volatile var ytTitle = ""
     }
 
     private val h = Handler(Looper.getMainLooper())
@@ -99,16 +103,29 @@ class MediaWatch : NotificationListenerService() {
             watched[k] = c to cb
             check(c)
         }
-        watched.keys.filter { it !in keep }.forEach { k -> watched.remove(k)?.let { (c, cb) -> runCatching { c.unregisterCallback(cb) } } }
+        watched.keys.filter { it !in keep }.forEach { k -> watched.remove(k)?.let { (c, cb) ->
+            runCatching { c.unregisterCallback(cb) }
+            if (c.packageName == FocusService.YT) { ytPlayingMs = 0L; ytTitle = "" }   // its session is gone
+        } }
     }
 
     private fun check(c: MediaController) {
         val cfg = FocusConfig.load(this)
         if (!cfg.enabled || !isYouTube(c.packageName)) return
-        if (c.playbackState?.state != PlaybackState.STATE_PLAYING) { studyVideo = false; return }
+        val app = c.packageName == FocusService.YT
+        if (c.playbackState?.state != PlaybackState.STATE_PLAYING) {
+            studyVideo = false
+            if (app) { ytPlayingMs = 0L; ytTitle = "" }
+            return
+        }
         val md = c.metadata ?: return
         val title = md.getString(MediaMetadata.METADATA_KEY_TITLE) ?: md.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: return
         if (title.isBlank()) return
+        if (app) {
+            val d = md.getLong(MediaMetadata.METADATA_KEY_DURATION)
+            ytPlayingMs = if (d > 0) d else -1L
+            ytTitle = title
+        }
         val who = listOfNotNull(
             md.getString(MediaMetadata.METADATA_KEY_ARTIST), md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
             md.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE), md.getString(MediaMetadata.METADATA_KEY_ALBUM),
