@@ -143,6 +143,18 @@ class Bridge(private val a: MainActivity) {
         return ""
     }
 
+    /** copies the last YouTube screen's layout (no texts) for a problem report; false if there is none yet */
+    @JavascriptInterface
+    fun focusYtCopy(): Boolean {
+        val rep = FocusService.ytReport
+        if (rep.isBlank()) return false
+        a.runOnUiThread {
+            val cm = a.getSystemService(android.content.ClipboardManager::class.java)
+            cm?.setPrimaryClip(android.content.ClipData.newPlainText("YouTube report", rep))
+        }
+        return true
+    }
+
     /** starts the Block (Private) model download (also started by the blocker when needed) */
     @JavascriptInterface
     fun focusModel() { ImageGuard.download(a) }
