@@ -13,6 +13,10 @@
         <!-- Focus mode: the list of apps to choose from, and the home screen (never blocked) -->
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
+        <!-- other apps' accessibility services (Focus mode can keep them switched on) -->
+        <intent>
+            <action android:name="android.accessibilityservice.AccessibilityService" />
+        </intent>
     </queries>
 
     <application

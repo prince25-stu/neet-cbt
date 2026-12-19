@@ -100,6 +100,13 @@ class FocusService : AccessibilityService() {
         instance = this
         refreshLists()
         h.postDelayed(imgTick, 3000)
+        // other apps' accessibility services and debugging are watched here too (in case Notification access is off)
+        Keeper.watch(this, keepWatch)
+        Keeper.ensure(this)
+    }
+
+    private val keepWatch = object : android.database.ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) { Keeper.ensure(this@FocusService) }
     }
 
     // ---------- Block (Private): what is on screen, checked on the phone every few seconds ----------
@@ -175,6 +182,7 @@ class FocusService : AccessibilityService() {
     override fun onDestroy() {
         if (instance === this) instance = null
         h.removeCallbacks(imgTick)
+        runCatching { contentResolver.unregisterContentObserver(keepWatch) }
         hideOverlay()
         // switched off in Settings: switch it back on (only with the one-time computer permission)
         val app = applicationContext
@@ -436,65 +444,91 @@ class FocusService : AccessibilityService() {
     }
 
     /** the active window, or the top app window when the active one is system UI, a keyboard or this app */
-    private class Hit(val id: String, val r: Rect, val scrollable: Boolean)
-
-    /** the views on the path to the top-most view at (x, y): at each level the child drawn last (on top) wins */
-    private fun topPath(root: AccessibilityNodeInfo, x: Int, y: Int): List<Hit> {
-        val out = ArrayList<Hit>()
-        var n: AccessibilityNodeInfo? = root
-        var depth = 0
-        while (n != null && depth++ < 80) {
-            val r = Rect(); n.getBoundsInScreen(r)
-            out += Hit(n.viewIdResourceName?.substringAfter(":id/").orEmpty(), r, n.isScrollable)
-            var best: AccessibilityNodeInfo? = null
-            var bestOrder = Int.MIN_VALUE
-            val cr = Rect()
-            for (i in 0 until n.childCount) {
-                val c = n.getChild(i) ?: continue
-                if (!c.isVisibleToUser) continue
-                c.getBoundsInScreen(cr)
-                if (!cr.contains(x, y)) continue
-                if (c.drawingOrder >= bestOrder) { best = c; bestOrder = c.drawingOrder }
-            }
-            n = best
-        }
-        return out
-    }
-
     private var lastShortsLog = ""
 
     /**
-     * Is the YouTube Shorts *player* in front? Decided by what is really on top in the middle of the screen
-     * (YouTube keeps an opened Shorts player hidden under normal pages, and Android still calls it visible):
-     *  - the phone is upright (Shorts never play sideways), and
-     *  - on the top-most path there is a big `reel_…` view (≥ half the screen high, full width), and
-     *  - that path goes through a full-screen page: a `reel_…` view of (almost) the whole screen, or a
-     *    scrolling list whose item on the path is itself full-screen (the Shorts pager: one video per screen).
-     * The home feed, search and a normal video page never have a full-screen item, so they never count,
-     * even with a Shorts shelf in the middle.
+     * Is the YouTube Shorts *player* in front?
+     *
+     * 1. Candidates: visible `reel_…` views of at least 60 % of the window height and 80 % of its width (the Shorts
+     *    player; the Shorts shelf's cards in the feed are much smaller). The phone must be upright.
+     * 2. YouTube keeps an opened Shorts player in the tree, hidden *under* normal pages, and Android still calls it
+     *    visible. So a candidate counts only if nothing with real content is drawn over it: going up from the
+     *    candidate, no sibling drawn after it (on top) has text in the band 25–45 % down the screen, where a normal
+     *    video page has its title, channel and views, and the home feed its videos. Empty overlays don't count.
      */
     private fun shortsShowing(root: AccessibilityNodeInfo): Boolean {
-        // the app window's size right now (follows rotation)
-        val win = Rect(); root.getBoundsInScreen(win)
+        val win = Rect(); root.getBoundsInScreen(win)   // the app window right now (follows rotation)
         val dm = resources.displayMetrics
         val w = if (win.width() > 0) win.width() else dm.widthPixels
         val h = if (win.height() > 0) win.height() else dm.heightPixels
         if (w > h) return false
-        val path = topPath(root, win.left + w / 2, win.top + h / 2)
-        fun full(r: Rect) = r.height() >= h * 0.75 && r.width() >= w * 0.9
-        // a big Shorts view under the finger (the Shorts shelf's cards are about a third of the screen)
-        val reel = path.any { it.id.startsWith("reel_") && it.r.height() >= h * 0.5 && it.r.width() >= w * 0.9 }
-        // and a full-screen page: a full-screen Shorts view, or a scrolling list whose item is the whole screen
-        val page = path.indices.any { i ->
-            val p = path[i]
-            (p.id.startsWith("reel_") && full(p.r)) || (p.scrollable && i + 1 < path.size && full(path[i + 1].r))
+        val cands = ArrayList<Pair<AccessibilityNodeInfo, Rect>>()
+        findReels(root, w, h, cands, IntArray(1), 0)
+        val band = Rect(win.left + w / 10, win.top + h * 25 / 100, win.right - w / 10, win.top + h * 45 / 100)
+        var yes = false
+        val seen = ArrayList<String>()
+        for ((n, r) in cands) {
+            val id = n.viewIdResourceName?.substringAfter(":id/").orEmpty()
+            val cover = coveredBy(n, band)
+            seen += "$id ${r.height() * 100 / h}%" + if (cover == null) " saamne" else " (upar: $cover)"
+            if (cover == null) { yes = true; break }
         }
-        val yes = reel && page
-        val tail = path.map { it.id }.filter { it.isNotEmpty() }.takeLast(3).joinToString("›").ifEmpty { "-" }
-        val small = path.any { it.id.startsWith("reel_") }
-        val log = "YouTube · saamne: $tail · " + when { yes -> "Shorts player"; small || reel -> "Shorts shelf → theek"; else -> "normal → theek" }
+        val log = "YouTube · " + when {
+            cands.isEmpty() -> "Shorts player nahi → theek"
+            yes -> "Shorts: ${seen.last()} → Shorts player"
+            else -> "Shorts peeche chhupa: ${seen.take(2).joinToString("; ")} → theek"
+        }
         if (log != lastShortsLog) { lastShortsLog = log; note(log) }
         return yes
+    }
+
+    /** big, visible `reel_…` views */
+    private fun findReels(n: AccessibilityNodeInfo?, w: Int, h: Int, out: MutableList<Pair<AccessibilityNodeInfo, Rect>>, count: IntArray, depth: Int) {
+        if (n == null || depth > 60 || count[0]++ > 3000 || out.size >= 6) return
+        if (!n.isVisibleToUser) return
+        if (n.viewIdResourceName?.contains(":id/reel_") == true) {
+            val r = Rect(); n.getBoundsInScreen(r)
+            if (r.height() >= h * 0.6 && r.width() >= w * 0.8) { out += n to r; return }
+        }
+        for (i in 0 until n.childCount) findReels(n.getChild(i), w, h, out, count, depth + 1)
+    }
+
+    /** the id (or class) of a view with content drawn over [n] in [band], or null if nothing covers it */
+    private fun coveredBy(n: AccessibilityNodeInfo, band: Rect): String? {
+        var c = n
+        var p = n.parent
+        var depth = 0
+        val sr = Rect()
+        while (p != null && depth++ < 60) {
+            var idx = -1
+            for (i in 0 until p.childCount) if (p.getChild(i) == c) { idx = i; break }
+            for (i in 0 until p.childCount) {
+                if (i == idx) continue
+                val sib = p.getChild(i) ?: continue
+                if (!sib.isVisibleToUser) continue
+                val later = sib.drawingOrder > c.drawingOrder || (sib.drawingOrder == c.drawingOrder && i > idx)
+                if (!later) continue
+                sib.getBoundsInScreen(sr)
+                if (!Rect.intersects(sr, band)) continue
+                if (textsIn(sib, band, IntArray(1), 0) >= 2)
+                    return sib.viewIdResourceName?.substringAfter(":id/") ?: sib.className?.toString()?.substringAfterLast('.') ?: "?"
+            }
+            c = p
+            p = p.parent
+        }
+        return null
+    }
+
+    /** visible texts inside [band] under [n] (stops counting at 2) */
+    private fun textsIn(n: AccessibilityNodeInfo?, band: Rect, count: IntArray, depth: Int): Int {
+        if (n == null || depth > 40 || count[0]++ > 500 || !n.isVisibleToUser) return 0
+        var k = 0
+        if (!n.text.isNullOrBlank() || !n.contentDescription.isNullOrBlank()) {
+            val r = Rect(); n.getBoundsInScreen(r)
+            if (Rect.intersects(r, band)) k++
+        }
+        for (i in 0 until n.childCount) { if (k >= 2) break; k += textsIn(n.getChild(i), band, count, depth + 1) }
+        return k
     }
 
     private fun pickRoot(): AccessibilityNodeInfo? {

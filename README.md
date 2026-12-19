@@ -113,12 +113,13 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
 4. **Settings pages:** Accessibility, Security & privacy, this app's info / uninstall, Notification access, Date & time, Developer options and Reset. A page is recognised by its screen class and the title at the top. The Focus screen's **🔍 Jaanch** lists the last 8 screens the blocker checked, with the time, package, screen, matched page and what it did. **⚡ Settings list mein tap karte hi block** (`tapBlock`): tapping a Settings item that opens a ticked page blocks it before the page opens. For example, "Security and privacy" for Security, or "Be Phaedra" in the apps list for App info. The check uses the clicked item's name. Every check also looks at **all windows** on screen, including the home screen, system popups and dialogs. A window naming "Be Phaedra Focus" (Android's "Remove access" card, the accessibility pages) is left when Accessibility is protected. A window offering to uninstall Be Phaedra (the home screen's long-press menu, the uninstall dialog) is left when App info / Uninstall is protected. Use it when a page isn't blocked. Settings and the system's permission screens are checked about 30 ms after they change (other apps after about 0.35 s). This covers Android's **"Review app with full device access → Remove access"** card, recognised by "Be Phaedra Focus" on screen, and counted as both an Accessibility and a Security page. A screen can match several pages and is blocked if any of them is ticked. If the active window is system UI or a keyboard, the top app window is checked instead. With Notification access on, the system's matching warning notification is cleared too; no other app's notifications are read.
 5. **YouTube:**
    - Only NEET / JEE study videos. With **Notification access** the app sees the playing video's title and channel. If neither has a study word (`StudyFilter.kt`: subjects, chapters, exams, coaching channels, Hindi words, plus your own words), the video is paused and left. This also covers YouTube Music and youtube.com in a browser.
-   - Shorts can be blocked as well. Only the Shorts **player** in front is blocked, decided by what is really on top in the middle of the screen. This uses a hit test that, at each level, picks the child drawn last (`drawingOrder`). It is needed because YouTube keeps an opened Shorts player hidden *under* normal pages, and Android still reports it visible. All three must hold:
-     - the phone is upright;
-     - the top-most path holds a big `reel_…` view (at least half the screen high and the full width);
-     - the path goes through a full-screen page: a full-screen `reel_…` view, or a scrolling list whose item is the whole screen (the Shorts pager).
-
-     The Shorts shelf in the home feed or under a video, a hidden Shorts player and landscape videos never count, so normal videos play. A `youtube.com/shorts/` address in a browser is blocked too. The Jaanch log shows what YouTube has in front, e.g. "Shorts player", "Shorts shelf → theek" or "normal → theek". YouTube's own "Shorts" labels (tab, shelf titles) are ignored by the keyword and adult checks.
+   - Shorts can be blocked as well. Only the Shorts **player** in front is blocked (`shortsShowing`):
+     - **Candidates:** visible `reel_…` views of at least 60 % of the window height and 80 % of its width, with the phone upright. The Shorts shelf's cards in the feed are much smaller.
+     - **Not covered:** YouTube keeps an opened Shorts player hidden *under* normal pages, and Android still reports it visible. So a candidate counts only if no view drawn over it (a later sibling of it or of one of its parents, by `drawingOrder`) has text in the band 25–45 % down the screen. There a normal video page has its title, channel and views, and the home feed its videos. Empty overlays don't count.
+     - **Comments open:** while the Shorts comments panel is open (it fills that band), Shorts is not blocked.
+     - **Browser:** a `youtube.com/shorts/` address is blocked too.
+     - **Jaanch:** the log says what it found, e.g. "Shorts: reel_recycler 88% saamne → Shorts player", "Shorts peeche chhupa: … (upar: watch_panel) → theek" or "Shorts player nahi → theek".
+     - **Labels:** YouTube's own "Shorts" labels (tab, shelf titles) are ignored by the keyword and adult checks.
 
 **🔞 Adult & private filter** (`ContentFilter.kt`, `ImageGuard.kt`):
 - **Adult content** is always blocked while Focus mode is on; there is no switch for it.
@@ -155,6 +156,16 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
   - Then, while Focus mode is on, the blocker is switched back on at once if it is turned off in Settings.
   - This is checked when the setting changes (observed by `MediaWatch`), when the blocker stops, after a restart (`LOCKED_BOOT_COMPLETED` / `BOOT_COMPLETED`) and after an app update (`MY_PACKAGE_REPLACED`).
   - Focus mode itself is switched off only inside the app, where the lock applies.
+- **Other apps' accessibility** (card 7, `keepAcc`):
+  - The Focus screen lists every accessibility service on the phone (for example another blocker such as BlockerHero).
+  - The ticked ones are kept on the same way while Focus mode is on: if one is switched off, `Keeper` adds it back to `ENABLED_ACCESSIBILITY_SERVICES` within about a second. Only services that are still installed are added.
+  - A lock keeps the list from shrinking.
+  - The app must be set up once by hand (its accessibility switched on), so its service exists on the phone.
+- **USB debugging lock** (`adbLock`):
+  - While Focus mode is on, USB debugging (`ADB_ENABLED`) and wireless debugging (`adb_wifi_enabled`) are switched off as soon as they are switched on. So the permission can't be revoked, and the blocker can't be switched off, from a computer.
+  - A lock keeps it on.
+  - Safe mode and a factory reset from recovery are still ways round it; no app can close them.
+- **What is watched:** `Keeper` observes the accessibility and debugging settings from both `FocusService` and `MediaWatch`, so it works if either is running. Saving the Focus rules runs it at once.
 
 **Device admin:**
 - **Chalu karo** next to Device admin makes the app a device admin with no policies (`AdminReceiver`). It then shows under Settings → Security → Device admin apps.

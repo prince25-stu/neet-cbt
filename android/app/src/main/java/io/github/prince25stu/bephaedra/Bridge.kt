@@ -119,6 +119,9 @@ class Bridge(private val a: MainActivity) {
             .put("svc", FocusService.instance != null)
             .put("admin", AdminReceiver.on(a))
             .put("secure", Keeper.canWrite(a))
+            .put("accs", Keeper.enabledNow(a).let { on ->
+                org.json.JSONArray(Keeper.services(a).map { (id, n) -> org.json.JSONObject().put("id", id).put("n", n).put("on", id in on) })
+            })
             .put("img", ImageGuard.status(a))
             .put("imgOk", Build.VERSION.SDK_INT >= 30)
             .put("dbg", FocusService.debug)
@@ -136,6 +139,7 @@ class Bridge(private val a: MainActivity) {
         val why = now.whyNot(next)
         if (why.isNotEmpty()) return why
         FocusConfig.save(a, next)
+        Keeper.ensure(a)   // a newly kept service / the debugging lock act at once
         return ""
     }
 
