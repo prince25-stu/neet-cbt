@@ -16,10 +16,13 @@ import android.provider.Settings
  * after an app update. Focus mode itself is switched off only inside the app (where the lock applies).
  *
  * The same permission also keeps other apps' accessibility services on (the user ticks them, e.g. another
- * blocker). (A "USB debugging lock" existed until 1.54; it was removed in 1.55 at the user's request.)
+ * blocker), and with "USB debugging lock" switches USB / wireless debugging off as soon as they are switched
+ * on, so the permission can't be taken back from a computer while Focus mode is on.
  */
 object Keeper {
     fun canWrite(c: Context) = c.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
+
+    private const val ADB_WIFI = "adb_wifi_enabled"   // Settings.Global.ADB_WIFI_ENABLED (Android 11+)
 
     /** accessibility services installed on the phone, other than ours: flattened component name → label */
     fun services(c: Context): List<Pair<String, String>> = runCatching {
@@ -40,7 +43,7 @@ object Keeper {
             .split(':').mapNotNull { ComponentName.unflattenFromString(it.trim())?.flattenToString() }.toSet()
 
     /**
-     * While Focus mode is on: switches the blocker and the kept services back on.
+     * While Focus mode is on: switches the blocker and the kept services back on, and debugging off.
      * true if it changed anything.
      */
     fun ensure(c: Context): Boolean {
@@ -66,6 +69,16 @@ object Keeper {
                 Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
                 changed = true
             }
+            if (cfg.adbLock) {
+                if (Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) != 0) {
+                    runCatching { Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 0) }
+                        .onSuccess { FocusService.note("USB debugging found on → turned off"); changed = true }
+                }
+                if (Settings.Global.getInt(cr, ADB_WIFI, 0) != 0) {
+                    runCatching { Settings.Global.putInt(cr, ADB_WIFI, 0) }
+                        .onSuccess { FocusService.note("Wireless debugging found on → turned off"); changed = true }
+                }
+            }
             changed
         }.getOrDefault(false)
     }
@@ -76,6 +89,8 @@ object Keeper {
         runCatching {
             cr.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, o)
             cr.registerContentObserver(Settings.Secure.getUriFor(Settings.Secure.ACCESSIBILITY_ENABLED), false, o)
+            cr.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ADB_ENABLED), false, o)
+            cr.registerContentObserver(Settings.Global.getUriFor(ADB_WIFI), false, o)
         }
     }
 }

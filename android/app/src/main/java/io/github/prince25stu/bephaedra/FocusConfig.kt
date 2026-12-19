@@ -28,6 +28,7 @@ data class FocusConfig(
     val tapBlock: Boolean = false,               // block a protected page already when its item in Settings is tapped
     val blockNew: Boolean = false,               // apps installed while Focus mode is on join [apps] by themselves
     val keepAcc: Set<String> = emptySet(),       // other apps' accessibility services kept on (flattened component names)
+    val adbLock: Boolean = false,                // USB / wireless debugging is switched off at once (needs WRITE_SECURE_SETTINGS)
     val waUpdates: Boolean = false,              // WhatsApp: the Updates tab
     val waStatus: Boolean = false,               // WhatsApp: viewing a status
     val waChannels: Boolean = false,             // WhatsApp: opening a channel
@@ -53,6 +54,7 @@ data class FocusConfig(
         .put("tapBlock", tapBlock)
         .put("blockNew", blockNew)
         .put("keepAcc", JSONArray(keepAcc.sorted()))
+        .put("adbLock", adbLock)
         .put("waUpdates", waUpdates)
         .put("waStatus", waStatus)
         .put("waChannels", waChannels)
@@ -76,6 +78,7 @@ data class FocusConfig(
             tapBlock && !next.tapBlock -> "Locked: block on tap cannot be turned off"
             blockNew && !next.blockNew -> "Locked: blocking new apps cannot be turned off"
             !next.keepAcc.containsAll(keepAcc) -> "Locked: protected accessibility services cannot be removed"
+            adbLock && !next.adbLock -> "Locked: the USB debugging lock cannot be turned off"
             waUpdates && !next.waUpdates -> "Locked: WhatsApp Updates blocking cannot be turned off"
             waStatus && !next.waStatus -> "Locked: WhatsApp Status blocking cannot be turned off"
             waChannels && !next.waChannels -> "Locked: WhatsApp channel blocking cannot be turned off"
@@ -112,6 +115,7 @@ data class FocusConfig(
                 "ytShorts" -> copy(ytShorts = false)
                 "tapBlock" -> copy(tapBlock = false)
                 "blockNew" -> copy(blockNew = false)
+                "adbLock" -> copy(adbLock = false)
                 "waUpdates" -> copy(waUpdates = false)
                 "waStatus" -> copy(waStatus = false)
                 "waChannels" -> copy(waChannels = false)
@@ -169,6 +173,7 @@ data class FocusConfig(
             tapBlock = flag("tapBlock", tapBlock, want.tapBlock),
             blockNew = flag("blockNew", blockNew, want.blockNew),
             keepAcc = list("keep", keepAcc, want.keepAcc),
+            adbLock = flag("adbLock", adbLock, want.adbLock),
             waUpdates = flag("waUpdates", waUpdates, want.waUpdates),
             waStatus = flag("waStatus", waStatus, want.waStatus),
             waChannels = flag("waChannels", waChannels, want.waChannels),
@@ -253,6 +258,7 @@ data class FocusConfig(
             tapBlock = o.optBoolean("tapBlock"),
             blockNew = o.optBoolean("blockNew"),
             keepAcc = set(o, "keepAcc") { it.trim() },
+            adbLock = o.optBoolean("adbLock"),
             waUpdates = o.optBoolean("waUpdates"),
             waStatus = o.optBoolean("waStatus"),
             waChannels = o.optBoolean("waChannels"),
