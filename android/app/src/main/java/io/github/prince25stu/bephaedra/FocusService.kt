@@ -69,6 +69,9 @@ class FocusService : AccessibilityService() {
             || p.contains("permissioncontroller") || p.contains("permissionmanager") || p == "com.oneplus.security"
             || p == "com.huawei.systemmanager" || p == "com.iqoo.secure" || p == "com.samsung.android.lool"
 
+        /** the last YouTube screen's layout (view ids, places, draw order; no texts), copied from Jaanch to report a problem */
+        @Volatile var ytReport: String = ""
+
         /** the last screens the blocker checked and what it did (shown under Jaanch on the Focus screen) */
         private val log = ArrayDeque<String>()
         val debug: String get() = synchronized(log) { log.joinToString("\n") }
@@ -465,9 +468,14 @@ class FocusService : AccessibilityService() {
         val cands = ArrayList<Pair<AccessibilityNodeInfo, Rect>>()
         findReels(root, w, h, cands, IntArray(1), 0)
         val band = Rect(win.left + w / 10, win.top + h * 25 / 100, win.right - w / 10, win.top + h * 45 / 100)
+        // a normal video page or the feed in front: its "1.2M views · 2 years ago" line (Shorts never shows one)
+        // in the middle of the screen, outside any Shorts view. This also catches a Shorts player YouTube keeps
+        // see-through on top after you leave Shorts.
+        val mid = Rect(win.left, win.top + h * 18 / 100, win.right, win.top + h * 62 / 100)
+        val views = if (cands.isEmpty()) null else viewsLine(root, mid, false, IntArray(1), 0)
         var yes = false
         val seen = ArrayList<String>()
-        for ((n, r) in cands) {
+        if (views == null) for ((n, r) in cands) {
             val id = n.viewIdResourceName?.substringAfter(":id/").orEmpty()
             val cover = coveredBy(n, band)
             seen += "$id ${r.height() * 100 / h}%" + if (cover == null) " saamne" else " (upar: $cover)"
@@ -475,11 +483,57 @@ class FocusService : AccessibilityService() {
         }
         val log = "YouTube · " + when {
             cands.isEmpty() -> "Shorts player nahi → theek"
+            views != null -> "normal video / feed saamne («${views.take(24)}») → theek"
             yes -> "Shorts: ${seen.last()} → Shorts player"
             else -> "Shorts peeche chhupa: ${seen.take(2).joinToString("; ")} → theek"
         }
         if (log != lastShortsLog) { lastShortsLog = log; note(log) }
+        val now = System.currentTimeMillis()
+        if (now - lastReportAt > 1500) { lastReportAt = now; ytReport = report(root, w, h, log) }
         return yes
+    }
+
+    private var lastReportAt = 0L
+    private val VIEWS = Regex("""(\d[\d.,]*\s*(k|m|b|lakh|cr|हज़ार|हजार|लाख|करोड़)?\s*(views?\b|watching\b|व्यू|बार देखा))|\bno views\b""", RegexOption.IGNORE_CASE)
+
+    /** a visible "… views" text inside [band] that is not part of a Shorts view */
+    private fun viewsLine(n: AccessibilityNodeInfo?, band: Rect, inReel: Boolean, count: IntArray, depth: Int): String? {
+        if (n == null || depth > 60 || count[0]++ > 3000 || !n.isVisibleToUser) return null
+        val reel = inReel || n.viewIdResourceName?.contains(":id/reel_") == true
+        if (!reel) {
+            val t = n.text?.toString() ?: n.contentDescription?.toString()
+            if (t != null && VIEWS.containsMatchIn(t)) {
+                val r = Rect(); n.getBoundsInScreen(r)
+                if (Rect.intersects(r, band)) return t
+            }
+        }
+        for (i in 0 until n.childCount) viewsLine(n.getChild(i), band, reel, count, depth + 1)?.let { return it }
+        return null
+    }
+
+    /** the YouTube screen's layout for a problem report: ids, places, draw order, hidden / scroll flags; no texts */
+    private fun report(root: AccessibilityNodeInfo, w: Int, h: Int, verdict: String): String {
+        val sb = StringBuilder("Be Phaedra ${BuildConfig.VERSION_NAME} · YouTube ${w}x$h · $verdict\n")
+        var lines = 0
+        val r = Rect()
+        fun walk(n: AccessibilityNodeInfo?, d: Int) {
+            if (n == null || d > 45 || lines > 700) return
+            n.getBoundsInScreen(r)
+            val id = n.viewIdResourceName?.substringAfter(":id/")
+            val t = n.text?.toString() ?: n.contentDescription?.toString()
+            val tag = when { t.isNullOrBlank() -> ""; VIEWS.containsMatchIn(t) -> " «views»"; else -> " T" }
+            if (id != null || n.childCount > 1 || tag.isNotEmpty() || d < 4) {
+                sb.append("·".repeat(d)).append(id ?: n.className?.toString()?.substringAfterLast('.') ?: "?")
+                    .append(' ').append(r.left).append(',').append(r.top).append(',').append(r.right).append(',').append(r.bottom)
+                    .append(" o").append(n.drawingOrder)
+                if (!n.isVisibleToUser) sb.append(" H")
+                if (n.isScrollable) sb.append(" S")
+                sb.append(tag).append('\n'); lines++
+            }
+            for (i in 0 until n.childCount) walk(n.getChild(i), d + 1)
+        }
+        walk(root, 0)
+        return sb.toString()
     }
 
     /** big, visible `reel_…` views */

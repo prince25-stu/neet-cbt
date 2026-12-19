@@ -794,7 +794,7 @@ ${i}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.46.1',APP_DATE='2026-12-17';
+const APP_VERSION='1.46.2',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1216,7 +1216,7 @@ function fcView(){
     ${d.secure!=null?`<div class="st"><div class="body">${d.secure?'<span class="ok">✅</span>':'<span class="bad">❌</span>'} Auto-ON <small>Koi Accessibility mein Be Phaedra Focus band kare, ya restart / update ho, to blocker khud wapas ON ho jaata hai. Focus mode sirf app ke andar se band hoga.</small></div>${d.secure?'<span class="mut xs">On</span>':''}</div>
     ${d.secure?'':`<div class="mut xs" style="margin:2px 0 8px;line-height:1.5">Ek baar computer se chalu karna padta hai (Android ye permission aur kisi tarah nahi deta):<br>1. Phone mein <b>Developer options → USB debugging</b> ON karo, USB se computer se jodo.<br>2. Computer par <b>platform-tools (adb)</b> mein ye chalao:<code style="display:block;margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--card2);border:1px solid var(--line2);word-break:break-all;user-select:all;font-size:12px">adb shell pm grant io.github.prince25stu.bephaedra android.permission.WRITE_SECURE_SETTINGS</code>3. Yaha ✅ aa jayega. Phir USB debugging band kar sakte ho.</div>`}`:''}
     ${d.acc&&d.svc===false?`<p class="bad xs" style="margin:2px 0 8px">⚠️ Accessibility ON hai par blocker chal nahi raha. Be Phaedra Focus ko ek baar OFF karke phir ON karo.</p>`:''}
-    ${d.dbg!=null?`<details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">🔍 Jaanch: blocker ne aakhri baar kya dekha</summary><p class="xs" style="margin:6px 0 0;word-break:break-word;white-space:pre-wrap;line-height:1.5;font-family:ui-monospace,monospace">${esc(d.dbg||'Abhi kuch nahi: koi settings page kholo, phir yaha wapas aao')}</p><p class="mut xs" style="margin:4px 0 0">Sabse upar sabse naya. Koi page block na ho to wo page khol ke seedha yaha aao aur iska screenshot bhejo.</p></details>`:''}
+    ${d.dbg!=null?`<details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">🔍 Jaanch: blocker ne aakhri baar kya dekha</summary><p class="xs" style="margin:6px 0 0;word-break:break-word;white-space:pre-wrap;line-height:1.5;font-family:ui-monospace,monospace">${esc(d.dbg||'Abhi kuch nahi: koi settings page kholo, phir yaha wapas aao')}</p><p class="mut xs" style="margin:4px 0 0">Sabse upar sabse naya. Koi page block na ho to wo page khol ke seedha yaha aao aur iska screenshot bhejo.</p><button class="btn sm" style="margin-top:6px" onclick="fcYtCopy()">📋 YouTube report copy karo</button><p class="mut xs" style="margin:4px 0 0">YouTube mein galat block ho (ya Shorts na ruke) to wo screen khol ke yaha aao, ye button dabao aur chat mein paste karo. Isme sirf screen ki banawat hoti hai, koi text nahi.</p></details>`:''}
     <p class="mut xs" style="margin:8px 0 0">Jo screen par dikhta hai wo sirf phone par rules se milaya jaata hai — kuch save nahi hota, kahin nahi jaata.</p></div>
   <div class="card main ${L?'lockd':''}"><div class="body"><h4 style="margin:0">Focus mode ${c.enabled?'<span class="chip ok">ON</span>':'<span class="chip">OFF</span>'}</h4><div class="mut xs">${c.enabled?(d.acc?'Neeche ke rules chal rahe hain':'⚠️ Accessibility chalu karo, tab rules chalenge'):'Chalu karo to neeche ke rules lagenge'}</div></div>
     <label class="sw"><input type="checkbox" data-fc="enabled" ${c.enabled?'checked':''} ${L?'disabled':''}><i></i></label></div>
@@ -1255,6 +1255,7 @@ function fcKeepCard(d,c,L){const keep=new Set(c.keepAcc||[]),ids=new Set(d.accs.
     <p class="mut xs" style="margin:0 0 4px">Jo app tick karoge (jaise <b>BlockerHero</b>), Focus mode ON rahte uski accessibility koi band kare to ~1 second mein wapas ON ho jaayegi. App pehle khud ek baar set kar lo (uski accessibility ON karke).</p>
     ${rows}${gone}
     <label class="chk ${adbDis?'dis':''}" style="margin-top:4px;border-top:2px solid var(--line2)"><input type="checkbox" data-fc="adbLock" ${c.adbLock?'checked':''} ${adbDis?'disabled':''}><span>🔌 USB debugging lock<small>Focus mode ON rahte <b>USB debugging</b> aur <b>Wireless debugging</b> ON karte hi turant band ho jaayengi — computer se permission hatayi nahi ja sakegi. Lock ke time ye band nahi hoga.</small></span></label></div>`}
+function fcYtCopy(){let ok=false;try{ok=BPApp.focusYtCopy()}catch(_){}toast(ok?'✅ Copy ho gaya — ab chat mein paste karo':'Pehle YouTube kholo (Focus mode ON), phir yaha aao',3200)}
 function fcAppsHtml(){const c=FC.d.cfg,L=FC.d.locked,apps=FC.apps||[],blocked=new Set(c.apps),q=FC.q.trim().toLowerCase();
   const shown=apps.filter(a=>!q||a.n.toLowerCase().includes(q)||a.p.includes(q)).sort((a,b)=>(blocked.has(b.p)-blocked.has(a.p))||a.n.localeCompare(b.n));
   const missing=c.apps.filter(p=>!apps.some(a=>a.p===p));
