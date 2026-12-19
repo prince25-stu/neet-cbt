@@ -169,7 +169,7 @@ main.view{max-width:1080px;margin:0 auto;padding:22px max(16px,3vw) calc(110px +
 .fc .chk{display:flex;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid var(--line);cursor:pointer;font-weight:600}.fc .chk:first-child{border-top:0}.fc .chk input{width:20px;height:20px;accent-color:var(--brand);flex:none}.fc .chk small{display:block;color:var(--mut);font-weight:500;font-size:12px}.fc .chk.dis{opacity:.6;cursor:default}
 .fc .apps{max-height:340px;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:0 10px}
 .fc .main{display:flex;align-items:center;gap:12px}.fc .main .body{flex:1}.fc .sw{position:relative;width:52px;height:30px;flex:none}.fc .sw input{opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1}.fc .sw i{position:absolute;inset:0;border-radius:99px;background:var(--line2);transition:.2s}.fc .sw i::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:.2s}.fc .sw input:checked+i{background:var(--ok)}.fc .sw input:checked+i::after{left:25px}.fc .sw input:disabled+i{opacity:.6}
-.fc .wt{display:block;color:var(--warn);font-weight:700;font-size:12px;margin-top:2px}.fc .chips .chip.wait{background:var(--warn-soft);color:var(--warn);border-color:transparent}.fc .chips .chip.wait em{font-style:normal;font-weight:600;font-size:11.5px;opacity:.85}.fc .chips .chip button svg{width:12px;height:12px;vertical-align:-1px}.fc h4 svg{width:16px;height:16px}
+.fc .chips .chip button svg{width:12px;height:12px;vertical-align:-1px}.fc h4 svg{width:16px;height:16px}
 .fc .lockd{background:linear-gradient(135deg,rgba(217,119,6,.14),rgba(217,119,6,.05));border:1px solid rgba(217,119,6,.35)}
 .tl-new textarea{min-height:150px;margin-top:8px;resize:vertical;font-weight:500;line-height:1.5}
 .tl-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}.tl-row label{flex:1;min-width:200px;font-size:12.5px;font-weight:700;color:var(--mut);display:grid;gap:5px}.tl-row input[type=date],.tl-row input[type=time]{height:44px;width:100%;border:1px solid var(--line2);background:var(--card2);color:var(--ink);border-radius:12px;padding:0 10px;font:inherit;font-weight:600}.tl-row label.tl-tm{flex:0 1 150px;min-width:130px}
@@ -739,7 +739,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.48.0',APP_DATE='2026-12-19';
+const APP_VERSION='1.49.0',APP_DATE='2026-12-19';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1137,8 +1137,6 @@ function tlShow(){const el=$('#tlScr');el.hidden=false;el.scrollTop=0;document.b
 function tlClose(){clearInterval(tlTick);$('#tlScr').hidden=true;$('#tlScr').innerHTML='';document.body.classList.remove('lock')}
 /* ============ FOCUS MODE (Android app only) ============
    The rules live in the app (BPApp.focus*), not in the page: Reset / clearing site data can't switch them off.
-   While Focus mode is on, looser changes wait in cfg.pending (7 h to unblock an app, 24 h for anything else);
-   the page always sends what the user wants (fcIntent) and the app decides when it happens.
    While a lock is on, the app only accepts stricter rules. */
 const FC={d:null,apps:null,q:'',busy:false};
 const FC_PAGES={accessibility:['Accessibility','Prevents turning off any blocker'],security:['Security & privacy','Security, privacy, permissions and device admin'],
@@ -1149,29 +1147,19 @@ const fcHas=()=>!!(window.BPApp&&BPApp.focusGet);
 function fcLoad(){try{FC.d=JSON.parse(BPApp.focusGet())}catch(e){FC.d=null}}
 function fcFmt(ms){return new Date(ms).toLocaleString('en-IN',{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'})}
 function fcLeft(ms){const s=Math.max(0,ms-Date.now())/1000,d=Math.floor(s/86400),h=Math.floor(s%86400/3600),hh=Math.floor(s/3600),m=Math.floor(s%3600/60);return hh>=48?`${d}d ${h}h`:hh>=1?`${hh}h ${m}m`:`${Math.max(1,m)}m`}
-const fcPend=k=>(FC.d.cfg.pending||{})[k];
-const fcHrs=ms=>Math.round(ms/3600000);
-/** what the user wants: the saved rules with every pending change already made */
-function fcIntent(){const c=FC.d.cfg,p=c.pending||{},keys=Object.keys(p),minus=(l,pre)=>(l||[]).filter(x=>!((pre+':'+x) in p));
-  const i={...c,apps:minus(c.apps,'app'),keywords:minus(c.keywords,'kw'),sites:minus(c.sites,'site'),settings:minus(c.settings,'page'),keepAcc:minus(c.keepAcc,'keep'),
-    ytAllow:[...c.ytAllow,...keys.filter(k=>k.startsWith('allow:')).map(k=>k.slice(6))]};
-  for(const f of FC_FLAGS)i[f]=!!c[f]&&!(('flag:'+f) in p);delete i.pending;delete i.added;return i}
-/** the countdown under an item that is waiting to change */
-function fcWait(key,verb){const t=fcPend(key);return t?`<small class="wt">${verb} in ${fcLeft(t)} · check again to cancel</small>`:''}
+const fcIntent=()=>({...FC.d.cfg,keepAcc:FC.d.cfg.keepAcc||[]});
 function fcStat(on,yes='On',no='Off'){return `<span class="chip ${on?'ok':'bad'}">${on?yes:no}</span>`}
-function fcChips(list,kind,locked,pre){const i=fcIntent();return list.length?`<div class="chips">${list.map(w=>{const t=fcPend(pre+':'+w);
-    if(t)return `<span class="chip wait" title="${kind==='ytAllow'?'Added':'Removed'} in ${fcLeft(t)}">${esc(w)}<em>${kind==='ytAllow'?'adds':'removed'} in ${fcLeft(t)}</em><button data-fc="${kind==='ytAllow'?'rm':'undo'}" data-k="${kind}" data-v="${esc(w)}">${kind==='ytAllow'?'Cancel':'Keep'}</button></span>`;
+function fcChips(list,kind,locked){return list.length?`<div class="chips">${list.map(w=>{
     return `<span class="chip">${esc(w)}${locked&&kind!=='ytAllow'?'':`<button data-fc="rm" data-k="${kind}" data-v="${esc(w)}" aria-label="Remove">${ic('x')}</button>`}</span>`}).join('')}</div>`:`<p class="mut xs" style="margin:6px 0 8px">None yet.</p>`}
 function fcAdd(kind,ph){return `<div class="add"><input data-in="${kind}" placeholder="${ph}" autocomplete="off" autocapitalize="off"><button class="btn sm" data-fc="add" data-k="${kind}">Add</button></div>`}
-/** a switch-like checkbox for a rule: off waits 24 h while Focus mode is on */
+/** a checkbox for a rule (a lock keeps it on) */
 function fcFlag(i,c,L,name,title,help,extra=''){const on=i[name],dis=L&&on;
-  return `<label class="chk ${dis?'dis':''}"${extra}><input type="checkbox" data-fc="${name}" ${on?'checked':''} ${dis?'disabled':''}><span>${title}${help?`<small>${help}</small>`:''}${fcWait('flag:'+name,'Turns off')}</span></label>`}
+  return `<label class="chk ${dis?'dis':''}"${extra}><input type="checkbox" data-fc="${name}" ${on?'checked':''} ${dis?'disabled':''}><span>${title}${help?`<small>${help}</small>`:''}</span></label>`}
 function fcView(){
   if(!fcHas())return `<div class="sum fc"><div class="sum-top"><button class="ibtn" data-fc="close" aria-label="Back">${ic('back')}</button><b style="font-size:20px">Focus mode</b></div>
     <div class="card"><p>Focus mode needs the <b>Be Phaedra Android app</b>.</p><a class="btn pri" href="https://github.com/prince25-stu/neet-cbt/releases/latest/download/be-phaedra.apk">${ic('download')}Download the APK</a><p class="mut xs">Install it over the old app (Update). Your data stays safe.</p></div></div>`;
-  const d=FC.d,c=d.cfg,i=fcIntent(),L=d.locked,now=d.now,forced=L?new Set(d.lockPages):new Set(),H=fcHrs(d.delay||864e5),AH=fcHrs(d.appDelay||252e5);
+  const d=FC.d,c=d.cfg,i=fcIntent(),L=d.locked,now=d.now,forced=L?new Set(d.lockPages):new Set();
   const tomorrow=new Date(now+86400000),dd=`${tomorrow.getFullYear()}-${String(tomorrow.getMonth()+1).padStart(2,'0')}-${String(tomorrow.getDate()).padStart(2,'0')}`;
-  const waiting=Object.keys(c.pending||{}).length;
   return `<div class="sum fc"><div class="sum-top"><button class="ibtn" data-fc="close" aria-label="Back">${ic('back')}</button><div><div class="eyebrow">Study only</div><b style="font-size:20px">Focus mode</b></div></div>
   <div class="card"><h4>Permissions</h4>
     <div class="st"><div class="body">Accessibility <small>Runs the blocker: apps, keywords, websites, settings pages and Shorts</small></div>${d.acc?fcStat(true):`<button class="btn sm pri" data-fc="open" data-k="acc">Turn on</button>`}</div>
@@ -1183,27 +1171,26 @@ function fcView(){
     ${d.acc&&d.svc===false?`<p class="bad xs" style="margin:2px 0 8px">Accessibility is on but the blocker is not running. Turn Be Phaedra Focus off and on again.</p>`:''}
     ${d.dbg!=null?`<details style="margin-top:8px"><summary class="mut xs" style="cursor:pointer">Diagnostics: what the blocker checked last</summary><p class="xs" style="margin:6px 0 0;word-break:break-word;white-space:pre-wrap;line-height:1.5;font-family:ui-monospace,monospace">${esc(d.dbg||'Nothing yet. Open a settings page, then come back here.')}</p><p class="mut xs" style="margin:4px 0 0">Newest first. If a page is not blocked, open it, come straight back here and send a screenshot of this.</p><button class="btn sm" style="margin-top:6px" onclick="fcYtCopy()">Copy YouTube report</button><p class="mut xs" style="margin:4px 0 0">If YouTube blocks the wrong screen (or Shorts are not stopped), open that screen, come back, press this button and paste the report in the chat. It contains only the layout of the screen, no text.</p></details>`:''}
     <p class="mut xs" style="margin:8px 0 0">The screen is only compared with your rules on the phone. Nothing is saved or sent anywhere.</p></div>
-  <div class="card main ${L?'lockd':''}"><div class="body"><h4 style="margin:0">Focus mode ${c.enabled?'<span class="chip ok">On</span>':'<span class="chip">Off</span>'}</h4><div class="mut xs">${fcPend('flag:enabled')?`Turns off in <b>${fcLeft(fcPend('flag:enabled'))}</b>. Turn it on again to cancel.`:c.enabled?(d.acc?'The rules below are active':'Turn on Accessibility for the rules to work'):'Turn on to apply the rules below'}</div></div>
+  <div class="card main ${L?'lockd':''}"><div class="body"><h4 style="margin:0">Focus mode ${c.enabled?'<span class="chip ok">On</span>':'<span class="chip">Off</span>'}</h4><div class="mut xs">${c.enabled?(d.acc?'The rules below are active':'Turn on Accessibility for the rules to work'):'Turn on to apply the rules below'}</div></div>
     <label class="sw"><input type="checkbox" data-fc="enabled" ${i.enabled?'checked':''} ${L?'disabled':''}><i></i></label></div>
-  <div class="card"><h4>Cooldown</h4><p class="mut xs" style="margin:0">While Focus mode is on, blocking takes effect at once, but loosening waits: an app is unblocked <b>${AH} hours</b> after you uncheck it, and every other option, keyword, website or Focus mode itself turns off <b>${H} hours</b> later. Check it again before then to cancel. Something turned on in the last 2 minutes can be undone at once.</p>${waiting?`<p class="xs" style="margin:6px 0 0"><b>${waiting} change${waiting>1?'s':''} waiting.</b></p>`:''}</div>
-  <div class="card ${L?'lockd':''}"><h4>${ic('lock')}Lock</h4>${L?`<p style="margin:0 0 8px">Locked until <b>${esc(fcFmt(c.lockUntil))}</b> (${fcLeft(c.lockUntil)} left). Until then Focus mode stays on and nothing can be removed. You can only block more.</p>`:`<p class="mut xs" style="margin:0 0 8px">Until the time you choose, Focus mode cannot be turned off, nothing can be removed, and the Accessibility, app info, notification access and date &amp; time pages are blocked. Up to 30 days. Locking cancels changes that are waiting.</p>`}
+  <div class="card ${L?'lockd':''}"><h4>${ic('lock')}Lock</h4>${L?`<p style="margin:0 0 8px">Locked until <b>${esc(fcFmt(c.lockUntil))}</b> (${fcLeft(c.lockUntil)} left). Until then Focus mode stays on and nothing can be removed. You can only block more.</p>`:`<p class="mut xs" style="margin:0 0 8px">Until the time you choose, Focus mode cannot be turned off, nothing can be removed, and the Accessibility, app info, notification access and date &amp; time pages are blocked. Up to 30 days.</p>`}
     <div class="tl-row" style="margin-top:0"><label>Date <input id="fcDate" type="date" min="${dayStr(new Date(now))}" value="${dd}"></label><label class="tl-tm">Time <input id="fcTime" type="time" value="${String(tomorrow.getHours()).padStart(2,'0')}:00"></label><button class="btn ${L?'':'pri'}" data-fc="lock">${ic('lock')}${L?'Extend lock':'Lock'}</button></div></div>
   <div class="card"><h4>Blocked apps <span class="chip">${i.apps.length}</span></h4>
     ${fcFlag(i,c,L,'blockNew','Block newly installed apps','Any app installed while Focus mode is on is added to this list automatically.')}
     <input class="q" id="fcQ" placeholder="Search apps" value="${esc(FC.q)}" style="margin-top:6px">
     <div class="apps">${fcAppsHtml()}</div></div>
   <div class="card"><h4>Blocked keywords <span class="chip">${i.keywords.length}</span></h4><p class="mut xs" style="margin:0">Any screen in any app (YouTube, Instagram, Chrome…) that shows one of these words is closed.</p>
-    ${fcChips(c.keywords,'keywords',L,'kw')}${fcAdd('keywords','e.g. reels, movie, game')}</div>
+    ${fcChips(c.keywords,'keywords',L)}${fcAdd('keywords','e.g. reels, movie, game')}</div>
   <div class="card"><h4>Blocked websites <span class="chip">${i.sites.length}</span></h4><p class="mut xs" style="margin:0">In Chrome, Samsung Internet, Firefox, Edge, Brave, Opera and others. Subdomains are blocked too (m.instagram.com).</p>
-    ${fcChips(c.sites,'sites',L,'site')}${fcAdd('sites','e.g. instagram.com')}</div>
+    ${fcChips(c.sites,'sites',L)}${fcAdd('sites','e.g. instagram.com')}</div>
   <div class="card"><h4>Protected settings pages</h4>
-    ${d.pages.map(k=>{const f=forced.has(k),on=f||i.settings.includes(k),dis=f||(L&&on);const [n,h]=FC_PAGES[k]||[k,''];return `<label class="chk ${dis?'dis':''}"><input type="checkbox" data-fc="page" data-v="${k}" ${on?'checked':''} ${dis?'disabled':''}><span>${esc(n)}${(h||f)?`<small>${esc(h)}${f?(h?' · ':'')+'Required while locked':''}</small>`:''}${f?'':fcWait('page:'+k,'Unprotected')}</span></label>`}).join('')}
+    ${d.pages.map(k=>{const f=forced.has(k),on=f||i.settings.includes(k),dis=f||(L&&on);const [n,h]=FC_PAGES[k]||[k,''];return `<label class="chk ${dis?'dis':''}"><input type="checkbox" data-fc="page" data-v="${k}" ${on?'checked':''} ${dis?'disabled':''}><span>${esc(n)}${(h||f)?`<small>${esc(h)}${f?(h?' · ':'')+'Required while locked':''}</small>`:''}</span></label>`}).join('')}
     ${fcFlag(i,c,L,'tapBlock','Block on tap in the Settings list','For example, tapping "Security and privacy" is blocked before the page opens. Applies to the pages checked above.',' style="margin-top:4px;border-top:2px solid var(--line2)"')}
     <p class="mut xs" style="margin:6px 0 0">To grant a permission, use the "Turn on" buttons above: the page they open stays available for 2 minutes.</p></div>
   <div class="card"><h4>YouTube</h4>
     ${fcFlag(i,c,L,'ytStudy','Allow only NEET / JEE study videos',`Videos whose title and channel have no study word (physics, NEET, organic, PYQ, lecture, Physics Wallah…) are paused.${d.notif?'':' <b class="bad">Needs notification access.</b>'}`)}
     ${fcFlag(i,c,L,'ytShorts','Block Shorts','Shorts are closed as soon as they open in the YouTube app')}
-    <div style="margin-top:8px"><b style="font-size:13.5px">Extra study words</b><p class="mut xs" style="margin:2px 0 0">New words take effect after ${H} hours.</p>${fcChips(i.ytAllow,'ytAllow',false,'allow')}${L?'<p class="mut xs">Words cannot be added while locked.</p>':fcAdd('ytAllow','e.g. a teacher or channel name')}</div></div>
+    <div style="margin-top:8px"><b style="font-size:13.5px">Extra study words</b>${fcChips(i.ytAllow,'ytAllow',false)}${L?'<p class="mut xs">Words cannot be added while locked.</p>':fcAdd('ytAllow','e.g. a teacher or channel name')}</div></div>
   <div class="card"><h4>WhatsApp</h4><p class="mut xs" style="margin:0 0 2px">Chats and calls keep working. Also applies to WhatsApp Business.</p>
     ${fcFlag(i,c,L,'waUpdates','Block the Updates tab','The Updates tab (Status and Channels) is closed as soon as it opens.')}
     ${fcFlag(i,c,L,'waStatus','Block viewing status','Opening anyone\'s status is blocked, from the Updates tab or from a chat.')}
@@ -1212,7 +1199,7 @@ function fcView(){
   <p class="mut xs" style="text-align:center">Changes are saved automatically. The phone, home screen and keyboard are never blocked.</p></div>`}
 // other apps' accessibility kept on + USB debugging lock (both need the one-time computer permission)
 function fcKeepCard(d,c,i,L){const keep=new Set(i.keepAcc),ids=new Set(d.accs.map(a=>a.id));
-  const rows=d.accs.map(a=>{const on=keep.has(a.id),dis=!d.secure||(L&&on);return `<label class="chk ${dis?'dis':''}"><input type="checkbox" data-fc="keep" data-v="${esc(a.id)}" ${on?'checked':''} ${dis?'disabled':''}><span>${esc(a.n)}<small>${a.on?'Currently on':'Currently off'}${on?' · turned back on if switched off':''}</small>${fcWait('keep:'+a.id,'Unprotected')}</span></label>`}).join('')||'<p class="mut xs">No other app\'s accessibility service was found on this phone.</p>';
+  const rows=d.accs.map(a=>{const on=keep.has(a.id),dis=!d.secure||(L&&on);return `<label class="chk ${dis?'dis':''}"><input type="checkbox" data-fc="keep" data-v="${esc(a.id)}" ${on?'checked':''} ${dis?'disabled':''}><span>${esc(a.n)}<small>${a.on?'Currently on':'Currently off'}${on?' · turned back on if switched off':''}</small></span></label>`}).join('')||'<p class="mut xs">No other app\'s accessibility service was found on this phone.</p>';
   const gone=[...keep].filter(id=>!ids.has(id)).map(id=>`<label class="chk dis"><input type="checkbox" checked disabled><span>${esc(id.split('/')[0])}<small>Not found on this phone (uninstalled?)</small></span></label>`).join('');
   return `<div class="card ${L?'lockd':''}"><h4>Other apps' accessibility &amp; USB debugging</h4>
     ${d.secure?'':'<p class="bad xs" style="margin:0 0 6px">Needs <b>Auto restart</b> above (the one-time computer permission).</p>'}
@@ -1221,14 +1208,11 @@ function fcKeepCard(d,c,i,L){const keep=new Set(i.keepAcc),ids=new Set(d.accs.ma
     ${d.secure||i.adbLock?fcFlag(i,c,L,'adbLock','USB debugging lock','While Focus mode is on, <b>USB debugging</b> and <b>Wireless debugging</b> are turned off as soon as they are turned on, so the permission cannot be removed from a computer.',' style="margin-top:4px;border-top:2px solid var(--line2)"'):''}</div>`}
 function fcYtCopy(){let ok=false;try{ok=BPApp.focusYtCopy()}catch(_){}toast(ok?'Copied. Paste it in the chat.':'Open YouTube first (with Focus mode on), then come back here',3200)}
 function fcAppsHtml(){const c=FC.d.cfg,L=FC.d.locked,apps=FC.apps||[],blocked=new Set(fcIntent().apps),q=FC.q.trim().toLowerCase();
-  const rank=p=>blocked.has(p)?2:fcPend('app:'+p)?1:0;
-  const shown=apps.filter(a=>!q||a.n.toLowerCase().includes(q)||a.p.includes(q)).sort((a,b)=>(rank(b.p)-rank(a.p))||a.n.localeCompare(b.n));
+  const shown=apps.filter(a=>!q||a.n.toLowerCase().includes(q)||a.p.includes(q)).sort((a,b)=>(blocked.has(b.p)-blocked.has(a.p))||a.n.localeCompare(b.n));
   const missing=c.apps.filter(p=>!apps.some(a=>a.p===p));
-  return `${FC.apps?shown.map(a=>{const on=blocked.has(a.p),dis=L&&on;return `<label class="chk ${dis?'dis':''}"><input type="checkbox" data-fc="app" data-v="${esc(a.p)}" ${on?'checked':''} ${dis?'disabled':''}><span>${esc(a.n)}<small>${esc(a.p)}</small>${fcWait('app:'+a.p,'Unblocks')}</span></label>`}).join('')||'<p class="mut xs">No apps found</p>':'<p class="mut xs">Loading apps…</p>'}
+  return `${FC.apps?shown.map(a=>{const on=blocked.has(a.p),dis=L&&on;return `<label class="chk ${dis?'dis':''}"><input type="checkbox" data-fc="app" data-v="${esc(a.p)}" ${on?'checked':''} ${dis?'disabled':''}><span>${esc(a.n)}<small>${esc(a.p)}</small></span></label>`}).join('')||'<p class="mut xs">No apps found</p>':'<p class="mut xs">Loading apps…</p>'}
     ${missing.map(p=>`<label class="chk dis"><input type="checkbox" checked disabled><span>${esc(p)}<small>Not installed</small></span></label>`).join('')}`}
-// countdowns refresh every half minute (not while typing)
-let fcPoll=0;function fcPaint(){const el=$('#fcScr');if(el.hidden)return;clearTimeout(fcPoll);
-  fcPoll=setTimeout(()=>{if($('#fcScr').hidden||!fcHas())return;if(document.activeElement?.closest?.('#fcScr input:not([type=checkbox])')){fcPaint();return}fcLoad();if(FC.d)fcPaint()},30000);
+let fcPoll=0;function fcPaint(){const el=$('#fcScr');if(el.hidden)return;
   const y=el.scrollTop,ap=$('#fcScr .apps')?.scrollTop||0;el.innerHTML=fcView();el.scrollTop=y;const A=$('#fcScr .apps');if(A)A.scrollTop=ap}
 function fcShow(){const el=$('#fcScr');el.hidden=false;el.scrollTop=0;document.body.classList.add('lock');
   if(fcHas()){fcLoad();if(!FC.d){toast('Focus settings could not be loaded');}
@@ -1236,38 +1220,34 @@ function fcShow(){const el=$('#fcScr');el.hidden=false;el.scrollTop=0;document.b
   if(fcHas()&&!FC.d){el.hidden=true;document.body.classList.remove('lock');return}
   fcPaint()}
 function fcClose(){const el=$('#fcScr');clearTimeout(fcPoll);el.hidden=true;el.innerHTML='';document.body.classList.remove('lock')}
-/** sends what the user wants; [key] names the item changed, to say when a looser change will happen */
-function fcSave(c,key){const why=BPApp.focusSet(JSON.stringify(c));fcLoad();fcPaint();if(why){toast(why,3200);return false}
-  const t=key&&fcPend(key);if(t)toast(`${key.startsWith('allow:')?'Takes effect':key.startsWith('app:')?'App unblocks':'Turns off'} in ${fcLeft(t)}. Check it again to cancel.`,3600);return true}
+function fcSave(c){const why=BPApp.focusSet(JSON.stringify(c));fcLoad();fcPaint();if(why){toast(why,3200);return false}return true}
 function fcTog(list,v,on){const s=new Set(list);on?s.add(v):s.delete(v);return [...s]}
-const FC_PRE={keywords:'kw',sites:'site',ytAllow:'allow'};
 async function fcClick(t){const k=t.dataset.k,v=t.dataset.v,c=fcIntent();
   switch(t.dataset.fc){
     case 'close':fcClose();break;
     case 'open':BPApp.focusOpen(k);break;
-    case 'rm':c[k]=c[k].filter(x=>x!==v);fcSave(c,FC_PRE[k]+':'+v);break;
-    case 'undo':if(!c[k].includes(v))c[k]=[...c[k],v];fcSave(c);break;
+    case 'rm':c[k]=c[k].filter(x=>x!==v);fcSave(c);break;
     case 'add':{if(!c[k])c[k]=[];const i=$(`#fcScr [data-in="${k}"]`);let w=(i.value||'').trim().toLowerCase();if(k==='sites')w=w.replace(/^https?:\/\//,'').replace(/^www\./,'').split(/[/?#:]/)[0];
       if(!w){i.focus();return}if(k==='sites'&&!w.includes('.')){toast('Enter the full domain, e.g. instagram.com');return}
-      if(!c[k].includes(w)){c[k]=[...c[k],w];if(fcSave(c,FC_PRE[k]+':'+w))setTimeout(()=>$(`#fcScr [data-in="${k}"]`)?.focus(),0)}else i.value='';break}
+      if(!c[k].includes(w)){c[k]=[...c[k],w];if(fcSave(c))setTimeout(()=>$(`#fcScr [data-in="${k}"]`)?.focus(),0)}else i.value='';break}
     case 'lock':{const d=$('#fcDate').value,hm=$('#fcTime').value||'00:00';if(!d){toast('Choose a date');return}const at=tlDayMs(d,hm);
       if(at<=Date.now()+60000){toast('Choose a time in the future');return}if(at>Date.now()+30*86400000){toast('A lock can last 30 days at most');return}
       if(FC.d.locked&&at<=FC.d.cfg.lockUntil){toast('The new time must be later than the current one');return}
       if(!FC.d.acc){toast('Turn on Accessibility first');return}
-      const ok=await modal({title:'Lock Focus mode?',body:`Until <b>${esc(fcFmt(at))}</b> (${fcLeft(at)}):<br>• Focus mode cannot be turned off<br>• No app, keyword, website or setting <b>can be removed</b><br>• The Accessibility, app info (uninstall), notification access and date &amp; time pages are blocked<br>• Changes that are waiting are cancelled<br><br>This cannot be undone before that time.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Lock',value:true,cls:'pri'}]});
+      const ok=await modal({title:'Lock Focus mode?',body:`Until <b>${esc(fcFmt(at))}</b> (${fcLeft(at)}):<br>• Focus mode cannot be turned off<br>• No app, keyword, website or setting <b>can be removed</b><br>• The Accessibility, app info (uninstall), notification access and date &amp; time pages are blocked<br><br>This cannot be undone before that time.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Lock',value:true,cls:'pri'}]});
       if(!ok)return;c.enabled=true;c.lockUntil=at;if(fcSave(c))toast('Locked');break}
   }}
-function fcChange(t){const c=fcIntent(),v=t.dataset.v,f=t.dataset.fc;let key='flag:'+f;
+function fcChange(t){const c=fcIntent(),v=t.dataset.v,f=t.dataset.fc;
   switch(f){
     case 'enabled':c.enabled=t.checked;if(c.enabled&&!FC.d.acc)toast('Turn on Accessibility as well for the blocker to work',3200);break;
-    case 'app':c.apps=fcTog(c.apps,v,t.checked);key='app:'+v;break;
-    case 'page':c.settings=fcTog(c.settings,v,t.checked);key='page:'+v;break;
-    case 'keep':c.keepAcc=fcTog(c.keepAcc,v,t.checked);key='keep:'+v;break;
+    case 'app':c.apps=fcTog(c.apps,v,t.checked);break;
+    case 'page':c.settings=fcTog(c.settings,v,t.checked);break;
+    case 'keep':c.keepAcc=fcTog(c.keepAcc,v,t.checked);break;
     case 'ytStudy':c.ytStudy=t.checked;if(t.checked&&!FC.d.notif)toast('Turn on notification access as well',3200);break;
     case 'adbLock':c.adbLock=t.checked;if(t.checked)toast('USB debugging stays off while Focus mode is on',3200);break;
     case 'ytShorts':case 'tapBlock':case 'blockNew':case 'waUpdates':case 'waStatus':case 'waChannels':c[f]=t.checked;break;
     default:return}
-  fcSave(c,t.checked?null:key)}
+  fcSave(c)}
 document.addEventListener('click',e=>{const t=e.target.closest('#fcScr [data-fc]');if(!t||t.tagName==='INPUT')return;e.preventDefault();fcClick(t)});
 document.addEventListener('change',e=>{const t=e.target.closest('#fcScr input[data-fc]');if(t)fcChange(t)});
 document.addEventListener('input',e=>{if(e.target.id==='fcQ'){FC.q=e.target.value;const A=$('#fcScr .apps');if(A)A.innerHTML=fcAppsHtml()}});
