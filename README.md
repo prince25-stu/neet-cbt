@@ -143,7 +143,7 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
 
 **Cooldown** (`FocusConfig.plan` / `applyDue`):
 - While Focus mode is on, anything that makes the rules stricter happens at once, but anything that loosens them waits:
-  - every uncheck or removal (an app, a keyword, a website, a settings page, a protected accessibility service, YouTube study filter, Shorts, the three WhatsApp switches, block on tap, block new apps, the USB debugging lock, and Focus mode itself): **24 hours** later;
+  - every uncheck or removal (an app, a keyword, a website, a settings page, a protected accessibility service, YouTube study filter, Shorts, the three WhatsApp switches, block on tap, block new apps, and Focus mode itself): **24 hours** later;
   - adding an extra study word for YouTube (it lets more videos through): **24 hours** later.
 - The waiting change is kept in `pending` with its time and shown on the Focus screen ("Unblocks in 23h 59m", "Turns off in 23h 10m"); checking the item again cancels it. Asking again does not restart the clock.
 - Something turned on in the last 2 minutes can be turned off at once, to undo a mis-tap. Apps added by **Block newly installed apps** don't get this.
@@ -171,11 +171,8 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
   - The ticked ones are kept on the same way while Focus mode is on: if one is switched off, `Keeper` adds it back to `ENABLED_ACCESSIBILITY_SERVICES` within about a second. Only services that are still installed are added.
   - A lock keeps the list from shrinking.
   - The app must be set up once by hand (its accessibility switched on), so its service exists on the phone.
-- **USB debugging lock** (`adbLock`):
-  - While Focus mode is on, USB debugging (`ADB_ENABLED`) and wireless debugging (`adb_wifi_enabled`) are switched off as soon as they are switched on. So the permission can't be revoked, and the blocker can't be switched off, from a computer.
-  - A lock keeps it on.
-  - Safe mode and a factory reset from recovery are still ways round it; no app can close them.
-- **What is watched:** `Keeper` observes the accessibility and debugging settings from both `FocusService` and `MediaWatch`, so it works if either is running. Saving the Focus rules runs it at once.
+- **USB debugging lock:** removed in 1.55 at the user's request. USB and wireless debugging are no longer switched off; a saved `adbLock` value is ignored. Without it, a computer with `adb` can take back the Auto restart permission or install an APK during a lock.
+- **What is watched:** `Keeper` observes the accessibility settings from both `FocusService` and `MediaWatch`, so it works if either is running. Saving the Focus rules runs it at once.
 
 **Device admin:**
 - **Turn on** next to Device admin makes the app a device admin with no policies (`AdminReceiver`). It then shows under Settings → Security → Device admin apps.
@@ -186,7 +183,7 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
 - Lasts until a date and time, at most 30 days.
 - Until then, Focus can't be switched off and nothing can be removed. Rules can only be added and the lock only extended.
 - The Accessibility, app info, Notification access, Date & time and Play Protect pages stay blocked during the lock.
-- **Update lock:** during the lock a new Be Phaedra APK can't be installed. Any screen (the system installer or the phone maker's) that shows "Be Phaedra" together with install / update / replace is left at once, so the blocker can't be swapped for a looser build. Right after a restart the blocker reads the screen as soon as it starts (an installer may already be open), checks every window every 250 ms for its first minute during a lock, and also checks on every tap during a lock (an "Install" tap on a screen it had not read yet). The Diagnostics log shows how many seconds after the phone started the blocker began. Realme / OPPO / OnePlus, Xiaomi and vivo installers are read as fast as the system one. `adb install` needs USB debugging, which the USB debugging lock keeps off. After the lock ends, updates work as usual.
+- **Update lock:** during the lock a new Be Phaedra APK can't be installed. Any screen (the system installer or the phone maker's) that shows "Be Phaedra" together with install / update / replace is left at once, so the blocker can't be swapped for a looser build. Right after a restart the blocker reads the screen as soon as it starts (an installer may already be open), checks every window every 250 ms for its first minute during a lock, and also checks on every tap during a lock (an "Install" tap on a screen it had not read yet). The Diagnostics log shows how many seconds after the phone started the blocker began. Realme / OPPO / OnePlus, Xiaomi and vivo installers are read as fast as the system one. `adb install` from a computer is not stopped (the USB debugging lock was removed in 1.55). After the lock ends, updates work as usual.
 - **Turn on** opens a permission page that is still off, and it stays usable for 2 minutes.
 
 **Setting it up:**
