@@ -5,7 +5,6 @@
     android:accessibilityFlags="flagReportViewIds|flagIncludeNotImportantViews|flagRetrieveInteractiveWindows"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="false"
-    android:canTakeScreenshot="true"
     android:notificationTimeout="150"
     android:description="@string/focus_desc"
     android:summary="@string/focus_summary" />

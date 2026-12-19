@@ -139,9 +139,9 @@ class MediaWatch : NotificationListenerService() {
             lastLogged = logKey
             val t = title.take(30)
             FocusService.note(when {
-                why != null -> "YouTube video «$t» → padhai (“$why”) → chalega"
-                !cfg.ytStudy -> "YouTube video «$t» → padhai nahi, par “Sirf study videos” band hai → chalega"
-                else -> "YouTube video «$t» → padhai nahi" + (StudyFilter.musicWord("$title $who")?.let { " (music: “$it”)" } ?: "") + " → roka"
+                why != null -> "YouTube video «$t» → study (“$why”) → allowed"
+                !cfg.ytStudy -> "YouTube video «$t» → not study, but the study filter is off → allowed"
+                else -> "YouTube video «$t» → not study" + (StudyFilter.musicWord("$title $who")?.let { " (music: “$it”)" } ?: "") + " → paused"
             })
         }
         if (studyVideo || !cfg.ytStudy) return

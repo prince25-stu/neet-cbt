@@ -62,7 +62,7 @@ object Keeper {
             if (missing.isNotEmpty()) {
                 val parts = cur.split(':').filter { it.isNotBlank() } + missing
                 Settings.Secure.putString(cr, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, parts.joinToString(":"))
-                for (m in missing) FocusService.note(if (m == me) "Blocker band mila → wapas ON kiya" else "${installed[m] ?: m} ki accessibility band mili → wapas ON kiya")
+                for (m in missing) FocusService.note(if (m == me) "Blocker found off → turned back on" else "${installed[m] ?: m} accessibility found off → turned back on")
                 changed = true
             }
             if (Settings.Secure.getInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 0) != 1) {
@@ -72,11 +72,11 @@ object Keeper {
             if (cfg.adbLock) {
                 if (Settings.Global.getInt(cr, Settings.Global.ADB_ENABLED, 0) != 0) {
                     runCatching { Settings.Global.putInt(cr, Settings.Global.ADB_ENABLED, 0) }
-                        .onSuccess { FocusService.note("USB debugging ON mili → band ki"); changed = true }
+                        .onSuccess { FocusService.note("USB debugging found on → turned off"); changed = true }
                 }
                 if (Settings.Global.getInt(cr, ADB_WIFI, 0) != 0) {
                     runCatching { Settings.Global.putInt(cr, ADB_WIFI, 0) }
-                        .onSuccess { FocusService.note("Wireless debugging ON mili → band ki"); changed = true }
+                        .onSuccess { FocusService.note("Wireless debugging found on → turned off"); changed = true }
                 }
             }
             changed
