@@ -738,7 +738,7 @@ body.lock #toast{bottom:auto;top:calc(76px + env(safe-area-inset-top,0px))}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.45.3',APP_DATE='2026-12-17';
+const APP_VERSION='1.46.0',APP_DATE='2026-12-17';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1187,7 +1187,18 @@ function fcView(){
     <label class="chk ${L&&c.ytStudy?'dis':''}"><input type="checkbox" data-fc="ytStudy" ${c.ytStudy?'checked':''} ${L&&c.ytStudy?'disabled':''}><span>Sirf NEET / JEE study videos chalein<small>Video ke naam aur channel mein study word (physics, NEET, organic, PYQ, lecture, Physics Wallah…) na ho to video ruk jayega. ${d.notif?'':'<b class="bad">Notification access chahiye.</b>'}</small></span></label>
     <label class="chk ${L&&c.ytShorts?'dis':''}"><input type="checkbox" data-fc="ytShorts" ${c.ytShorts?'checked':''} ${L&&c.ytShorts?'disabled':''}><span>Shorts band<small>YouTube app mein Shorts khulte hi wapas</small></span></label>
     <div style="margin-top:8px"><b style="font-size:13.5px">Ye words bhi study maane jaayein</b>${fcChips(c.ytAllow,'ytAllow',false)}${L?'<p class="mut xs">Lock ke time naye words nahi jud sakte.</p>':fcAdd('ytAllow','e.g. teacher ya channel ka naam')}</div></div>
+  ${d.accs?fcKeepCard(d,c,L):''}
   <p class="mut xs" style="text-align:center">Har badlav turant save hota hai. Phone, home screen aur keyboard kabhi block nahi hote.</p></div>`}
+// 7. other apps' accessibility kept on + USB debugging lock (both need the one-time computer permission)
+function fcKeepCard(d,c,L){const keep=new Set(c.keepAcc||[]),ids=new Set(d.accs.map(a=>a.id));
+  const rows=d.accs.map(a=>{const on=keep.has(a.id),dis=!d.secure||(L&&on);return `<label class="chk ${dis?'dis':''}"><input type="checkbox" data-fc="keep" data-v="${esc(a.id)}" ${on?'checked':''} ${dis?'disabled':''}><span>${esc(a.n)}<small>${a.on?'✅ abhi ON':'⭕ abhi OFF'}${on?' · band hote hi wapas ON':''}</small></span></label>`}).join('')||'<p class="mut xs">Phone par kisi aur app ki accessibility service nahi mili.</p>';
+  const gone=[...keep].filter(id=>!ids.has(id)).map(id=>`<label class="chk dis"><input type="checkbox" checked disabled><span>${esc(id.split('/')[0])}<small>phone par nahi mili (uninstall?)</small></span></label>`).join('');
+  const adbDis=!d.secure||(L&&c.adbLock);
+  return `<div class="card ${L?'lockd':''}"><h4>7. Doosri apps ki accessibility &amp; USB debugging</h4>
+    ${d.secure?'':'<p class="bad xs" style="margin:0 0 6px">Iske liye upar wala <b>Auto-ON</b> (computer se ek baar wali permission) chahiye.</p>'}
+    <p class="mut xs" style="margin:0 0 4px">Jo app tick karoge (jaise <b>BlockerHero</b>), Focus mode ON rahte uski accessibility koi band kare to ~1 second mein wapas ON ho jaayegi. App pehle khud ek baar set kar lo (uski accessibility ON karke).</p>
+    ${rows}${gone}
+    <label class="chk ${adbDis?'dis':''}" style="margin-top:4px;border-top:2px solid var(--line2)"><input type="checkbox" data-fc="adbLock" ${c.adbLock?'checked':''} ${adbDis?'disabled':''}><span>🔌 USB debugging lock<small>Focus mode ON rahte <b>USB debugging</b> aur <b>Wireless debugging</b> ON karte hi turant band ho jaayengi — computer se permission hatayi nahi ja sakegi. Lock ke time ye band nahi hoga.</small></span></label></div>`}
 function fcAppsHtml(){const c=FC.d.cfg,L=FC.d.locked,apps=FC.apps||[],blocked=new Set(c.apps),q=FC.q.trim().toLowerCase();
   const shown=apps.filter(a=>!q||a.n.toLowerCase().includes(q)||a.p.includes(q)).sort((a,b)=>(blocked.has(b.p)-blocked.has(a.p))||a.n.localeCompare(b.n));
   const missing=c.apps.filter(p=>!apps.some(a=>a.p===p));
@@ -1226,6 +1237,8 @@ function fcChange(t){const c={...FC.d.cfg},v=t.dataset.v;
     case 'ytShorts':c.ytShorts=t.checked;break;
     case 'tapBlock':c.tapBlock=t.checked;break;
     case 'girlText':c.girlText=t.checked;break;
+    case 'keep':c.keepAcc=fcTog(c.keepAcc||[],v,t.checked);break;
+    case 'adbLock':c.adbLock=t.checked;if(t.checked)toast('Focus mode ON rahte USB debugging band rahegi',3200);break;
     case 'imgBlock':c.imgBlock=t.checked;if(t.checked){try{BPApp.focusModel()}catch(_){}setTimeout(()=>{fcLoad();fcPaint()},1500)}break;
     default:return}
   fcSave(c)}

@@ -100,6 +100,13 @@ class FocusService : AccessibilityService() {
         instance = this
         refreshLists()
         h.postDelayed(imgTick, 3000)
+        // other apps' accessibility services and debugging are watched here too (in case Notification access is off)
+        Keeper.watch(this, keepWatch)
+        Keeper.ensure(this)
+    }
+
+    private val keepWatch = object : android.database.ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) { Keeper.ensure(this@FocusService) }
     }
 
     // ---------- Block (Private): what is on screen, checked on the phone every few seconds ----------
@@ -175,6 +182,7 @@ class FocusService : AccessibilityService() {
     override fun onDestroy() {
         if (instance === this) instance = null
         h.removeCallbacks(imgTick)
+        runCatching { contentResolver.unregisterContentObserver(keepWatch) }
         hideOverlay()
         // switched off in Settings: switch it back on (only with the one-time computer permission)
         val app = applicationContext

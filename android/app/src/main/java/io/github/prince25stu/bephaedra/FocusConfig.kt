@@ -24,6 +24,8 @@ data class FocusConfig(
     val girlText: Boolean = true,                // girl words / girls' names in searches and AI chats (study questions allowed)
     val imgBlock: Boolean = false,               // "Block (Private)": women's faces / nudity in what is on screen
     val names: Set<String> = emptySet(),         // more names to block in searches
+    val keepAcc: Set<String> = emptySet(),       // other apps' accessibility services kept on (flattened component names)
+    val adbLock: Boolean = false,                // USB / wireless debugging is switched off at once (needs WRITE_SECURE_SETTINGS)
     val lockUntil: Long = 0L,
 ) {
     fun locked(now: Long = System.currentTimeMillis()) = enabled && lockUntil > now
@@ -45,6 +47,8 @@ data class FocusConfig(
         .put("girlText", girlText)
         .put("imgBlock", imgBlock)
         .put("names", JSONArray(names.sorted()))
+        .put("keepAcc", JSONArray(keepAcc.sorted()))
+        .put("adbLock", adbLock)
         .put("lockUntil", lockUntil)
 
     /** "" if [next] may replace this config now, otherwise the reason (in Hinglish, shown to the user) */
@@ -64,6 +68,8 @@ data class FocusConfig(
             girlText && !next.girlText -> "Lock laga hai: girl search block band nahi ho sakta"
             imgBlock && !next.imgBlock -> "Lock laga hai: Block (Private) band nahi ho sakta"
             !next.names.containsAll(names) -> "Lock laga hai: names hataye nahi ja sakte"
+            !next.keepAcc.containsAll(keepAcc) -> "Lock laga hai: doosri apps ki accessibility list se hata nahi sakte"
+            adbLock && !next.adbLock -> "Lock laga hai: USB debugging lock band nahi ho sakta"
             !ytAllow.containsAll(next.ytAllow) -> "Lock laga hai: naye allowed words nahi jud sakte"
             else -> ""
         }
@@ -127,6 +133,8 @@ data class FocusConfig(
             girlText = o.optBoolean("girlText", true),
             imgBlock = o.optBoolean("imgBlock"),
             names = set(o, "names"),
+            keepAcc = set(o, "keepAcc") { it.trim() },
+            adbLock = o.optBoolean("adbLock"),
             lockUntil = o.optLong("lockUntil"),
         )
     }

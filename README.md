@@ -155,6 +155,16 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
   - Then, while Focus mode is on, the blocker is switched back on at once if it is turned off in Settings.
   - This is checked when the setting changes (observed by `MediaWatch`), when the blocker stops, after a restart (`LOCKED_BOOT_COMPLETED` / `BOOT_COMPLETED`) and after an app update (`MY_PACKAGE_REPLACED`).
   - Focus mode itself is switched off only inside the app, where the lock applies.
+- **Other apps' accessibility** (card 7, `keepAcc`):
+  - The Focus screen lists every accessibility service on the phone (for example another blocker such as BlockerHero).
+  - The ticked ones are kept on the same way while Focus mode is on: if one is switched off, `Keeper` adds it back to `ENABLED_ACCESSIBILITY_SERVICES` within about a second. Only services that are still installed are added.
+  - A lock keeps the list from shrinking.
+  - The app must be set up once by hand (its accessibility switched on), so its service exists on the phone.
+- **USB debugging lock** (`adbLock`):
+  - While Focus mode is on, USB debugging (`ADB_ENABLED`) and wireless debugging (`adb_wifi_enabled`) are switched off as soon as they are switched on. So the permission can't be revoked, and the blocker can't be switched off, from a computer.
+  - A lock keeps it on.
+  - Safe mode and a factory reset from recovery are still ways round it; no app can close them.
+- **What is watched:** `Keeper` observes the accessibility and debugging settings from both `FocusService` and `MediaWatch`, so it works if either is running. Saving the Focus rules runs it at once.
 
 **Device admin:**
 - **Chalu karo** next to Device admin makes the app a device admin with no policies (`AdminReceiver`). It then shows under Settings → Security → Device admin apps.

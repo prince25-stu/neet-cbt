@@ -40,10 +40,7 @@ class MediaWatch : NotificationListenerService() {
     }
 
     override fun onListenerConnected() {
-        runCatching {
-            contentResolver.registerContentObserver(android.provider.Settings.Secure.getUriFor(android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES), false, accWatch)
-            contentResolver.registerContentObserver(android.provider.Settings.Secure.getUriFor(android.provider.Settings.Secure.ACCESSIBILITY_ENABLED), false, accWatch)
-        }
+        Keeper.watch(this, accWatch)
         Keeper.ensure(this)
         val m = getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         msm = m
