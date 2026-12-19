@@ -102,89 +102,34 @@ class FocusService : AccessibilityService() {
     override fun onServiceConnected() {
         instance = this
         refreshLists()
-        h.postDelayed(imgTick, 3000)
+        // the photo check (removed in 1.47) downloaded models here: free the space
+        runCatching { java.io.File(filesDir, "focus").deleteRecursively() }
+        // "block newly installed apps"
+        val f = android.content.IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") }
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 33) registerReceiver(installs, f, RECEIVER_EXPORTED) else registerReceiver(installs, f)
+        }
+        h.postDelayed({ runCatching { NewApps.check(this) } }, 2000)
         // other apps' accessibility services and debugging are watched here too (in case Notification access is off)
         Keeper.watch(this, keepWatch)
         Keeper.ensure(this)
+    }
+
+    private val installs = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: Intent) {
+            if (i.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+            // the launcher entry may appear a moment after the install
+            h.postDelayed({ runCatching { NewApps.check(this@FocusService) } }, 1500)
+        }
     }
 
     private val keepWatch = object : android.database.ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) { Keeper.ensure(this@FocusService) }
     }
 
-    // ---------- Block (Private): what is on screen, checked on the phone every few seconds ----------
-
-    @Volatile private var fgPkg = ""
-    @Volatile private var lastEventAt = 0L
-    @Volatile private var imgBusy = false
-    private val imgWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
-
-    private val imgTick = object : Runnable {
-        override fun run() {
-            runCatching { imgCheck() }
-            h.postDelayed(this, 3000)
-        }
-    }
-
-    // a face is blocked only if two checks ~0.7 s apart both see it (one odd frame never blocks)
-    private var confirmPkg = ""
-    private var confirmAt = 0L
-
-    private fun imgResult(pkg: String, kind: ImageGuard.Kind?) {
-        if (kind == null || fgPkg != pkg || overlay != null || !FocusConfig.load(this).imgBlock) {
-            if (kind == null) confirmPkg = ""
-            return
-        }
-        // a teacher in a study video on YouTube: faces pass (nudity never does)
-        if (kind == ImageGuard.Kind.FEMALE && pkg == YT && MediaWatch.studyVideo) {
-            note("$pkg → photo: ${ImageGuard.lastInfo} · padhai ka video → theek"); return
-        }
-        val now = System.currentTimeMillis()
-        if (kind != ImageGuard.Kind.ADULT && !(confirmPkg == pkg && now - confirmAt < 3000)) {
-            confirmPkg = pkg; confirmAt = now
-            note("$pkg → photo: ${ImageGuard.lastInfo} → dobara jaanch")
-            h.postDelayed({ runCatching { imgCheck(force = true) } }, 700)
-            return
-        }
-        confirmPkg = ""
-        note("$pkg → photo: ${kind.name.lowercase()} (${ImageGuard.lastInfo}) → Block (Private)")
-        block("Block (Private)\nIs screen par aisi photo thi jo Focus mode mein band hai", Leave.BACK, "private")
-    }
-
-    private fun imgCheck(force: Boolean = false) {
-        if (Build.VERSION.SDK_INT < 30 || imgBusy || overlay != null) return
-        val cfg = FocusConfig.load(this)
-        if (!cfg.enabled || !cfg.imgBlock) return
-        if (!ImageGuard.ready(this)) { ImageGuard.download(this); return }
-        val pkg = fgPkg
-        if (pkg.isEmpty() || pkg == packageName || pkg in noKeywords || isSettingsPkg(pkg) || pkg in INSTALLERS) return
-        if (!(getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive) return
-        // browsers, AI, YouTube and social apps are watched all the time (videos change without events);
-        // other apps only while their screen is changing
-        val watched = pkg in BROWSERS || pkg in ContentFilter.AI_APPS || pkg in ContentFilter.SEARCH_APPS
-        if (!force && !watched && System.currentTimeMillis() - lastEventAt > 5000) return
-        imgBusy = true
-        takeScreenshot(android.view.Display.DEFAULT_DISPLAY, imgWorker, object : TakeScreenshotCallback {
-            override fun onSuccess(r: ScreenshotResult) {
-                val kind = runCatching {
-                    val hb = r.hardwareBuffer
-                    val hw = android.graphics.Bitmap.wrapHardwareBuffer(hb, r.colorSpace)
-                    val soft = hw?.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
-                    hw?.recycle(); hb.close()
-                    soft?.let { b -> ImageGuard.analyze(this@FocusService, b).also { b.recycle() } }
-                }.getOrNull()
-                h.post {
-                    imgBusy = false
-                    imgResult(pkg, kind)
-                }
-            }
-            override fun onFailure(errorCode: Int) { h.post { imgBusy = false } }
-        })
-    }
-
     override fun onDestroy() {
         if (instance === this) instance = null
-        h.removeCallbacks(imgTick)
+        runCatching { unregisterReceiver(installs) }
         runCatching { contentResolver.unregisterContentObserver(keepWatch) }
         hideOverlay()
         // switched off in Settings: switch it back on (only with the one-time computer permission)
@@ -216,21 +161,26 @@ class FocusService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         e ?: return
         val cfg = FocusConfig.load(this)
-        if (!cfg.enabled) { if (!debug.contains("OFF")) note("Focus mode OFF hai"); return }
+        if (!cfg.enabled) { if (!debug.contains("OFF")) note("Focus mode is off"); return }
         if (overlay != null) return
         val pkg = e.packageName?.toString() ?: return
         if (pkg == packageName) return
-        lastEventAt = System.currentTimeMillis()
-        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg !in noKeywords) fgPkg = pkg
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             if (cfg.tapBlock && isSettingsPkg(pkg)) tapCheck(e, pkg, cfg)
             return
         }
         if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             e.className?.toString()?.let { if (!it.startsWith("android.widget.") && !it.startsWith("android.view.")) stateClass[pkg] = it }
+            // an app installed while the blocker wasn't listening
+            if (cfg.blockNew && pkg !in cfg.apps && pkg !in never && !isSettingsPkg(pkg) && NewApps.maybeNew(this, pkg)) {
+                if (pkg in NewApps.check(this)) {
+                    block("${labelOf(pkg)} is blocked\nNewly installed apps are blocked in Focus mode", Leave.HOME, "app", labelOf(pkg))
+                    return
+                }
+            }
             if (pkg in cfg.apps && pkg !in never && !isSettingsPkg(pkg)) {
                 note("$pkg → app BLOCK")
-                block("${labelOf(pkg)} abhi band hai\nFocus ke time ye app nahi khulegi", Leave.HOME, "app", labelOf(pkg))
+                block("${labelOf(pkg)} is blocked\nThis app is not available during Focus mode", Leave.HOME, "app", labelOf(pkg))
                 return
             }
         }
@@ -248,8 +198,7 @@ class FocusService : AccessibilityService() {
     }
 
     private class Seen(val texts: StringBuilder = StringBuilder(), val title: StringBuilder = StringBuilder(),
-                       val ids: MutableList<String> = mutableListOf(), var url: String? = null, var count: Int = 0,
-                       val nodes: MutableList<Pair<String, Boolean>> = mutableListOf(),)   // each text and whether it is an input box
+                       val ids: MutableList<String> = mutableListOf(), var url: String? = null, var count: Int = 0)
 
     private fun collect(n: AccessibilityNodeInfo?, s: Seen, inClickable: Boolean, topLimit: Int, urlId: String?, depth: Int) {
         if (n == null || s.count > 2500 || depth > 60) return
@@ -258,7 +207,7 @@ class FocusService : AccessibilityService() {
         val t = n.text?.toString()
         val d = n.contentDescription?.toString()
         val id = n.viewIdResourceName
-        if (!t.isNullOrBlank()) { s.texts.append(t).append('\n'); s.nodes += t to n.isEditable }
+        if (!t.isNullOrBlank()) { s.texts.append(t).append('\n') }
         if (!d.isNullOrBlank()) s.texts.append(d).append('\n')
         if (id != null) {
             s.ids += id
@@ -274,17 +223,16 @@ class FocusService : AccessibilityService() {
     private fun scan() {
         scanJob = null
         val cfg = FocusConfig.load(this)
-        if (!cfg.enabled) { note("Focus mode OFF hai"); return }
+        if (!cfg.enabled) { note("Focus mode is off"); return }
         if (overlay != null) return
         if (guard(cfg)) return
-        val root = pickRoot() ?: run { note("screen padh nahi paya (window nahi mili)"); return }
+        val root = pickRoot() ?: run { note("could not read the screen (no window)"); return }
         val pkg = root.packageName?.toString() ?: return
         if (pkg == packageName) return
         val cls = stateClass[pkg].orEmpty().substringAfterLast('.')
-        if (pkg !in noKeywords) fgPkg = pkg
         val sys = pkg in never
         if (sys && pkg != "android" && pkg != "com.android.systemui") return
-        if (!sys && pkg in cfg.apps && !isSettingsPkg(pkg)) { note("$pkg → app BLOCK"); block("${labelOf(pkg)} abhi band hai\nFocus ke time ye app nahi khulegi", Leave.HOME, "app", labelOf(pkg)); return }
+        if (!sys && pkg in cfg.apps && !isSettingsPkg(pkg)) { note("$pkg → app BLOCK"); block("${labelOf(pkg)} is blocked\nThis app is not available during Focus mode", Leave.HOME, "app", labelOf(pkg)); return }
 
         val s = Seen()
         val topLimit = (resources.displayMetrics.heightPixels * 0.30).toInt()
@@ -299,7 +247,7 @@ class FocusService : AccessibilityService() {
         val mentionsUs = low.contains(focusLabel)
         if (sys) {
             if (mentionsUs && "accessibility" in cfg.settingsBlocked() && graceOk("accessibility")) {
-                note("$pkg (system) · Be Phaedra Focus dikha → BLOCK"); block("Ye setting band hai\nFocus mode ko band karne wali settings nahi khulengi", Leave.BACK, "setting", "Settings")
+                note("$pkg (system) · Be Phaedra Focus shown → BLOCK"); block("This setting is blocked\nSettings that turn off Focus mode are not available", Leave.BACK, "setting", "Settings")
             }
             return
         }
@@ -311,9 +259,9 @@ class FocusService : AccessibilityService() {
             val on = cfg.settingsBlocked()
             val blocked = !graced && pages.any { it in on }
             note("$pkg · $cls · page: ${pages.joinToString(",").ifEmpty { "-" }}" +
-                (if (graced) " (2 min chhoot)" else if (blocked) " → BLOCK" else if (pages.isNotEmpty()) " (tick nahi)" else "") +
+                (if (graced) " (2 min allowance)" else if (blocked) " → BLOCK" else if (pages.isNotEmpty()) " (not selected)" else "") +
                 " · title: " + title.replace('\n', ' ').take(50))
-            if (blocked) block("Ye settings page band hai\nFocus mode ke time ye setting nahi khulegi", Leave.BACK_HOME, "setting", "Settings")
+            if (blocked) block("This settings page is blocked\nIt is not available during Focus mode", Leave.BACK_HOME, "setting", "Settings")
             if (isSettingsPkg(pkg) || pkg in INSTALLERS || blocked) return
         }
 
@@ -322,14 +270,14 @@ class FocusService : AccessibilityService() {
             val host = s.url?.let { FocusConfig.normSite(it) }.orEmpty()
             if (host.isNotEmpty() && host.contains('.')) lastHost = host
             val bad = cfg.sites.firstOrNull { host == it || host.endsWith(".$it") }
-            if (bad != null) { note("$pkg · $host → site BLOCK"); block("$bad band hai\nYe website Focus mode mein nahi khulegi", Leave.BACK_HOME, "page", bad); return }
+            if (bad != null) { note("$pkg · $host → site BLOCK"); block("$bad is blocked\nThis website is not available during Focus mode", Leave.BACK_HOME, "page", bad); return }
         }
 
         // 5) YouTube Shorts
         val shortsUrl = urlId != null && s.url?.let { u -> SHORTS_URL.containsMatchIn(u) } == true
         val shortsOnTop = pkg == YT && cfg.ytShorts && shortsConfirmed(root)
         if (cfg.ytShorts && (shortsOnTop || shortsUrl)) {
-            note("$pkg → Shorts ${if (shortsUrl) "(url)" else "player saamne"} BLOCK"); block("Shorts band hain\nLecture dekho, Shorts nahi", Leave.BACK, "page", "YouTube Shorts"); return
+            note("$pkg → Shorts ${if (shortsUrl) "(url)" else "player in front"} BLOCK"); block("YouTube Shorts are blocked\nShorts are not available during Focus mode", Leave.BACK, "page", "YouTube Shorts"); return
         }
 
         // adult content: always blocked while Focus mode is on, in every app
@@ -337,25 +285,7 @@ class FocusService : AccessibilityService() {
             val a = ContentFilter.adult(all)
             if (a != null) {
                 note("$pkg → adult “$a” BLOCK")
-                block("Ye content band hai\nAdult content Focus mode mein hamesha band hai", if (urlId != null || pkg == YT) Leave.BACK else Leave.BACK_HOME, "content", if (urlId != null && lastHost.isNotEmpty()) lastHost else labelOf(pkg))
-                return
-            }
-        }
-
-        // girl words / girls' names in searches and AI chats, unless it is a study question
-        if (cfg.girlText) {
-            val ai = pkg in ContentFilter.AI_APPS
-            val checks = when {
-                ai -> s.nodes.map { it.first }                                     // every message in an AI chat
-                urlId != null || pkg in ContentFilter.SEARCH_APPS ->                // search boxes and the address bar
-                    s.nodes.filter { it.second }.map { it.first } + listOfNotNull(s.url)
-                else -> emptyList()
-            }
-            for (t in checks) {
-                val g = ContentFilter.girl(t, cfg.names) ?: continue
-                if (ContentFilter.looksLikeStudy(t)) continue
-                note("$pkg → “$g” (${t.take(30)}) BLOCK")
-                block("Ye search band hai\nFocus mode mein sirf padhai wale sawaal", Leave.BACK, "content", if (urlId != null && lastHost.isNotEmpty()) lastHost else labelOf(pkg))
+                block("This content is blocked\nAdult content is always blocked in Focus mode", if (urlId != null || pkg == YT) Leave.BACK else Leave.BACK_HOME, "content", if (urlId != null && lastHost.isNotEmpty()) lastHost else labelOf(pkg))
                 return
             }
         }
@@ -365,11 +295,11 @@ class FocusService : AccessibilityService() {
             val k = firstMatch(all, cfg.keywords)
             if (k != null) {
                 note("$pkg → keyword “$k” BLOCK")
-                block("Ye content band hai\n“$k” Focus mode mein blocked word hai", if (pkg == YT || urlId != null) Leave.BACK else Leave.BACK_HOME, "content", if (urlId != null && lastHost.isNotEmpty()) lastHost else labelOf(pkg))
+                block("This content is blocked\n“$k” is a blocked keyword", if (pkg == YT || urlId != null) Leave.BACK else Leave.BACK_HOME, "content", if (urlId != null && lastHost.isNotEmpty()) lastHost else labelOf(pkg))
                 return
             }
         }
-        note("$pkg · $cls · theek")
+        note("$pkg · $cls · ok")
     }
 
     private val UNINSTALL = listOf("uninstall", "अनइंस्टॉल", "un-install", "remove app", "delete app",
@@ -397,13 +327,13 @@ class FocusService : AccessibilityService() {
             collect(r, s, false, 0, null, 0)
             val low = s.texts.toString().lowercase()
             if (acc && low.contains(focusLabel)) {
-                note("$p · \"Be Phaedra Focus\" dikha → BLOCK")
-                block("Ye setting band hai\nFocus mode ko band karne wali settings nahi khulengi", Leave.BACK, "setting", "Settings")
+                note("$p · \"Be Phaedra Focus\" shown → BLOCK")
+                block("This setting is blocked\nSettings that turn off Focus mode are not available", Leave.BACK, "setting", "Settings")
                 return true
             }
             if (uni && low.contains(appLabel) && UNINSTALL.any { low.contains(it) }) {
-                note("$p · Be Phaedra uninstall dikha → BLOCK")
-                block("Be Phaedra uninstall nahi hoga\nFocus mode ke time app hatayi nahi ja sakti", Leave.BACK, "setting", "Be Phaedra")
+                note("$p · Be Phaedra uninstall shown → BLOCK")
+                block("Be Phaedra cannot be uninstalled\nThe app cannot be removed during Focus mode", Leave.BACK, "setting", "Be Phaedra")
                 return true
             }
         }
@@ -434,10 +364,10 @@ class FocusService : AccessibilityService() {
         val first = items.first()
         val page = TAP_ITEMS.entries.firstOrNull { (k, names) -> k in on && graceOk(k) && names.any { first.startsWith(it) } }?.key
             ?: if ("appinfo" in on && graceOk("appinfo") && items.any { it == appLabel }) "appinfo" else null
-        if (page == null) { note("$pkg · tap: ${first.take(40)} · theek"); return }
+        if (page == null) { note("$pkg · tap: ${first.take(40)} · ok"); return }
         note("$pkg · tap: ${first.take(40)} → $page BLOCK")
         scanJob?.let { h.removeCallbacks(it) }; scanJob = null
-        block("Ye settings page band hai\nFocus mode ke time ye setting nahi khulegi", Leave.HOME, "setting", "Settings")
+        block("This settings page is blocked\nIt is not available during Focus mode", Leave.HOME, "setting", "Settings")
     }
 
     /** false while the user is switching on a permission they opened from Be Phaedra (see Bridge.focusOpen) */
@@ -457,7 +387,7 @@ class FocusService : AccessibilityService() {
         val len = MediaWatch.ytPlayingMs
         if (len > 3 * 60_000L) {
             shortsFirstAt = 0L
-            val log = "YouTube · ${len / 60_000} min ka video chal raha («${MediaWatch.ytTitle.take(24)}») → Shorts nahi"
+            val log = "YouTube · ${len / 60_000} min video playing («${MediaWatch.ytTitle.take(24)}») → not Shorts"
             if (log != lastShortsLog) { lastShortsLog = log; note(log) }
             return false
         }
@@ -468,7 +398,7 @@ class FocusService : AccessibilityService() {
             shortsFirstAt = now
             h.removeCallbacks(shortsRecheck)
             h.postDelayed(shortsRecheck, 1200L)
-            note("YouTube · Shorts jaisa dikha → 1.2 s baad dobara jaanch")
+            note("YouTube · looks like Shorts → checking again in 1.2 s")
         }
         return false
     }
@@ -504,14 +434,14 @@ class FocusService : AccessibilityService() {
         if (views == null) for ((n, r) in cands) {
             val id = n.viewIdResourceName?.substringAfter(":id/").orEmpty()
             val cover = coveredBy(n, band)
-            seen += "$id ${r.height() * 100 / h}%" + if (cover == null) " saamne" else " (upar: $cover)"
+            seen += "$id ${r.height() * 100 / h}%" + if (cover == null) " in front" else " (covered by: $cover)"
             if (cover == null) { yes = true; break }
         }
         val log = "YouTube · " + when {
-            cands.isEmpty() -> "Shorts player nahi → theek"
-            views != null -> "normal video / feed saamne («${views.take(24)}») → theek"
+            cands.isEmpty() -> "no Shorts player → ok"
+            views != null -> "normal video / feed in front («${views.take(24)}») → ok"
             yes -> "Shorts: ${seen.last()} → Shorts player"
-            else -> "Shorts peeche chhupa: ${seen.take(2).joinToString("; ")} → theek"
+            else -> "Shorts hidden behind: ${seen.take(2).joinToString("; ")} → ok"
         }
         if (log != lastShortsLog) { lastShortsLog = log; note(log) }
         val now = System.currentTimeMillis()
@@ -664,7 +594,7 @@ class FocusService : AccessibilityService() {
     private val SHORTS_URL = Regex("""(^|[/.])youtube\.com/shorts/""", RegexOption.IGNORE_CASE)
 
     /** a YouTube video that isn't study material (from MediaWatch) */
-    fun blockVideo(title: String) = h.post { block("Ye video padhai ka nahi lagta\n“${title.take(90)}”", Leave.BACK, "video", "YouTube") }
+    fun blockVideo(title: String) = h.post { block("This video does not look like study material\n“${title.take(90)}”", Leave.BACK, "video", "YouTube") }
 
     private fun block(msg: String, leave: Leave, kind: String = "content", target: String = "") {
         val now = System.currentTimeMillis()
@@ -681,23 +611,10 @@ class FocusService : AccessibilityService() {
 
     private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).toInt()
 
-    private val QUOTES = listOf(
-        "Abhi ka ek ghanta, exam ke din ek mark banega.",
-        "Reels kal bhi rahengi. Aaj ka din dobara nahi aayega.",
-        "Doctor ka sapna scroll karte karte poora nahi hota.",
-        "Bas ek chapter aur. Ek PYQ set aur.",
-        "Discipline wahi hai jo mann na hone par bhi ho.",
-        "Jo aaj chhoda, wo kal double hokar aayega.",
-        "Phone baad mein. Rank pehle.",
-        "720 ek din mein nahi, roz ke focus se banta hai.",
-        "Thak gaye ho to rest karo, distract mat ho.",
-        "Aaj ki mehnat, kal ka white coat.",
-    )
-
     private fun leftText(ms: Long): String {
         val s = ((ms - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
         val d = s / 86400; val h = s % 86400 / 3600; val m = s % 3600 / 60
-        return when { d >= 1 -> "$d din ${if (h > 0) "$h ghante " else ""}baaki"; h >= 1 -> "$h ghante $m min baaki"; else -> "${m.coerceAtLeast(1)} min baaki" }
+        return when { d >= 1 -> "${d}d ${h}h left"; h >= 1 -> "${h}h ${m}m left"; else -> "${m.coerceAtLeast(1)}m left" }
     }
 
     /** the full-screen "blocked" notice. [msg]: first line = heading, the rest = detail */
@@ -748,27 +665,17 @@ class FocusService : AccessibilityService() {
                 .apply { shape = GradientDrawable.OVAL; setStroke(dp(4), Color.parseColor("#3334D399")) }
             elevation = dp(10).toFloat()
         }
-        badge.addView(text("🛡️", 42f, Color.WHITE), android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        badge.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.ic_shield) },
+            android.widget.FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER))
         col.addView(badge, LinearLayout.LayoutParams(dp(104), dp(104)))
 
         col.addView(text("FOCUS MODE", 12.5f, Color.parseColor("#86EFAC"), bold = true).apply { letterSpacing = 0.28f }, lp(top = 22))
         col.addView(text(heading, 25f, Color.WHITE, bold = true), lp(top = 8))
         if (detail.isNotEmpty()) col.addView(text(detail, 15f, Color.parseColor("#C7D2FE")).apply { maxLines = 3 }, lp(top = 8))
 
-        // quote card
-        val quote = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = round(Color.parseColor("#14FFFFFF"), 20, 1, Color.parseColor("#26FFFFFF"))
-            setPadding(dp(20), dp(18), dp(20), dp(16))
-        }
-        quote.addView(text("“", 34f, Color.parseColor("#818CF8"), bold = true).apply { setLineSpacing(0f, 0.6f) }, lp())
-        quote.addView(text(QUOTES.random(), 17f, Color.parseColor("#EEF2FF"), italic = true), lp())
-        quote.addView(text("— Be Phaedra", 12.5f, Color.parseColor("#A5B4FC")), lp(top = 8))
-        col.addView(quote, lp(top = 26))
-
         // status chip
-        val chip = if (cfg.locked()) "🔒  " + java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault())
-            .format(java.util.Date(cfg.lockUntil)) + " tak · " + leftText(cfg.lockUntil) else "🟢  Focus mode chal raha hai"
+        val chip = if (cfg.locked()) "Locked until " + java.text.SimpleDateFormat("d MMM, h:mm a", java.util.Locale.getDefault())
+            .format(java.util.Date(cfg.lockUntil)) + " · " + leftText(cfg.lockUntil) else "Focus mode is active"
         col.addView(text(chip, 13f, Color.parseColor("#E5E7EB"), bold = true).apply {
             background = round(Color.parseColor("#1F000000"), 99, 1, Color.parseColor("#22FFFFFF"))
             setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -786,11 +693,11 @@ class FocusService : AccessibilityService() {
             isClickable = true
             setOnClickListener { click() }
         }
-        col.addView(button("📘  Padhai par wapas", true) {
+        col.addView(button("Back to study", true) {
             hideOverlay()
             startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }, lp(top = 26))
-        col.addView(button("Theek hai", false) { hideOverlay() }, lp(top = 10))
+        col.addView(button("Dismiss", false) { hideOverlay() }, lp(top = 10))
 
         // closes by itself: a thin bar shows the time left
         val track = android.widget.FrameLayout(this).apply { background = round(Color.parseColor("#1AFFFFFF"), 99) }

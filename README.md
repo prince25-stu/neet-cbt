@@ -104,57 +104,52 @@ Keyboard: `1`–`4` choose, `Enter` lock / next, `B` bookmark, `P` palette, `Z` 
 
 ## Focus mode (Android app only)
 
-**🛡️ Focus** in the header, inside the Android app. It blocks distractions on the whole phone.
+**Focus** in the header, inside the Android app. It blocks distractions on the whole phone. The Focus screen is in English, with no emojis.
 
 The rules are saved in the app itself (`FocusConfig`), not in the page, so the app's Reset and clearing site data don't switch them off. What it blocks:
 1. **Apps:** pick from the apps on the phone. A blocked app goes back to the home screen.
+   - **Block newly installed apps** (`blockNew`, `NewApps.kt`): while Focus mode is on, any app installed after the option was turned on joins the block list by itself. The launchable apps on the phone when it is turned on (or when Focus mode is turned on with it) are remembered; anything launchable that is not among them is new. It is checked when Android announces an install (`PACKAGE_ADDED`, not updates), when the blocker starts, and when an unknown app comes to the front, so an install the blocker missed is caught too. System apps, home screens, keyboards, the phone app, Settings and installers are never added.
 2. **Keywords:** if any app's screen shows one of the words, Focus leaves that screen. Short words (3 letters or fewer) must stand alone.
 3. **Websites:** the browser's address bar is read; the domain and its subdomains are blocked. This works in Chrome, Samsung Internet, Firefox, Edge, Brave, Opera and more.
-4. **Settings pages:** Accessibility, Security & privacy, this app's info / uninstall, Notification access, Date & time, Developer options and Reset. A page is recognised by its screen class and the title at the top. The Focus screen's **🔍 Jaanch** lists the last 8 screens the blocker checked, with the time, package, screen, matched page and what it did. **⚡ Settings list mein tap karte hi block** (`tapBlock`): tapping a Settings item that opens a ticked page blocks it before the page opens. For example, "Security and privacy" for Security, or "Be Phaedra" in the apps list for App info. The check uses the clicked item's name. Every check also looks at **all windows** on screen, including the home screen, system popups and dialogs. A window naming "Be Phaedra Focus" (Android's "Remove access" card, the accessibility pages) is left when Accessibility is protected. A window offering to uninstall Be Phaedra (the home screen's long-press menu, the uninstall dialog) is left when App info / Uninstall is protected. Use it when a page isn't blocked. Settings and the system's permission screens are checked about 30 ms after they change (other apps after about 0.35 s). This covers Android's **"Review app with full device access → Remove access"** card, recognised by "Be Phaedra Focus" on screen, and counted as both an Accessibility and a Security page. A screen can match several pages and is blocked if any of them is ticked. If the active window is system UI or a keyboard, the top app window is checked instead. With Notification access on, the system's matching warning notification is cleared too; no other app's notifications are read.
+4. **Settings pages:** Accessibility, Security & privacy, this app's info / uninstall, Notification access, Date & time, Developer options and Reset. A page is recognised by its screen class and the title at the top. The Focus screen's **Diagnostics** lists the last 8 screens the blocker checked, with the time, package, screen, matched page and what it did. **Block on tap in the Settings list** (`tapBlock`): tapping a Settings item that opens a ticked page blocks it before the page opens. For example, "Security and privacy" for Security, or "Be Phaedra" in the apps list for App info. The check uses the clicked item's name. Every check also looks at **all windows** on screen, including the home screen, system popups and dialogs. A window naming "Be Phaedra Focus" (Android's "Remove access" card, the accessibility pages) is left when Accessibility is protected. A window offering to uninstall Be Phaedra (the home screen's long-press menu, the uninstall dialog) is left when App info / Uninstall is protected. Use it when a page isn't blocked. Settings and the system's permission screens are checked about 30 ms after they change (other apps after about 0.35 s). This covers Android's **"Review app with full device access → Remove access"** card, recognised by "Be Phaedra Focus" on screen, and counted as both an Accessibility and a Security page. A screen can match several pages and is blocked if any of them is ticked. If the active window is system UI or a keyboard, the top app window is checked instead. With Notification access on, the system's matching warning notification is cleared too; no other app's notifications are read.
 5. **YouTube:**
    - Only NEET / JEE study videos. With **Notification access** the app sees the playing video's title and channel. If neither has a study word (`StudyFilter.kt`: subjects, chapters, exams, coaching channels, Hindi words, plus your own words), the video is paused and left. This also covers YouTube Music and youtube.com in a browser.
      - **Whole words only:** words are matched as whole words, in order (a plural "s" is allowed), on NFC-normalised words that keep Hindi vowel signs. So "iconic" no longer matches "conic", and "examine" no longer matches "amine".
      - **Strong words** (exam / study words, coaching channels, Hindi study words, your own words) are enough on their own.
      - **Subject and chapter words** ("chemistry", "vectors"…) are enough only if the title is not clearly music. Music words include concert, song, lyrics, official video, jukebox, remix, lofi, tour, गाना… So a concert or a song called "Chemistry" is paused.
-     - **Jaanch log:** says for each YouTube video whether it was taken as study and the word that decided it. It also says if the music word stopped it, or if the "Sirf study videos" switch is off.
+     - **Diagnostics log:** says for each YouTube video whether it was taken as study and the word that decided it. It also says if the music word stopped it, or if the study filter switch is off.
    - Shorts can be blocked as well. Only the Shorts **player** in front is blocked (`shortsShowing`):
      - **Candidates:** visible `reel_…` views of at least 60 % of the window height and 80 % of its width, with the phone upright. The Shorts shelf's cards in the feed are much smaller.
      - **Not covered:** YouTube keeps an opened Shorts player hidden *under* normal pages, and Android still reports it visible. So a candidate counts only if no view drawn over it (a later sibling of it or of one of its parents, by `drawingOrder`) has text in the band 25–45 % down the screen. There a normal video page has its title, channel and views, and the home feed its videos. Empty overlays don't count.
      - **What is playing:** with Notification access, `MediaWatch` knows the length of the video the YouTube app is playing. A video longer than 3 minutes is never a Short, so Shorts is not blocked then, whatever the screen's layout says.
      - **Seen twice:** Shorts must be seen in two checks about 1.2 s apart. A single look can fall in the middle of YouTube's slide from Shorts to a video, when the old Shorts player is still there and the new page is not.
      - **Views line:** a normal video page or the feed in front shows a "1.2M views · 2 years ago" line (also Hindi "लाख व्यूज़"); Shorts never does. Such a line in the middle of the screen (18–62 % down), outside any `reel_…` view, means Shorts is not in front. This also covers the case reported from a phone: after watching Shorts and then a study video, YouTube keeps the Shorts player see-through on top, and it was still blocked.
-     - **📋 YouTube report:** a button under Jaanch copies the last YouTube screen's layout (view ids, places, draw order, hidden / scroll flags, "«views»" marks; no texts) to paste into a problem report.
+     - **Copy YouTube report:** a button under Diagnostics copies the last YouTube screen's layout (view ids, places, draw order, hidden / scroll flags, "«views»" marks; no texts) to paste into a problem report.
      - **Comments open:** while the Shorts comments panel is open (it fills that band), Shorts is not blocked.
      - **Browser:** a `youtube.com/shorts/` address is blocked too.
-     - **Jaanch:** the log says what it found, e.g. "Shorts: reel_recycler 88% saamne → Shorts player", "Shorts peeche chhupa: … (upar: watch_panel) → theek" or "Shorts player nahi → theek".
+     - **Diagnostics:** the log says what it found, e.g. "Shorts: reel_recycler 88% in front → Shorts player", "Shorts hidden behind: … (covered by: watch_panel) → ok" or "no Shorts player → ok".
      - **Labels:** YouTube's own "Shorts" labels (tab, shelf titles) are ignored by the keyword and adult checks.
 
-**🔞 Adult & private filter** (`ContentFilter.kt`, `ImageGuard.kt`):
-- **Adult content** is always blocked while Focus mode is on; there is no switch for it.
-  - It covers explicit words (English, Hinglish, Hindi) and adult site names on any app's screen: searches, pages, chats and AI.
-  - There is no study exception. Clinical words such as "sex chromosome" or "reproduction" are not on the list.
-- **Ladki / girl wali search** (`girlText`, on by default):
-  - What it looks for: girl words ("girl", "ladki", "mahila", "girlfriend", "actress"…), 200+ common girls' names and actresses, plus the user's own names. Names are whole words, and everyday Hindi words like *diya* or *sapna* are left out.
-  - Where it looks: the address bar and search boxes of browsers, YouTube, Instagram and other social apps, and every message in AI apps (ChatGPT, Gemini, Copilot, Perplexity, Claude and more).
-  - A text that looks like a study question passes: study words, or question / unit patterns such as "throws … 10 m/s". So "A girl throws a ball at 10 m/s…" or the female reproductive system passes, and "girls photos" doesn't.
-- **Block (Private)** (`imgBlock`):
-  - Every 3 s the blocker takes a screenshot (Android 11+, held only in memory) and checks it on the phone with ONNX Runtime.
-  - It always checks browsers, AI apps, YouTube and social apps; other apps only while their screen changes.
-  - **Step 1, NudeNet 320n:** the screen is cut into square tiles and NudeNet finds faces and body parts. Nudity (score ≥ 0.5) blocks at once; revealing photos ("covered" classes, ≥ 0.6) are noted.
-  - **Step 2, genderage:** NudeNet's own face labels can't tell men from women (on 61 test photos it called 29 of 30 men "female"). So each face (at most 4, at least 40 px) is cut out of the full-resolution screenshot and judged by InsightFace's **genderage** model. It blocks on female ≥ 0.9. On the same photos this found 31/31 women and blocked 0/30 men, also for small photos in a feed.
-  - **Confirmation:** a face or revealing photo blocks only if a second check 0.7 s later sees it too, so one odd frame never blocks.
-  - **Study videos:** while YouTube plays a study video (by its title), faces pass, so a teacher's lecture is not blocked. Nudity always blocks.
-  - **Jaanch:** the log shows the faces found and the female score.
-  - **Licences and download:** neither model is in the APK or this repository; the app downloads both once (~11 MB) and checks their SHA-256.
-    - NudeNet is AGPL-3.0; it is taken out of the official `nudenet-3.4.2` wheel on PyPI.
-    - genderage comes from the UniFace weights release; InsightFace's pretrained models are for non-commercial use.
-  - It can still miss photos or, rarely, block without reason.
-- The APK is built for 64-bit ARM phones only (`arm64-v8a`), because ONNX Runtime is native.
+**Adult content** (`ContentFilter.kt`) is always blocked while Focus mode is on. It has no switch and is not shown on the Focus screen.
+- It covers explicit words (English, Hinglish, Hindi) and adult site names on any app's screen: searches, pages, chats and AI.
+- There is no study exception. Clinical words such as "sex chromosome" or "reproduction" are not on the list.
+- The girl-search filter and the photo check ("Block (Private)", NudeNet + genderage on ONNX Runtime) were removed in 1.47. The models they had downloaded are deleted once when the blocker starts, and the APK no longer has native code, so it installs on every phone (not only 64-bit ARM) and is much smaller.
+
+**Cooldown** (`FocusConfig.plan` / `applyDue`):
+- While Focus mode is on, anything that makes the rules stricter happens at once, but anything that loosens them waits:
+  - unchecking an app: it is unblocked **7 hours** later;
+  - every other uncheck or removal (a keyword, a website, a settings page, a protected accessibility service, YouTube study filter, Shorts, block on tap, block new apps, the USB debugging lock, and Focus mode itself): **24 hours** later;
+  - adding an extra study word for YouTube (it lets more videos through): **24 hours** later.
+- The waiting change is kept in `pending` with its time and shown on the Focus screen ("Unblocks in 6h 59m", "Turns off in 23h 10m"); checking the item again cancels it. Asking again does not restart the clock.
+- Something turned on in the last 2 minutes can be turned off at once, to undo a mis-tap. Apps added by **Block newly installed apps** don't get this.
+- When the time comes (checked every time the blocker reads its rules), the change is made. Once Focus mode itself turns off, everything else that was waiting happens too. While Focus mode is off, every change is immediate.
+- Starting a lock cancels all waiting changes; during a lock nothing can be loosened at all.
+- Covered by `FocusConfigTest` (`./gradlew testReleaseUnitTest`).
 
 **How it works:**
 - It runs through an **Accessibility service** (`FocusService`), which reads the text of the screen in front.
 - Nothing it reads is stored or sent; it is only compared with the rules.
-- A block shows a full-screen notice (an accessibility overlay). It has a night gradient, a green shield badge, the reason, a short Hinglish study quote, the lock time left, **Padhai par wapas** / **Theek hai** buttons, and a bar showing when it closes by itself (12 s).
+- A block shows a full-screen notice (an accessibility overlay). It has a night gradient, a green shield badge, the reason (in English), the lock time left, **Back to study** / **Dismiss** buttons, and a bar showing when it closes by itself (12 s). It has no quote.
 - The phone app, home screen, keyboards and system UI are never blocked.
 
 **Start-up and Auto-ON:**
@@ -164,7 +159,7 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
   - Then, while Focus mode is on, the blocker is switched back on at once if it is turned off in Settings.
   - This is checked when the setting changes (observed by `MediaWatch`), when the blocker stops, after a restart (`LOCKED_BOOT_COMPLETED` / `BOOT_COMPLETED`) and after an app update (`MY_PACKAGE_REPLACED`).
   - Focus mode itself is switched off only inside the app, where the lock applies.
-- **Other apps' accessibility** (card 7, `keepAcc`):
+- **Other apps' accessibility** (`keepAcc`):
   - The Focus screen lists every accessibility service on the phone (for example another blocker such as BlockerHero).
   - The ticked ones are kept on the same way while Focus mode is on: if one is switched off, `Keeper` adds it back to `ENABLED_ACCESSIBILITY_SERVICES` within about a second. Only services that are still installed are added.
   - A lock keeps the list from shrinking.
@@ -176,7 +171,7 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
 - **What is watched:** `Keeper` observes the accessibility and debugging settings from both `FocusService` and `MediaWatch`, so it works if either is running. Saving the Focus rules runs it at once.
 
 **Device admin:**
-- **Chalu karo** next to Device admin makes the app a device admin with no policies (`AdminReceiver`). It then shows under Settings → Security → Device admin apps.
+- **Turn on** next to Device admin makes the app a device admin with no policies (`AdminReceiver`). It then shows under Settings → Security → Device admin apps.
 - While admin is on, Android refuses to uninstall the app.
 - Admin can only be switched off on a page that names Be Phaedra with "deactivate" / "device admin". `guard()` leaves that page when App info / Uninstall is protected.
 
@@ -184,7 +179,7 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
 - Lasts until a date and time, at most 30 days.
 - Until then, Focus can't be switched off and nothing can be removed. Rules can only be added and the lock only extended.
 - The Accessibility, app info, Notification access and Date & time pages stay blocked during the lock.
-- **Chalu karo** opens a permission page that is still off, and it stays usable for 2 minutes.
+- **Turn on** opens a permission page that is still off, and it stays usable for 2 minutes.
 
 **Setting it up:**
 - Android 13+ may say **"Restricted setting"** for a sideloaded app. Fix: App info → ⋮ → **Allow restricted settings**, then switch on **Be Phaedra Focus** under Accessibility.
