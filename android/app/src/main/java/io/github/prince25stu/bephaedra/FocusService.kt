@@ -327,7 +327,7 @@ class FocusService : AccessibilityService() {
 
         // 5) YouTube Shorts
         val shortsUrl = urlId != null && s.url?.let { u -> SHORTS_URL.containsMatchIn(u) } == true
-        val shortsOnTop = pkg == YT && cfg.ytShorts && shortsShowing(root)
+        val shortsOnTop = pkg == YT && cfg.ytShorts && shortsConfirmed(root)
         if (cfg.ytShorts && (shortsOnTop || shortsUrl)) {
             note("$pkg → Shorts ${if (shortsUrl) "(url)" else "player saamne"} BLOCK"); block("Shorts band hain\nLecture dekho, Shorts nahi", Leave.BACK, "page", "YouTube Shorts"); return
         }
@@ -447,6 +447,32 @@ class FocusService : AccessibilityService() {
     }
 
     /** the active window, or the top app window when the active one is system UI, a keyboard or this app */
+    // Shorts must be seen in two checks ~1.2 s apart: a single look can fall in the middle of YouTube's
+    // slide from Shorts to a video, when the old Shorts player is still there and the new page not yet
+    private var shortsFirstAt = 0L
+    private val shortsRecheck = Runnable { scan() }
+
+    private fun shortsConfirmed(root: AccessibilityNodeInfo): Boolean {
+        // what YouTube is playing (Notification access): a video longer than 3 min is never a Short
+        val len = MediaWatch.ytPlayingMs
+        if (len > 3 * 60_000L) {
+            shortsFirstAt = 0L
+            val log = "YouTube · ${len / 60_000} min ka video chal raha («${MediaWatch.ytTitle.take(24)}») → Shorts nahi"
+            if (log != lastShortsLog) { lastShortsLog = log; note(log) }
+            return false
+        }
+        if (!shortsShowing(root)) { shortsFirstAt = 0L; h.removeCallbacks(shortsRecheck); return false }
+        val now = System.currentTimeMillis()
+        if (shortsFirstAt != 0L && now - shortsFirstAt in 1000L..6000L) { shortsFirstAt = 0L; return true }
+        if (shortsFirstAt == 0L || now - shortsFirstAt > 6000L) {
+            shortsFirstAt = now
+            h.removeCallbacks(shortsRecheck)
+            h.postDelayed(shortsRecheck, 1200L)
+            note("YouTube · Shorts jaisa dikha → 1.2 s baad dobara jaanch")
+        }
+        return false
+    }
+
     private var lastShortsLog = ""
 
     /**
