@@ -130,6 +130,12 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
      - **Diagnostics:** the log says what it found, e.g. "Shorts: reel_recycler 88% in front → Shorts player", "Shorts hidden behind: … (covered by: watch_panel) → ok" or "no Shorts player → ok".
      - **Labels:** YouTube's own "Shorts" labels (tab, shelf titles) are ignored by the keyword and adult checks.
 
+6. **WhatsApp** (also WhatsApp Business), three switches; chats and calls keep working:
+   - **Block the Updates tab** (`waUpdates`): the Updates tab's button in the bottom bar is selected, or the app bar says "Updates" above Status / Channels. Back goes to Chats.
+   - **Block viewing status** (`waStatus`): WhatsApp's status viewer (`StatusPlaybackActivity`), opened from Updates or from a chat.
+   - **Block channels** (`waChannels`): a channel screen (WhatsApp's "newsletter" screens), or an app bar showing "… followers". The followers shown in the Updates tab's channel list don't count.
+   - The Diagnostics log names the screen class, so a WhatsApp screen that is missed can be reported.
+
 **Adult content** (`ContentFilter.kt`) is always blocked while Focus mode is on. It has no switch and is not shown on the Focus screen.
 - It covers explicit words (English, Hinglish, Hindi) and adult site names on any app's screen: searches, pages, chats and AI.
 - There is no study exception. Clinical words such as "sex chromosome" or "reproduction" are not on the list.
@@ -138,7 +144,7 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
 **Cooldown** (`FocusConfig.plan` / `applyDue`):
 - While Focus mode is on, anything that makes the rules stricter happens at once, but anything that loosens them waits:
   - unchecking an app: it is unblocked **7 hours** later;
-  - every other uncheck or removal (a keyword, a website, a settings page, a protected accessibility service, YouTube study filter, Shorts, block on tap, block new apps, the USB debugging lock, and Focus mode itself): **24 hours** later;
+  - every other uncheck or removal (a keyword, a website, a settings page, a protected accessibility service, YouTube study filter, Shorts, the three WhatsApp switches, block on tap, block new apps, the USB debugging lock, and Focus mode itself): **24 hours** later;
   - adding an extra study word for YouTube (it lets more videos through): **24 hours** later.
 - The waiting change is kept in `pending` with its time and shown on the Focus screen ("Unblocks in 6h 59m", "Turns off in 23h 10m"); checking the item again cancels it. Asking again does not restart the clock.
 - Something turned on in the last 2 minutes can be turned off at once, to undo a mis-tap. Apps added by **Block newly installed apps** don't get this.
