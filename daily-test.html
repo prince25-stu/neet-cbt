@@ -795,7 +795,7 @@ ${i}
 <script>
 'use strict';
 /* Bump APP_VERSION (and VERSION in sw.js) on every release; it is shown in the header. */
-const APP_VERSION='1.51.0',APP_DATE='2026-12-19';
+const APP_VERSION='1.52.0',APP_DATE='2026-12-19';
 /* =====================================================================
    Be Phaedra — adaptive daily practice from question PDFs.
    Sections: utilities · storage · theme · PDF parser · dashboard ·
@@ -1197,7 +1197,8 @@ function tlClose(){clearInterval(tlTick);$('#tlScr').hidden=true;$('#tlScr').inn
 const FC={d:null,apps:null,q:'',busy:false};
 const FC_PAGES={accessibility:['Accessibility','Prevents turning off any blocker'],security:['Security & privacy','Security, privacy, permissions and device admin'],
   appinfo:['Be Phaedra app info / Uninstall','Prevents force stop and uninstall'],notifaccess:['Notification access','Keeps the YouTube filter on'],
-  datetime:['Date & time','Prevents changing the clock to end a lock early'],developer:['Developer options',''],reset:['Reset / Factory reset','']};
+  datetime:['Date & time','Prevents changing the clock to end a lock early'],developer:['Developer options',''],reset:['Reset / Factory reset',''],
+  playprotect:['Google Play Protect','Opening or tapping Play Protect (Play Store, Settings) is blocked, so it cannot turn off or remove Be Phaedra']};
 const FC_FLAGS=['enabled','ytStudy','ytShorts','tapBlock','blockNew','adbLock','waUpdates','waStatus','waChannels'];
 const fcHas=()=>!!(window.BPApp&&BPApp.focusGet);
 function fcLoad(){try{FC.d=JSON.parse(BPApp.focusGet())}catch(e){FC.d=null}}
@@ -1229,7 +1230,7 @@ function fcView(){
     <p class="mut xs" style="margin:8px 0 0">The screen is only compared with your rules on the phone. Nothing is saved or sent anywhere.</p></div>
   <div class="card main ${L?'lockd':''}"><div class="body"><h4 style="margin:0">Focus mode ${c.enabled?'<span class="chip ok">On</span>':'<span class="chip">Off</span>'}</h4><div class="mut xs">${c.enabled?(d.acc?'The rules below are active':'Turn on Accessibility for the rules to work'):'Turn on to apply the rules below'}</div></div>
     <label class="sw"><input type="checkbox" data-fc="enabled" ${i.enabled?'checked':''} ${L?'disabled':''}><i></i></label></div>
-  <div class="card ${L?'lockd':''}"><h4>${ic('lock')}Lock</h4>${L?`<p style="margin:0 0 8px">Locked until <b>${esc(fcFmt(c.lockUntil))}</b> (${fcLeft(c.lockUntil)} left). Until then Focus mode stays on, nothing can be removed and Be Phaedra cannot be updated. You can only block more.</p>`:`<p class="mut xs" style="margin:0 0 8px">Until the time you choose, Focus mode cannot be turned off, nothing can be removed, Be Phaedra cannot be updated or reinstalled, and the Accessibility, app info, notification access and date &amp; time pages are blocked. Up to 30 days.</p>`}
+  <div class="card ${L?'lockd':''}"><h4>${ic('lock')}Lock</h4>${L?`<p style="margin:0 0 8px">Locked until <b>${esc(fcFmt(c.lockUntil))}</b> (${fcLeft(c.lockUntil)} left). Until then Focus mode stays on, nothing can be removed and Be Phaedra cannot be updated. You can only block more.</p>`:`<p class="mut xs" style="margin:0 0 8px">Until the time you choose, Focus mode cannot be turned off, nothing can be removed, Be Phaedra cannot be updated or reinstalled, and the Accessibility, app info, notification access, date &amp; time and Play Protect pages are blocked. Up to 30 days.</p>`}
     <div class="tl-row" style="margin-top:0"><label>Date <input id="fcDate" type="date" min="${dayStr(new Date(now))}" value="${dd}"></label><label class="tl-tm">Time <input id="fcTime" type="time" value="${String(tomorrow.getHours()).padStart(2,'0')}:00"></label><button class="btn ${L?'':'pri'}" data-fc="lock">${ic('lock')}${L?'Extend lock':'Lock'}</button></div></div>
   <div class="card"><h4>Blocked apps <span class="chip">${i.apps.length}</span></h4>
     ${fcFlag(i,c,L,'blockNew','Block newly installed apps','Any app installed while Focus mode is on is added to this list automatically.')}
@@ -1290,7 +1291,7 @@ async function fcClick(t){const k=t.dataset.k,v=t.dataset.v,c=fcIntent();
       if(at<=Date.now()+60000){toast('Choose a time in the future');return}if(at>Date.now()+30*86400000){toast('A lock can last 30 days at most');return}
       if(FC.d.locked&&at<=FC.d.cfg.lockUntil){toast('The new time must be later than the current one');return}
       if(!FC.d.acc){toast('Turn on Accessibility first');return}
-      const ok=await modal({title:'Lock Focus mode?',body:`Until <b>${esc(fcFmt(at))}</b> (${fcLeft(at)}):<br>• Focus mode cannot be turned off<br>• No app, keyword, website or setting <b>can be removed</b><br>• Be Phaedra <b>cannot be updated</b> (a new APK is blocked)<br>• The Accessibility, app info (uninstall), notification access and date &amp; time pages are blocked<br><br>This cannot be undone before that time.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Lock',value:true,cls:'pri'}]});
+      const ok=await modal({title:'Lock Focus mode?',body:`Until <b>${esc(fcFmt(at))}</b> (${fcLeft(at)}):<br>• Focus mode cannot be turned off<br>• No app, keyword, website or setting <b>can be removed</b><br>• Be Phaedra <b>cannot be updated</b> (a new APK is blocked)<br>• The Accessibility, app info (uninstall), notification access, date &amp; time and Play Protect pages are blocked<br><br>This cannot be undone before that time.`,actions:[{label:'Cancel',value:false,cls:'ghost'},{label:'Lock',value:true,cls:'pri'}]});
       if(!ok)return;c.enabled=true;c.lockUntil=at;if(fcSave(c))toast('Locked');break}
   }}
 function fcChange(t){const c=fcIntent(),v=t.dataset.v,f=t.dataset.fc;

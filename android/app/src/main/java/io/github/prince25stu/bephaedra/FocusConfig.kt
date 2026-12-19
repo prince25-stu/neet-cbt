@@ -81,8 +81,8 @@ data class FocusConfig(
     companion object {
         const val MAX_LOCK_MS = 30L * 24 * 60 * 60 * 1000
         /** blocked whenever a lock is on, so the blocker can't be switched off or removed */
-        val LOCK_PAGES = setOf("accessibility", "appinfo", "datetime", "notifaccess")
-        val SETTINGS_PAGES = listOf("accessibility", "security", "appinfo", "notifaccess", "datetime", "developer", "reset")
+        val LOCK_PAGES = setOf("accessibility", "appinfo", "datetime", "notifaccess", "playprotect")
+        val SETTINGS_PAGES = listOf("accessibility", "security", "appinfo", "notifaccess", "datetime", "developer", "reset", "playprotect")
 
         private const val PREFS = "focus"
         @Volatile private var cached: FocusConfig? = null

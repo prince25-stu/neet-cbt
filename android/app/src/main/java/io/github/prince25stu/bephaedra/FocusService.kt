@@ -167,6 +167,7 @@ class FocusService : AccessibilityService() {
         val pkg = e.packageName?.toString() ?: return
         if (pkg == packageName) return
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            if (playProtectTap(e, pkg, cfg)) return
             if (cfg.tapBlock && isSettingsPkg(pkg)) tapCheck(e, pkg, cfg)
             return
         }
@@ -256,6 +257,15 @@ class FocusService : AccessibilityService() {
             if (mentionsUs && "accessibility" in cfg.settingsBlocked() && graceOk("accessibility")) {
                 note("$pkg (system) · Be Phaedra Focus shown → BLOCK"); block("This setting is blocked\nSettings that turn off Focus mode are not available", Leave.BACK, "setting", "Settings")
             }
+            return
+        }
+
+        // Google Play Protect (Play Store, Google services, Settings): it can turn off or remove Be Phaedra
+        if ("playprotect" in cfg.settingsBlocked() && graceOk("playprotect") && (pkg in PLAY_PKGS || isSettingsPkg(pkg)) &&
+            (title.lowercase().lines().any { it.trim().let { t -> t in PLAY_PROTECT || PLAY_PROTECT.any { p -> t.startsWith("$p ") } } } ||
+                s.top.any { it in PLAY_PROTECT })) {
+            note("$pkg · $cls → Play Protect page BLOCK")
+            block("Play Protect is blocked\nPlay Protect is not available during Focus mode", Leave.BACK_HOME, "setting", "Play Protect")
             return
         }
 
@@ -618,6 +628,25 @@ class FocusService : AccessibilityService() {
         runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
 
     enum class Leave { HOME, BACK, BACK_HOME, NONE }
+
+    private val PLAY_PKGS = setOf("com.android.vending", "com.google.android.gms")
+    private val PLAY_PROTECT = setOf("play protect", "google play protect", "प्ले प्रोटेक्ट", "google play प्रोटेक्ट")
+
+    /** a tap on "Play Protect" (the Play Store's profile menu, Settings → Security): blocked before the page opens */
+    private fun playProtectTap(e: AccessibilityEvent, pkg: String, cfg: FocusConfig): Boolean {
+        if ("playprotect" !in cfg.settingsBlocked() || !graceOk("playprotect")) return false
+        if (pkg !in PLAY_PKGS && !isSettingsPkg(pkg)) return false
+        val parts = ArrayList<String>()
+        e.text?.forEach { it?.toString()?.let(parts::add) }
+        e.contentDescription?.toString()?.let(parts::add)
+        runCatching { e.source }.getOrNull()?.let { src -> val s = Seen(); collect(src, s, false, 0, null, 0); parts += s.texts.lines() }
+        val first = parts.map { it.trim().lowercase() }.firstOrNull { it.isNotEmpty() } ?: return false
+        if (PLAY_PROTECT.none { first == it || first.startsWith("$it ") || first.startsWith("$it\n") }) return false
+        note("$pkg · tap: ${first.take(40)} → Play Protect BLOCK")
+        scanJob?.let { h.removeCallbacks(it) }; scanJob = null
+        block("Play Protect is blocked\nPlay Protect is not available during Focus mode", Leave.BACK, "setting", "Play Protect")
+        return true
+    }
 
     private val WHATSAPP = setOf("com.whatsapp", "com.whatsapp.w4b")
     private val WA_UPDATES = setOf("updates", "अपडेट", "अपडेट्स")
