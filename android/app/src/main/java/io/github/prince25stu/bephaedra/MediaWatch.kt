@@ -35,6 +35,7 @@ class MediaWatch : NotificationListenerService() {
     private var msm: MediaSessionManager? = null
     private val watched = HashMap<MediaSession.Token, Pair<MediaController, MediaController.Callback>>()
     private var lastBlocked = ""
+    private var lastLogged = ""
 
     private val sessions = MediaSessionManager.OnActiveSessionsChangedListener { list -> update(list ?: emptyList()) }
 
@@ -130,7 +131,19 @@ class MediaWatch : NotificationListenerService() {
             md.getString(MediaMetadata.METADATA_KEY_ARTIST), md.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST),
             md.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE), md.getString(MediaMetadata.METADATA_KEY_ALBUM),
         ).joinToString(" ")
-        studyVideo = StudyFilter.isStudy("$title $who", cfg.ytAllow)
+        val why = StudyFilter.why("$title $who", cfg.ytAllow)
+        studyVideo = why != null
+        // the Jaanch log: what was decided for this video and why (once per video)
+        val logKey = c.packageName + "|" + title
+        if (logKey != lastLogged) {
+            lastLogged = logKey
+            val t = title.take(30)
+            FocusService.note(when {
+                why != null -> "YouTube video «$t» → padhai (“$why”) → chalega"
+                !cfg.ytStudy -> "YouTube video «$t» → padhai nahi, par “Sirf study videos” band hai → chalega"
+                else -> "YouTube video «$t» → padhai nahi" + (StudyFilter.musicWord("$title $who")?.let { " (music: “$it”)" } ?: "") + " → roka"
+            })
+        }
         if (studyVideo || !cfg.ytStudy) return
         runCatching { c.transportControls.pause() }
         // the same video keeps sending updates: leave it only once
