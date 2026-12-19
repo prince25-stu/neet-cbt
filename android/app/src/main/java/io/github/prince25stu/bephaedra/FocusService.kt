@@ -325,6 +325,8 @@ class FocusService : AccessibilityService() {
 
     private val UNINSTALL = listOf("uninstall", "अनइंस्टॉल", "un-install", "remove app", "delete app",
         "deactivate", "निष्क्रिय", "device admin", "device administrator")
+    /** an installer offering to install / update an app (Be Phaedra's name must be on the same screen) */
+    private val INSTALL = listOf("install", "update", "इंस्टॉल", "अपडेट", "replace", "upgrade")
 
     /**
      * Looks at every window on screen (home screen, system popups and dialogs included, not only the app in
@@ -336,7 +338,9 @@ class FocusService : AccessibilityService() {
         val on = cfg.settingsBlocked()
         val acc = "accessibility" in on && graceOk("accessibility")
         val uni = "appinfo" in on && graceOk("appinfo")
-        if (!acc && !uni) return false
+        // Update lock: during a lock a new Be Phaedra APK can't be installed over this one (it could loosen the rules)
+        val upd = cfg.locked()
+        if (!acc && !uni && !upd) return false
         val ws = runCatching { windows }.getOrNull().orEmpty()
         for (w in ws) {
             if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY ||
@@ -355,6 +359,11 @@ class FocusService : AccessibilityService() {
             if (uni && low.contains(appLabel) && UNINSTALL.any { low.contains(it) }) {
                 note("$p · Be Phaedra uninstall shown → BLOCK")
                 block("Be Phaedra cannot be uninstalled\nThe app cannot be removed during Focus mode", Leave.BACK, "setting", "Be Phaedra")
+                return true
+            }
+            if (upd && low.contains(appLabel) && INSTALL.any { low.contains(it) }) {
+                note("$p · Be Phaedra install / update shown during lock → BLOCK")
+                block("Be Phaedra cannot be updated\nThe app cannot be updated or reinstalled until the lock ends", Leave.BACK, "setting", "Be Phaedra")
                 return true
             }
         }
