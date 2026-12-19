@@ -58,7 +58,9 @@ class FocusService : AccessibilityService() {
         )
         val PHONE = setOf("com.android.dialer", "com.google.android.dialer", "com.samsung.android.dialer", "com.android.phone",
             "com.android.server.telecom", "com.android.emergency")
-        val INSTALLERS = setOf("com.google.android.packageinstaller", "com.android.packageinstaller", "com.samsung.android.packageinstaller")
+        val INSTALLERS = setOf("com.google.android.packageinstaller", "com.android.packageinstaller", "com.samsung.android.packageinstaller",
+            // Realme / OPPO / OnePlus (ColorOS), Xiaomi, vivo
+            "com.oplus.appdetail", "com.coloros.packageinstaller", "com.oplus.packageinstaller", "com.miui.packageinstaller", "com.vivo.packageinstaller")
 
         /** Settings and the phone maker's security / permission apps (where the protected pages live) */
         fun isSettingsPkg(p: String) = p in SETTINGS_PKGS || p.contains("settings") || p.contains("accessibility")
@@ -114,6 +116,23 @@ class FocusService : AccessibilityService() {
         // other apps' accessibility services and debugging are watched here too (in case Notification access is off)
         Keeper.watch(this, keepWatch)
         Keeper.ensure(this)
+        note("Blocker started ${android.os.SystemClock.elapsedRealtime() / 1000} s after the phone started")
+        // a screen that was already open (an installer, Settings) before the blocker started sends no new event
+        // until it is tapped: look now, and during a lock keep looking for the first minute (right after a restart)
+        h.post { if (overlay == null) scan() }
+        startWatch = android.os.SystemClock.uptimeMillis()
+        h.postDelayed(bootWatch, 250)
+    }
+
+    private var startWatch = 0L
+    private val bootWatch: Runnable = object : Runnable {
+        override fun run() {
+            if (android.os.SystemClock.uptimeMillis() - startWatch > 60_000) return
+            val cfg = FocusConfig.load(this@FocusService)
+            if (!cfg.locked()) return
+            if (overlay == null && scanJob == null) runCatching { guard(cfg) }
+            h.postDelayed(this, 250)
+        }
     }
 
     private val installs = object : android.content.BroadcastReceiver() {
@@ -130,6 +149,7 @@ class FocusService : AccessibilityService() {
 
     override fun onDestroy() {
         if (instance === this) instance = null
+        h.removeCallbacks(bootWatch)
         runCatching { unregisterReceiver(installs) }
         runCatching { contentResolver.unregisterContentObserver(keepWatch) }
         hideOverlay()
@@ -167,6 +187,8 @@ class FocusService : AccessibilityService() {
         val pkg = e.packageName?.toString() ?: return
         if (pkg == packageName) return
         if (e.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            // during a lock a tap (e.g. "Install" on an installer screen read too late) is checked at once too
+            if (cfg.locked() && guard(cfg)) return
             if (playProtectTap(e, pkg, cfg)) return
             if (cfg.tapBlock && isSettingsPkg(pkg)) tapCheck(e, pkg, cfg)
             return
