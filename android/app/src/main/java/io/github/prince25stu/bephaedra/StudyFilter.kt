@@ -5,13 +5,25 @@ package io.github.prince25stu.bephaedra
  * It is a word list, not an AI: a title needs at least one study word (or a known coaching channel).
  */
 object StudyFilter {
-    private val TERMS = listOf(
+    /** exam / study words, coaching channels and Hindi study words: enough on their own, even in a music video */
+    private val STRONG = listOf(
         // exams & study words
         "neet", "jee", "iit", "aiims", "ncert", "cbse", "board exam", "pyq", "pyqs", "previous year",
         "mock test", "allen kota", "allen career", "allen neet", "allen jee", "motion kota", "motion jee", "motion neet", "chapter wise", "chapterwise", "questions practice", "pyq solving", "mole concept", "one shot", "oneshot", "revision", "lecture", "lectures", "class 11", "class 12", "class xi", "class xii",
         "11th", "12th", "numerical", "numericals", "mcq", "mcqs", "dpp",
         "derivation", "syllabus", "padhai",
         "jee main", "jee mains", "jee advanced", "neet ug", "dropper",
+        // coaching channels (as they appear in channel names)
+        "physics wallah", "physicswallah", "pw", "alakh pandey", "unacademy", "vedantu", "aakash",
+        "etoos", "mohit tyagi", "competition wallah", "yakeen", "neetprep",
+        "neet adda247", "adda247", "infinity learn", "sri chaitanya", "khan academy", "mathongo", "esaral", "apni kaksha",
+        "nv sir", "sachin sir", "tamanna chaudhary", "seep pahuja", "doubtnut", "learnohub", "magnet brains",
+        // Hindi
+        "भौतिकी", "रसायन", "जीव विज्ञान", "जीवविज्ञान", "गणित", "नीट", "कक्षा", "अध्याय", "प्रश्न", "पढ़ाई", "रसायन विज्ञान",
+    )
+
+    /** subjects and chapters: enough unless the title is clearly music (songs are often called "Chemistry"…) */
+    private val TOPICS = listOf(
         // subjects
         "physics", "chemistry", "biology", "botany", "zoology", "maths", "mathematics", "math",
         // physics
@@ -49,26 +61,54 @@ object StudyFilter {
         "coordinate geometry", "straight line", "parabola", "ellipse", "hyperbola", "conic",
         "binomial", "permutation", "complex number", "complex numbers", "quadratic",
         "vector algebra", "3d geometry", "differential equation", "differential equations",
-        // coaching channels (as they appear in channel names)
-        "physics wallah", "physicswallah", "pw", "alakh pandey", "unacademy", "vedantu", "aakash",
-        "etoos", "mohit tyagi", "competition wallah", "yakeen", "neetprep",
-        "neet adda247", "adda247", "infinity learn", "sri chaitanya", "khan academy", "mathongo", "esaral", "apni kaksha",
-        "nv sir", "sachin sir", "tamanna", "seep pahuja", "doubtnut", "learnohub", "magnet brains",
-        // Hindi
-        "भौतिकी", "रसायन", "जीव विज्ञान", "जीवविज्ञान", "गणित", "नीट", "कक्षा", "अध्याय", "प्रश्न", "पढ़ाई", "रसायन विज्ञान",
     )
 
-    private val boundary = Regex("[^\\p{L}\\p{N}]+")
+    /** music videos: concerts, songs, lyrics… (then only a STRONG word makes it study) */
+    private val MUSIC = listOf(
+        "concert", "concerts", "live concert", "live performance", "performance", "song", "songs", "lyrics", "lyric", "lyrical",
+        "official video", "music video", "official music video", "official audio", "audio song", "full album", "album",
+        "jukebox", "remix", "lofi", "lo fi", "slowed", "reverb", "mashup", "unplugged", "karaoke", "dj", "music", "musical",
+        "coke studio", "tiny desk", "mtv", "tour", "festival", "qawwali", "ghazal", "bhajan", "rap", "ft", "feat",
+        "gaana", "gana", "गाना", "गाने", "गीत", "संगीत", "भजन",
+    )
 
-    /** whole-word match for short terms ("pw", "dna"), plain contains for long ones */
-    private fun has(hay: String, words: Set<String>, t: String): Boolean =
-        if (t.length <= 4 && !t.contains(' ')) t in words else hay.contains(t)
+    // words: letters + marks (Hindi matras) + digits, NFC-normalised
+    private val boundary = Regex("[^\\p{L}\\p{M}\\p{N}]+")
+    private fun tokens(s: String): List<String> =
+        java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFC).split(boundary).filter { it.isNotEmpty() }
 
-    fun isStudy(text: String, extra: Set<String>): Boolean {
-        val hay = text.lowercase()
-        val words = hay.split(boundary).filter { it.isNotEmpty() }.toSet()
-        return TERMS.any { has(hay, words, it) } || extra.any { has(hay, words, it) }
+    private val strongT = STRONG.map { tokens(it) }.filter { it.isNotEmpty() }
+    private val topicT = TOPICS.map { tokens(it) }.filter { it.isNotEmpty() }
+    private val musicT = MUSIC.map { tokens(it) }.filter { it.isNotEmpty() }
+
+    /** [t] appears as whole words, in order (its last word may take a plural "s": "vector" → "vectors") */
+    private fun phrase(tok: List<String>, t: List<String>): Boolean {
+        if (t.isEmpty() || t.size > tok.size) return false
+        for (i in 0..tok.size - t.size) {
+            var ok = true
+            for (j in t.indices) {
+                val w = tok[i + j]
+                if (w != t[j] && !(j == t.lastIndex && t[j].length >= 4 && (w == t[j] + "s" || w == t[j] + "es"))) { ok = false; break }
+            }
+            if (ok) return true
+        }
+        return false
     }
+
+    /** why the video counts as study material: the word found, or null if it doesn't */
+    fun why(text: String, extra: Set<String>): String? {
+        val tok = tokens(text)
+        strongT.firstOrNull { phrase(tok, it) }?.let { return it.joinToString(" ") }
+        extra.map { tokens(it) }.firstOrNull { phrase(tok, it) }?.let { return it.joinToString(" ") }
+        val topic = topicT.firstOrNull { phrase(tok, it) } ?: return null
+        if (musicT.any { phrase(tok, it) }) return null   // a song called "Chemistry", an "iconic" concert…
+        return topic.joinToString(" ")
+    }
+
+    fun isStudy(text: String, extra: Set<String>): Boolean = why(text, extra) != null
+
+    /** for the Jaanch log: the music word in [text], if any */
+    fun musicWord(text: String): String? { val tok = tokens(text); return musicT.firstOrNull { phrase(tok, it) }?.joinToString(" ") }
 }
 
 /** the first of [words] found in [text]: short words (≤ 3 letters) must stand alone, longer ones may be part of a word */
