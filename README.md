@@ -186,7 +186,7 @@ The rules are saved in the app itself (`FocusConfig`), not in the page, so the a
 - Lasts until a date and time, at most 30 days.
 - Until then, Focus can't be switched off and nothing can be removed. Rules can only be added and the lock only extended.
 - The Accessibility, app info, Notification access, Date & time and Play Protect pages stay blocked during the lock.
-- **Update lock:** during the lock a new Be Phaedra APK can't be installed. Any screen (the system installer or the phone maker's) that shows "Be Phaedra" together with install / update / replace is left at once, so the blocker can't be swapped for a looser build. `adb install` needs USB debugging, which the USB debugging lock keeps off. After the lock ends, updates work as usual.
+- **Update lock:** during the lock a new Be Phaedra APK can't be installed. Any screen (the system installer or the phone maker's) that shows "Be Phaedra" together with install / update / replace is left at once, so the blocker can't be swapped for a looser build. Right after a restart the blocker reads the screen as soon as it starts (an installer may already be open), checks every window every 250 ms for its first minute during a lock, and also checks on every tap during a lock (an "Install" tap on a screen it had not read yet). The Diagnostics log shows how many seconds after the phone started the blocker began. Realme / OPPO / OnePlus, Xiaomi and vivo installers are read as fast as the system one. `adb install` needs USB debugging, which the USB debugging lock keeps off. After the lock ends, updates work as usual.
 - **Turn on** opens a permission page that is still off, and it stays usable for 2 minutes.
 
 **Setting it up:**
