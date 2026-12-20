@@ -64,7 +64,7 @@ data class FocusConfig(
 
     /** "" if [next] may replace this config now, otherwise the reason (shown to the user) */
     fun whyNot(next: FocusConfig, now: Long = System.currentTimeMillis()): String {
-        if (next.lockUntil > now + MAX_LOCK_MS) return "A lock can last 30 days at most"
+        if (next.lockUntil > now + MAX_LOCK_MS) return "A lock can last 180 days at most"
         if (!locked(now)) return ""
         return when {
             !next.enabled -> "Locked: Focus mode cannot be turned off"
@@ -186,7 +186,7 @@ data class FocusConfig(
     }
 
     companion object {
-        const val MAX_LOCK_MS = 30L * 24 * 60 * 60 * 1000
+        const val MAX_LOCK_MS = 180L * 24 * 60 * 60 * 1000
         const val DELAY = 24L * 60 * 60 * 1000          // turning off a switch / removing an item
         const val APP_DELAY = DELAY                      // removing an app from the block list (same 24 h)
         const val UNDO_MS = 2L * 60 * 1000              // something just turned on can be turned off at once
